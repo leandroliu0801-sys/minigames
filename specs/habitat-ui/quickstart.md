@@ -1,0 +1,52 @@
+# 项目复现与验收
+
+## 项目
+
+- 项目 ID：`habitat-ui`
+- 当前可交付版本：v2（2026-12-25，两主题 ×（对局主屏 / 动物卡详情 6 张示例 / 图鉴 / 结算）= 18 张定稿稿）
+- 动物卡详情版式来源：`antigravity_workspace/projects/boardgame-hub/apps/web/src/games/habitat-core/ui/dialogs.tsx` 的 `CardSheet` 与 `habitat.css` 的 `.sheet / .hab-box / .sr / .primary.wide`
+
+## 输入
+
+- 策划方案：`gdd.md`（approved）
+- 产品需求：`prd.md`（approved）
+- 交互逻辑：`interaction.md`（approved）
+- 风格契约：`contracts/style-contract.yaml`
+- 屏幕契约：`contracts/screen-contract.yaml`
+- 组件契约：`contracts/component-contract.yaml`
+- 资源清单：`contracts/asset-manifest.yaml`
+- 喵喵林间插画素材：`exports/mock/art/`（复制自 `antigravity_workspace/projects/boardgame-hub/themes/cat_patisserie/assets/habitat_core/bitmaps`：animals / terrain / badges / paws / decor / brand）
+- 林语秘境插画素材：`exports/mock/art/classic/animals/*.jpg`（图像生成的博物图鉴风动物插画，12 个物种；卡面图版 / 明卡 / 图鉴 / 头像共用）与 `exports/mock/art/classic/terrain/terr_*.jpg`（同风格 6 张地形插画：岩峰 / 河流 / 树干 / 树冠 / 草甸 / 屋舍；棋盘 / 采集篮 / 卡面图案 / 图鉴共用）
+
+## 一次性交付说明
+
+用户 2026-12-25 明确要求「用 game-ui-design-workflow 把自然和弦两套主题的 UI 重新设计，包括几种区域和动物卡片，给出完整游戏 UI 并给我看」，随后追加「先出几张动物卡（含栖息地），版式直接参考 antigravity_workspace 的 UI（动物卡和按钮位置）」。本次按一次性交付执行完整链路（策划 → 契约 → 页面视觉 → 校验），策划三文档与样式契约标记 approved 视为用户委托下的预批准；用户评审 18 张稿后如提修改意见，则按变更控制更新契约并把受影响页面标 stale 重出。
+
+## 复现命令
+
+```bash
+# 1. 校验工程（在 D:/minigames 下，需要 PyYAML）
+python tools/game-ui-design-workflow/scripts/validate_project.py specs/habitat-ui --strict
+
+# 2. 用可交互设计稿重出定稿图与总览（在 specs/habitat-ui 下；需要 Pillow + 本机 Edge/Chrome）
+python exports/build_screens.py                   # 无头渲染 template.html：3 屏×2 主题 + 6 张动物卡×2 主题 → assets/pages/*.png，并重建总览
+python exports/build_screens.py --screen card --theme cat --preview   # 只出 6 张卡的单主题预览到 exports/build/
+python exports/build_screens.py --screen card --card card_07 --theme classic --preview  # 只出单张卡单主题预览
+python exports/build_screens.py --showcase-only   # 只重建 exports/habitat-ui-showcase.html
+python exports/build_screens.py --clean           # 清空 exports/build/ 下的过程文件
+
+# 3. 直接查看
+#    - 可交互设计稿：exports/mock/template.html（浏览器打开，顶部可切屏、切主题；卡详情屏另有 6 张示例卡切换）
+#    - 总览：exports/habitat-ui-showcase.html（两主题：3 屏 + 6 张动物卡示例）
+#    - 定稿图：assets/pages/*.png（750×1624；卡详情为 habitat-card-{01,07,10,16,26,32}-{cat,classic}.png）
+```
+
+## 验收清单
+
+- [x] 18 张定稿稿存在（table / atlas / result 各 2 张 + card 6 张示例 × 2 主题）
+- [x] 尺寸 750×1624、无透明通道
+- [x] 两主题 8 段区域坐标一致
+- [x] 主屏 8 段、卡面图案/分值/爪印数取真实 `data.ts`
+- [x] 卡详情版式与 antigravity `CardSheet` 一致：底部抽屉 / 居中卡面 / 名称签 / 栖息地面板（左图案右要点）/ 三行数据 / 单枚通栏主按钮
+- [x] 6 张卡的 `px`/`anchor`/`habitat`/`points`/`cubes` 与 `data.ts` 逐项一致
+- [x] `validate_project.py --strict` 0 error 0 warning

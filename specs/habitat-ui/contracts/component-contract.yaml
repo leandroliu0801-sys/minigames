@@ -1,0 +1,285 @@
+schema_version: 1
+project_id: habitat-ui
+source_screen_id: habitat-table
+source_screen_status: approved
+components:
+  - id: screen-background
+    name: 屏幕底图（奶油渐变 / 深青书壳+羊皮纸）
+    category: background
+    reusable: true
+    transparent_background: false
+    text_policy: none
+    target_size: [750, 1624]
+    states: [cat, classic]
+    material: "奶油糖霜渐变 / 深青皮面+羊皮纸+黄铜包角"
+    atlas_group: background
+    slice: {type: full, margins: [0, 0, 0, 0]}
+    style_dependencies: [colors.background, themes]
+    prompt: "prompts/pages/habitat-table.md"
+    output: "assets/pages/habitat-table-cat.png"
+  - id: topbar-player
+    name: 顶栏玩家信息
+    category: container
+    reusable: true
+    transparent_background: true
+    text_policy: dynamic
+    target_size: [355, 40]
+    states: [default, your-turn, opponent-turn]
+    material: "贴纸卡 / 羊皮纸标签"
+    atlas_group: topbar
+    slice: {type: 9-slice, margins: [16, 16, 12, 12]}
+    style_dependencies: [colors.surface, colors.text, geometry.radius]
+    prompt: ""
+    output: ""
+  - id: score-pill
+    name: 绒球/见闻分胶囊
+    category: currency
+    reusable: true
+    transparent_background: true
+    text_policy: digits
+    target_size: [74, 24]
+    states: [default]
+    material: "蜂蜜黄亮面胶囊 / 黄铜币牌"
+    atlas_group: currency
+    slice: {type: 9-slice, margins: [12, 12, 8, 8]}
+    style_dependencies: [colors.accent, colors.text]
+    prompt: ""
+    output: ""
+  - id: bag-pill
+    name: 布袋余量胶囊
+    category: badge
+    reusable: true
+    transparent_background: true
+    text_policy: digits
+    target_size: [60, 24]
+    states: [default, low]
+    material: "奶油胶囊 / 牛皮标签"
+    atlas_group: badge
+    slice: {type: 9-slice, margins: [12, 12, 8, 8]}
+    style_dependencies: [colors.surface_alt, colors.text_muted]
+    prompt: ""
+    output: ""
+  - id: phase-ribbon
+    name: 阶段条（第 N 轮 · 阶段文案 · 轮次标签）
+    category: progress
+    reusable: true
+    transparent_background: true
+    text_policy: dynamic
+    target_size: [355, 26]
+    states: [take, place, confirm, turn-end, opponent, game-over]
+    material: "粉色亮面胶囊 / 砖红墨印条"
+    atlas_group: ribbon
+    slice: {type: 9-slice, margins: [14, 14, 12, 12]}
+    style_dependencies: [colors.primary, colors.on_primary]
+    prompt: ""
+    output: ""
+  - id: opponent-chip
+    name: 对手条小卡
+    category: card
+    reusable: true
+    transparent_background: true
+    text_policy: dynamic
+    target_size: [112, 34]
+    states: [default, active]
+    material: "白贴纸小卡 / 小邮票"
+    atlas_group: opponent
+    slice: {type: 9-slice, margins: [16, 16, 12, 12]}
+    style_dependencies: [colors.surface, colors.border_card]
+    prompt: ""
+    output: ""
+  - id: market-card
+    name: 明卡（5 张动物卡）
+    category: card
+    reusable: true
+    transparent_background: false
+    text_policy: dynamic
+    target_size: [66, 93]
+    states: [default, can-take, selected, empty, completed]
+    material: "奶白贴纸卡 / 羊皮纸物种图版；卡面色调随首个栖息地地形；卡面=插图（上）+ 右上角分值「N 绒球/见闻」+ 小号栖息地图案（含爪印居住格与叠层角标）+ 底部爪印方块数，不显示卡名（版式同 habitat-core AnimalCard）"
+    atlas_group: cards
+    slice: {type: full, margins: [0, 0, 0, 0]}
+    style_dependencies: [colors.surface, colors.border_card, typography]
+    prompt: ""
+    output: ""
+  - id: hex-tile
+    name: 六边形地形块（含叠层）
+    category: container
+    reusable: true
+    transparent_background: true
+    text_policy: digits
+    target_size: [64, 74]
+    states: [empty, fixed, staged, legal, selected, house-top]
+    material: "马卡龙点心砖 / 墨线手绘地形块"
+    atlas_group: board
+    slice: {type: full, margins: [0, 0, 0, 0]}
+    style_dependencies: [terrains, colors.legal, tokens.color.staged]
+    prompt: ""
+    output: ""
+  - id: hex-stack-badge
+    name: 叠层高度角标
+    category: badge
+    reusable: true
+    transparent_background: true
+    text_policy: digits
+    target_size: [20, 20]
+    states: [x1, x2, x3]
+    material: "奶油圆角标 / 黄铜圆币"
+    atlas_group: board
+    slice: {type: full, margins: [0, 0, 0, 0]}
+    style_dependencies: [colors.accent, colors.text]
+    prompt: ""
+    output: ""
+  - id: animal-cube
+    name: 落子标记（猫爪 / 标本针）
+    category: icon
+    reusable: true
+    transparent_background: true
+    text_policy: none
+    target_size: [22, 22]
+    states: [cat-paw, classic-pin]
+    material: "爪印贴纸 / 黄铜标本针"
+    atlas_group: board
+    slice: {type: full, margins: [0, 0, 0, 0]}
+    style_dependencies: [colors.primary, colors.accent]
+    prompt: ""
+    output: ""
+  - id: hand-card
+    name: 待客栏手牌小卡
+    category: card
+    reusable: true
+    transparent_background: false
+    text_policy: dynamic
+    target_size: [52, 50]
+    states: [default, can-place, completed]
+    material: "贴纸小卡 / 羊皮纸小图版；插图 + 底部爪印（剩余方块，done 时显示分值角标），不显示卡名（版式同 habitat-core HandCard）"
+    atlas_group: cards
+    slice: {type: full, margins: [0, 0, 0, 0]}
+    style_dependencies: [colors.surface, colors.success]
+    prompt: ""
+    output: ""
+  - id: zone-basket
+    name: 采集篮 / 标本托盘
+    category: container
+    reusable: true
+    transparent_background: true
+    text_policy: dynamic
+    target_size: [65, 76]
+    states: [default, active-take, empty]
+    material: "奶油藤篮小卡 / 木质标本托盘"
+    atlas_group: zones
+    slice: {type: 9-slice, margins: [14, 14, 12, 12]}
+    style_dependencies: [colors.surface_alt, colors.primary]
+    prompt: ""
+    output: ""
+  - id: terrain-token
+    name: 地形徽章（篮子/暂存区/图案格通用）
+    category: badge
+    reusable: true
+    transparent_background: true
+    text_policy: digits
+    target_size: [26, 30]
+    states: [default, selected, staged, disabled]
+    material: "马卡龙点心徽章 / 墨线邮票徽章"
+    atlas_group: zones
+    slice: {type: full, margins: [0, 0, 0, 0]}
+    style_dependencies: [terrains]
+    prompt: ""
+    output: ""
+  - id: primary-button
+    name: 主按钮（确认放置 / 再来一局 / 领取这张卡）
+    category: button
+    reusable: true
+    transparent_background: true
+    text_policy: dynamic
+    target_size: [150, 46]
+    states: [default, pressed, disabled, confirm]
+    material: "粉色果冻亮面 / 砖红蜡封块"
+    atlas_group: buttons
+    slice: {type: 9-slice, margins: [18, 18, 16, 16]}
+    style_dependencies: [colors.primary, colors.on_primary, geometry.radius.button_height]
+    prompt: ""
+    output: ""
+  - id: icon-button
+    name: 圆形图标钮（图鉴 / 记录 / 关闭 / 缩放）
+    category: button
+    reusable: true
+    transparent_background: true
+    text_policy: none
+    target_size: [38, 38]
+    states: [default, pressed, disabled]
+    material: "贴纸圆钮 / 黄铜圆钮"
+    atlas_group: buttons
+    slice: {type: full, margins: [0, 0, 0, 0]}
+    style_dependencies: [colors.surface, colors.text]
+    prompt: ""
+    output: ""
+  - id: pattern-diagram
+    name: 栖息地图案图（habitat glyph，按真实 px/anchor 还原）
+    category: panel
+    reusable: true
+    transparent_background: true
+    text_policy: digits
+    target_size: [104, 88]
+    states: [default, paw-cell, multi-layer, rotated, compact]
+    material: "六边形水彩贴图 + 描红爪印格（猫）/ 墨线地形块 + 朱红爪印格（林语）；叠层>1 时右上角标数字；大号（详情，R=22）与小号（明卡，R=11.5，爪印缩小落在居住格右下，同 habitat-core HabitatGlyph big/small）"
+    atlas_group: panels
+    slice: {type: full, margins: [0, 0, 0, 0]}
+    style_dependencies: [terrains, colors.surface_alt]
+    prompt: ""
+    output: ""
+  - id: paw-dots
+    name: 爪印点进度（需要动物方块 / 还差 N 只）
+    category: progress
+    reusable: true
+    transparent_background: true
+    text_policy: none
+    target_size: [68, 14]
+    states: [all-on, partial, all-off]
+    material: "粉色水彩爪印 PNG（猫）/ 朱红扁平爪印（林语）；未满 opacity .26 + 去饱和"
+    atlas_group: icons
+    slice: {type: full, margins: [0, 0, 0, 0]}
+    style_dependencies: [colors.primary]
+    prompt: ""
+    output: ""
+  - id: card-art-frame
+    name: 动物卡面（水彩卡面 / 铜版画图版）
+    category: frame
+    reusable: true
+    transparent_background: false
+    text_policy: digits
+    target_size: [296, 204]
+    states: [cat, classic]
+    material: "居中水彩动物卡 155×168（max-h 204，圆角 14）/ 204×204 铜版画图版（双线墨框 + 排线 + PLATE 编号 + 蜡封分值）"
+    atlas_group: cards
+    slice: {type: full, margins: [0, 0, 0, 0]}
+    style_dependencies: [colors.surface_alt, themes]
+    prompt: ""
+    output: ""
+  - id: bottom-sheet
+    name: 底部抽屉容器（参考 antigravity CardSheet）
+    category: popup
+    reusable: true
+    transparent_background: false
+    text_policy: dynamic
+    target_size: [375, 610]
+    states: [open-take, open-place, open-disabled, closed]
+    material: "奶油抽屉（24 圆角 + 粉格胶带 + 丝带标题）/ 羊皮纸条（10 圆角 + 朱红「栖」印 + 签条标题）"
+    atlas_group: panels
+    slice: {type: 9-slice, margins: [24, 24, 24, 24]}
+    style_dependencies: [colors.surface, geometry.radius.modal]
+    prompt: ""
+    output: ""
+  - id: result-row
+    name: 结算名次行
+    category: panel
+    reusable: true
+    transparent_background: false
+    text_policy: dynamic
+    target_size: [335, 62]
+    states: [first, normal, me-first, me-normal]
+    material: "奶油贴纸行 / 羊皮纸名次行"
+    atlas_group: panels
+    slice: {type: 9-slice, margins: [16, 16, 14, 14]}
+    style_dependencies: [colors.surface, colors.accent]
+    prompt: ""
+    output: ""

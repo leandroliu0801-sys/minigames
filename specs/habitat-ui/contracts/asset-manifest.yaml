@@ -1,0 +1,221 @@
+schema_version: 1
+project_id: habitat-ui
+# 18 张定稿视觉稿：由 exports/build_screens.py 从 exports/mock/template.html 无头截图生成（750×1624，DPR 2）
+# 3 个基础屏（table/atlas/result）+ 卡详情 6 张示例（card_01/07/10/16/26/32），各 2 主题
+assets:
+  - id: habitat-table-cat
+    kind: page
+    screen_id: habitat-table
+    theme_id: cat_patisserie
+    status: generated
+    version: v1
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-table.md
+    path: assets/pages/habitat-table-cat.png
+    approved: false
+    notes: "对局主屏 · 喵喵林间（奶油草莓森林茶会）：8 段单屏，含合法高亮、暂放虚线与撤回徽章、2 层屋舍、落子、5 采集篮、5 明卡、待客栏"
+  - id: habitat-table-classic
+    kind: page
+    screen_id: habitat-table
+    theme_id: classic_grid
+    status: generated
+    version: v1
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-table.md
+    path: assets/pages/habitat-table-classic.png
+    approved: false
+    notes: "对局主屏 · 林语秘境（博物学家考察手账）：深青书壳+羊皮纸+铜版画地形块+标本针"
+  - id: habitat-card-01-cat
+    kind: page
+    screen_id: habitat-card-sheet
+    theme_id: cat_patisserie
+    status: generated
+    version: v2
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-card-sheet.md
+    path: assets/pages/habitat-card-01-cat.png
+    approved: false
+    notes: "动物卡详情 · 喵喵林间 No.01 布丁鼠（antigravity CardSheet 版式）：2 格 奶油山丘 2层+1层 / 分值 4 / 1 只爪印 / 主按钮「领取这张卡」"
+  - id: habitat-card-01-classic
+    kind: page
+    screen_id: habitat-card-sheet
+    theme_id: classic_grid
+    status: generated
+    version: v2
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-card-sheet.md
+    path: assets/pages/habitat-card-01-classic.png
+    approved: false
+    notes: "动物卡详情 · 林语秘境 No.01 岩羊（antigravity CardSheet 版式）：2 格 奶油山丘 2层+1层 / 分值 4 / 1 只爪印 / 主按钮「领取这张卡」"
+  - id: habitat-card-07-cat
+    kind: page
+    screen_id: habitat-card-sheet
+    theme_id: cat_patisserie
+    status: generated
+    version: v2
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-card-sheet.md
+    path: assets/pages/habitat-card-07-cat.png
+    approved: false
+    notes: "动物卡详情 · 喵喵林间 No.07 焦糖猫（antigravity CardSheet 版式）：2 格 草莓小屋（顶层）2层+抹茶树冠 1层 / 分值 5 / 1 只爪印 / 主按钮「尝试放动物（找栖息地）」"
+  - id: habitat-card-07-classic
+    kind: page
+    screen_id: habitat-card-sheet
+    theme_id: classic_grid
+    status: generated
+    version: v2
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-card-sheet.md
+    path: assets/pages/habitat-card-07-classic.png
+    approved: false
+    notes: "动物卡详情 · 林语秘境 No.07 猞猁（antigravity CardSheet 版式）：2 格 草莓小屋（顶层）2层+抹茶树冠 1层 / 分值 5 / 1 只爪印 / 主按钮「尝试放动物（找栖息地）」"
+  - id: habitat-card-10-cat
+    kind: page
+    screen_id: habitat-card-sheet
+    theme_id: cat_patisserie
+    status: generated
+    version: v2
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-card-sheet.md
+    path: assets/pages/habitat-card-10-cat.png
+    approved: false
+    notes: "动物卡详情 · 喵喵林间 No.10 蜜桃鸽（antigravity CardSheet 版式）：2 格 蛋糕田野 1层 ×2 / 分值 5 / 2 只爪印 / 主按钮「领取这张卡」"
+  - id: habitat-card-10-classic
+    kind: page
+    screen_id: habitat-card-sheet
+    theme_id: classic_grid
+    status: generated
+    version: v2
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-card-sheet.md
+    path: assets/pages/habitat-card-10-classic.png
+    approved: false
+    notes: "动物卡详情 · 林语秘境 No.10 斑鸠（antigravity CardSheet 版式）：2 格 蛋糕田野 1层 ×2 / 分值 5 / 2 只爪印 / 主按钮「领取这张卡」"
+  - id: habitat-card-16-cat
+    kind: page
+    screen_id: habitat-card-sheet
+    theme_id: cat_patisserie
+    status: generated
+    version: v2
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-card-sheet.md
+    path: assets/pages/habitat-card-16-cat.png
+    approved: false
+    notes: "动物卡详情 · 喵喵林间 No.16 栗子松鼠（antigravity CardSheet 版式）：3 格 奶油山丘 1层 ×3 / 分值 9 / 3 只爪印、已放 1 只（还差 2 只） / 主按钮「先确认放置地形，再放动物（禁用）」"
+  - id: habitat-card-16-classic
+    kind: page
+    screen_id: habitat-card-sheet
+    theme_id: classic_grid
+    status: generated
+    version: v2
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-card-sheet.md
+    path: assets/pages/habitat-card-16-classic.png
+    approved: false
+    notes: "动物卡详情 · 林语秘境 No.16 松鼠（antigravity CardSheet 版式）：3 格 奶油山丘 1层 ×3 / 分值 9 / 3 只爪印、已放 1 只（还差 2 只） / 主按钮「先确认放置地形，再放动物（禁用）」"
+  - id: habitat-card-26-cat
+    kind: page
+    screen_id: habitat-card-sheet
+    theme_id: cat_patisserie
+    status: generated
+    version: v2
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-card-sheet.md
+    path: assets/pages/habitat-card-26-cat.png
+    approved: false
+    notes: "动物卡详情 · 喵喵林间 No.26 星糖兔（antigravity CardSheet 版式）：4 格 抹茶树冠 1层 ×4 / 分值 12 / 4 只爪印 / 主按钮「尝试放动物（找栖息地）」"
+  - id: habitat-card-26-classic
+    kind: page
+    screen_id: habitat-card-sheet
+    theme_id: classic_grid
+    status: generated
+    version: v2
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-card-sheet.md
+    path: assets/pages/habitat-card-26-classic.png
+    approved: false
+    notes: "动物卡详情 · 林语秘境 No.26 雪兔（antigravity CardSheet 版式）：4 格 抹茶树冠 1层 ×4 / 分值 12 / 4 只爪印 / 主按钮「尝试放动物（找栖息地）」"
+  - id: habitat-card-32-cat
+    kind: page
+    screen_id: habitat-card-sheet
+    theme_id: cat_patisserie
+    status: generated
+    version: v2
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-card-sheet.md
+    path: assets/pages/habitat-card-32-cat.png
+    approved: false
+    notes: "动物卡详情 · 喵喵林间 No.32 月桂狐（antigravity CardSheet 版式）：3 格 草莓小屋（顶层）2层+蛋糕田野 1层+蓝莓溪流 1层 / 分值 14 / 4 只爪印 / 主按钮「领取这张卡」"
+  - id: habitat-card-32-classic
+    kind: page
+    screen_id: habitat-card-sheet
+    theme_id: classic_grid
+    status: generated
+    version: v2
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-card-sheet.md
+    path: assets/pages/habitat-card-32-classic.png
+    approved: false
+    notes: "动物卡详情 · 林语秘境 No.32 沙狐（antigravity CardSheet 版式）：3 格 草莓小屋（顶层）2层+蛋糕田野 1层+蓝莓溪流 1层 / 分值 14 / 4 只爪印 / 主按钮「领取这张卡」"
+  - id: habitat-atlas-cat
+    kind: page
+    screen_id: habitat-atlas
+    theme_id: cat_patisserie
+    status: generated
+    version: v1
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-atlas.md
+    path: assets/pages/habitat-atlas-cat.png
+    approved: false
+    notes: "区域与动物卡图鉴 · 喵喵林间：6 地形区 + 5 藤篮 + 8 张动物卡墙"
+  - id: habitat-atlas-classic
+    kind: page
+    screen_id: habitat-atlas
+    theme_id: classic_grid
+    status: generated
+    version: v1
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-atlas.md
+    path: assets/pages/habitat-atlas-classic.png
+    approved: false
+    notes: "区域与动物卡图鉴 · 林语秘境：6 地形区 + 5 标本托盘 + 8 张物种卡"
+  - id: habitat-result-cat
+    kind: page
+    screen_id: habitat-result
+    theme_id: cat_patisserie
+    status: generated
+    version: v1
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-result.md
+    path: assets/pages/habitat-result-cat.png
+    approved: false
+    notes: "结算 · 喵喵林间：打烊啦！+ 3 人名次 + 六项明细 + 再来一局/返回大厅"
+  - id: habitat-result-classic
+    kind: page
+    screen_id: habitat-result
+    theme_id: classic_grid
+    status: generated
+    version: v1
+    dimensions: [750, 1624]
+    transparent_background: false
+    prompt_path: prompts/pages/habitat-result.md
+    path: assets/pages/habitat-result-classic.png
+    approved: false
+    notes: "结算 · 林语秘境：考察结束 + 羊皮纸证书 + 火漆印"

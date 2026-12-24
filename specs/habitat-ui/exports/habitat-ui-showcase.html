@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自然和弦 · 栖息地核心 UI 重设计（两主题 × 四屏）</title>
+<style>
+  :root {
+    --ink:#3d2f26; --muted:#8a7666; --paper:#fdf8f0; --line:#e7d9c8;
+    --cat:#FF8FA3; --cat-bg:#FFF4E8; --cls:#a93c2c; --cls-bg:#f1e3c4;
+  }
+  * { box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body {
+    margin:0; color:var(--ink); background:#efe7dc;
+    font-family:"PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+    background-image:radial-gradient(rgba(120,90,60,.10) 1px, transparent 1px);
+    background-size:22px 22px;
+  }
+  .wrap { max-width:1480px; margin:0 auto; padding:44px 36px 80px; }
+  .hero { display:flex; align-items:flex-end; gap:28px; flex-wrap:wrap; margin-bottom:34px; }
+  .hero .eyebrow { font-size:12px; letter-spacing:.28em; font-weight:800; color:#b06a33; }
+  .hero h1 { margin:8px 0 10px; font-size:40px; line-height:1.12; letter-spacing:.5px; font-weight:900; }
+  .hero p { margin:0; max-width:720px; font-size:14px; line-height:1.75; color:#6f5c4c; }
+  .hero .meta { margin-left:auto; display:flex; gap:10px; flex-wrap:wrap; }
+  .pill { font-size:12px; font-weight:700; padding:7px 13px; border-radius:999px; background:#fff; border:1px solid var(--line); box-shadow:0 1px 0 rgba(90,60,30,.08); }
+  .pill.cat { background:var(--cat-bg); border-color:#ffd0d9; color:#b2425c; }
+  .pill.cls { background:#e7ebe6; border-color:#b9c7bd; color:#23463f; }
+
+  .theme { border-radius:28px; padding:26px 26px 30px; margin-top:26px; position:relative; }
+  .theme.cat { background:linear-gradient(180deg,#FFF4E8,#FFEEDF); border:1px solid #ffd9c4; box-shadow:0 2px 0 #fff inset, 0 18px 40px -24px rgba(190,110,80,.45); }
+  .theme.classic { background:linear-gradient(180deg,#f1e3c4,#ead8b4); border:1px solid #c9b184; box-shadow:0 2px 0 rgba(255,255,255,.55) inset, 0 18px 40px -24px rgba(70,45,20,.5); }
+  .thead { display:flex; align-items:center; gap:22px; flex-wrap:wrap; margin-bottom:20px; }
+  .tname { display:flex; align-items:baseline; gap:12px; }
+  .tn { font-size:28px; font-weight:900; letter-spacing:1px; }
+  .theme.cat .tn { color:#5B4636; }
+  .theme.classic .tn { color:#1d383a; font-family:"KaiTi","STKaiti","Kaiti SC","SimSun",serif; }
+  .te { font-size:11px; font-weight:700; letter-spacing:.16em; color:var(--muted); }
+  .tvibe { margin:0; font-size:13px; color:#6f5c4c; max-width:520px; line-height:1.6; flex:1 1 320px; }
+  .swatches { display:flex; gap:8px; flex-wrap:wrap; margin-left:auto; }
+  .sw { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-family:ui-monospace,Consolas,monospace; color:#6f5c4c; background:rgba(255,255,255,.6); padding:3px 8px 3px 4px; border-radius:999px; border:1px solid rgba(120,90,60,.14); }
+  .sw i { width:14px; height:14px; border-radius:50%; border:1px solid rgba(0,0,0,.12); display:inline-block; }
+
+  .shots { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:20px; align-items:start; }
+  .shot { margin:0; }
+  .shot img { width:100%; height:auto; display:block; border-radius:22px; background:#fff;
+    box-shadow:0 0 0 1px rgba(60,40,20,.08), 0 22px 38px -20px rgba(60,30,20,.5), 0 2px 0 rgba(255,255,255,.7) inset; }
+  .theme.classic .shot img { border-radius:12px; }
+  .shot figcaption { margin-top:12px; padding:0 4px; }
+  .shot figcaption b { display:block; font-size:14px; margin-bottom:5px; letter-spacing:.3px; }
+  .shot figcaption span { display:block; font-size:11.5px; line-height:1.65; color:#7a6757; }
+
+  .cards-block { margin-top:24px; padding-top:20px; border-top:1px dashed rgba(120,90,60,.25); }
+  .cb-title { display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; margin-bottom:14px; }
+  .cb-title b { font-size:16px; letter-spacing:.4px; }
+  .theme.classic .cb-title b { font-family:"KaiTi","STKaiti","SimSun",serif; }
+  .cb-title span { font-size:11.5px; color:#7a6757; line-height:1.6; flex:1 1 380px; }
+  .cards-row { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:14px; align-items:start; }
+  .shot.small img { border-radius:16px; }
+  .theme.classic .shot.small img { border-radius:9px; }
+  .shot.small figcaption { margin-top:8px; text-align:center; }
+  .shot.small figcaption b { font-size:12.5px; margin-bottom:2px; }
+  .shot.small figcaption span { font-size:10.5px; color:#8a7666; }
+
+  .legend { margin-top:30px; background:#fffdf8; border:1px solid var(--line); border-radius:22px; padding:24px 26px 20px; box-shadow:0 18px 40px -26px rgba(90,60,30,.4); }
+  .legend h2 { margin:0 0 4px; font-size:20px; letter-spacing:.4px; }
+  .legend p { margin:0 0 14px; font-size:12.5px; color:#7a6757; line-height:1.7; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid #efe4d4; }
+  th { font-size:11px; letter-spacing:.08em; color:#9a8573; font-weight:700; }
+  td i { display:inline-block; width:16px; height:16px; border-radius:5px; vertical-align:-3px; margin-right:7px; border:1px solid rgba(0,0,0,.12); }
+  td b { font-weight:800; }
+  td small { margin-left:4px; font-size:11px; color:#9a8573; }
+  td.rule { color:#7a6757; }
+  .foot { margin-top:26px; font-size:11.5px; color:#9a8573; line-height:1.8; }
+  .foot a { color:#a93c2c; font-weight:700; text-decoration:none; border-bottom:1px solid rgba(169,60,44,.35); }
+
+  @media (max-width:1100px) {
+    .wrap { padding:30px 18px 60px; }
+    .shots { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+    .cards-row { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .hero h1 { font-size:30px; }
+  }
+  @media (max-width:620px) {
+    .shots { grid-template-columns:1fr; }
+    .cards-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .swatches { margin-left:0; }
+  }
+  @media print {
+    body { background:#fff; }
+    .theme { break-inside:avoid; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">HABITAT CORE · UI REWORK · 2026-12</div>
+        <h1>自然和弦 · 栖息地核心<br>两套主题，四屏 + 六张动物卡</h1>
+        <p>依据 game-ui-design-workflow 链路重设计：先定风格契约（配色 / 字体 / 圆角 / 材质母题），再把「对局桌面 → 动物卡详情 → 区域图鉴 → 结算」四屏各出一套猫主题与经典主题的定稿图；动物卡详情直接参照 antigravity_workspace 的 CardSheet 排版（底部抽屉 / 居中卡面 / 栖息地面板 / 三行数据 / 单枚通栏主按钮），并逐张生成六张不同栖息条件的卡。主屏动物卡按 habitat-core AnimalCard 排版：不写名字，图下直接给栖息地图案（含爪印居住格）与爪印方块数，点击才看完整信息。所有画面来自同一个可交互模板，尺寸 750 × 1624（375 × 812 @2x）。</p>
+      </div>
+      <div class="meta">
+        <span class="pill cat">喵喵林间 · cat_patisserie</span>
+        <span class="pill cls">林语秘境 · classic_grid</span>
+        <span class="pill">3 屏 + 6 张动物卡 × 2 主题 = 18 张定稿</span>
+      </div>
+    </section>
+
+
+      <section class="theme cat" id="cat">
+        <header class="thead">
+          <div class="tname"><span class="tn">喵喵林间</span><span class="te">CAT PATISSERIE · 圆体贴纸</span></div>
+          <p class="tvibe">奶油色糖霜底、粉色果冻按钮、贴纸白描边与硬边投影；地形是甜点与软糖。</p>
+          <div class="swatches"><span class="sw"><i style="background:#FFF4E8"></i>#FFF4E8</span><span class="sw"><i style="background:#FF8FA3"></i>#FF8FA3</span><span class="sw"><i style="background:#FFC857"></i>#FFC857</span><span class="sw"><i style="background:#FFFDF9"></i>#FFFDF9</span><span class="sw"><i style="background:#5B4636"></i>#5B4636</span></div>
+        </header>
+        <div class="shots">
+        <figure class="shot">
+          <img src="../assets/pages/habitat-table-cat.png" width="750" height="1624" alt="喵喵林间 · 对局桌面" loading="lazy">
+          <figcaption><b>对局桌面</b><span>19 格 3-4-5-4-3 尖顶蜂窝棋盘：可落子格绿描边高亮，橙色虚线格为暂放区；上方 5 张可领养明卡、下方 5 区采集篮与待客栏，主按钮始终提示「还可做什么 + 还剩几枚」。明卡与待客栏手牌都不写动物名：只放插图 + 右上角分值（N 绒球/见闻）+ 栖息地图案（描边/爪印格标出居住位置、角标标出叠层）+ 爪印方块数（可完成几次）；点卡才弹出详情抽屉看完整动物信息。</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="../assets/pages/habitat-card-26-cat.png" width="750" height="1624" alt="喵喵林间 · 动物卡 · 居住条件" loading="lazy">
+          <figcaption><b>动物卡 · 居住条件</b><span>版式照搬 antigravity_workspace 的 CardSheet：胶带 / 朱红栖印 + 标题 + 关闭钮 → 居中卡面（喵喵林间为水彩动物卡，林语秘境为 204px 博物图鉴插画图版）→ 名称签 → 栖息地面板（左六边形图案、右条件要点）→ 三行数据（住哪格 / 需要几只 / 分值）→ 单枚通栏主按钮。六张示例覆盖待领养 / 待客 / 已暂放三种按钮态。</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="../assets/pages/habitat-atlas-cat.png" width="750" height="1624" alt="喵喵林间 · 区域图鉴" loading="lazy">
+          <figcaption><b>区域图鉴</b><span>一页看全：六种地形区（名称 + 简称 + 叠放规则）、五个采集篮的固定token构成、已解锁动物卡图版。</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="../assets/pages/habitat-result-cat.png" width="750" height="1624" alt="喵喵林间 · 结算" loading="lazy">
+          <figcaption><b>结算</b><span>名次条 + 我的得分明细（树/山/田/屋/水/动物六类），一屏收束，主按钮「再来一局」。</span></figcaption>
+        </figure></div>
+        <div class="cards-block">
+          <div class="cb-title"><b>动物卡 · 六张示例</b><span>同一版式只换卡面、名称签、栖息地图案与三行数据；主按钮随状态切换：领取这张卡 / 尝试放动物（找栖息地）/ 先确认放置地形，再放动物（禁用）</span></div>
+          <div class="cards-row">
+          <figure class="shot small">
+            <img src="../assets/pages/habitat-card-01-cat.png" width="750" height="1624" alt="喵喵林间 · No.01 布丁鼠" loading="lazy">
+            <figcaption><b>No.01 · 布丁鼠</b><span>待领养 · 领取这张卡</span></figcaption>
+          </figure>
+          <figure class="shot small">
+            <img src="../assets/pages/habitat-card-07-cat.png" width="750" height="1624" alt="喵喵林间 · No.07 焦糖猫" loading="lazy">
+            <figcaption><b>No.07 · 焦糖猫</b><span>待客栏 · 尝试放动物</span></figcaption>
+          </figure>
+          <figure class="shot small">
+            <img src="../assets/pages/habitat-card-10-cat.png" width="750" height="1624" alt="喵喵林间 · No.10 蜜桃鸽" loading="lazy">
+            <figcaption><b>No.10 · 蜜桃鸽</b><span>待领养 · 领取这张卡</span></figcaption>
+          </figure>
+          <figure class="shot small">
+            <img src="../assets/pages/habitat-card-16-cat.png" width="750" height="1624" alt="喵喵林间 · No.16 栗子松鼠" loading="lazy">
+            <figcaption><b>No.16 · 栗子松鼠</b><span>已暂放 · 按钮禁用</span></figcaption>
+          </figure>
+          <figure class="shot small">
+            <img src="../assets/pages/habitat-card-26-cat.png" width="750" height="1624" alt="喵喵林间 · No.26 星糖兔" loading="lazy">
+            <figcaption><b>No.26 · 星糖兔</b><span>待客栏 · 尝试放动物</span></figcaption>
+          </figure>
+          <figure class="shot small">
+            <img src="../assets/pages/habitat-card-32-cat.png" width="750" height="1624" alt="喵喵林间 · No.32 月桂狐" loading="lazy">
+            <figcaption><b>No.32 · 月桂狐</b><span>待领养 · 领取这张卡</span></figcaption>
+          </figure></div>
+        </div>
+      </section>
+
+      <section class="theme classic" id="classic">
+        <header class="thead">
+          <div class="tname"><span class="tn">林语秘境</span><span class="te">CLASSIC GRID · 楷体书页</span></div>
+          <p class="tvibe">深青书壳包住羊皮纸内页，砖红蜡封按钮与双线墨框；动物卡面与六边形地形都是图像生成的 19 世纪博物图鉴手绘插画（岩峰 / 河流 / 树干 / 树冠 / 草甸 / 屋舍）。</p>
+          <div class="swatches"><span class="sw"><i style="background:#f1e3c4"></i>#f1e3c4</span><span class="sw"><i style="background:#a93c2c"></i>#a93c2c</span><span class="sw"><i style="background:#b06a33"></i>#b06a33</span><span class="sw"><i style="background:#fbf3df"></i>#fbf3df</span><span class="sw"><i style="background:#33261a"></i>#33261a</span></div>
+        </header>
+        <div class="shots">
+        <figure class="shot">
+          <img src="../assets/pages/habitat-table-classic.png" width="750" height="1624" alt="林语秘境 · 对局桌面" loading="lazy">
+          <figcaption><b>对局桌面</b><span>19 格 3-4-5-4-3 尖顶蜂窝棋盘：可落子格绿描边高亮，橙色虚线格为暂放区；上方 5 张可领养明卡、下方 5 区采集篮与待客栏，主按钮始终提示「还可做什么 + 还剩几枚」。明卡与待客栏手牌都不写动物名：只放插图 + 右上角分值（N 绒球/见闻）+ 栖息地图案（描边/爪印格标出居住位置、角标标出叠层）+ 爪印方块数（可完成几次）；点卡才弹出详情抽屉看完整动物信息。</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="../assets/pages/habitat-card-26-classic.png" width="750" height="1624" alt="林语秘境 · 动物卡 · 居住条件" loading="lazy">
+          <figcaption><b>动物卡 · 居住条件</b><span>版式照搬 antigravity_workspace 的 CardSheet：胶带 / 朱红栖印 + 标题 + 关闭钮 → 居中卡面（喵喵林间为水彩动物卡，林语秘境为 204px 博物图鉴插画图版）→ 名称签 → 栖息地面板（左六边形图案、右条件要点）→ 三行数据（住哪格 / 需要几只 / 分值）→ 单枚通栏主按钮。六张示例覆盖待领养 / 待客 / 已暂放三种按钮态。</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="../assets/pages/habitat-atlas-classic.png" width="750" height="1624" alt="林语秘境 · 区域图鉴" loading="lazy">
+          <figcaption><b>区域图鉴</b><span>一页看全：六种地形区（名称 + 简称 + 叠放规则）、五个采集篮的固定token构成、已解锁动物卡图版。</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="../assets/pages/habitat-result-classic.png" width="750" height="1624" alt="林语秘境 · 结算" loading="lazy">
+          <figcaption><b>结算</b><span>名次条 + 我的得分明细（树/山/田/屋/水/动物六类），一屏收束，主按钮「再来一局」。</span></figcaption>
+        </figure></div>
+        <div class="cards-block">
+          <div class="cb-title"><b>动物卡 · 六张示例</b><span>同一版式只换卡面、名称签、栖息地图案与三行数据；主按钮随状态切换：领取这张卡 / 尝试放动物（找栖息地）/ 先确认放置地形，再放动物（禁用）</span></div>
+          <div class="cards-row">
+          <figure class="shot small">
+            <img src="../assets/pages/habitat-card-01-classic.png" width="750" height="1624" alt="林语秘境 · No.01 岩羊" loading="lazy">
+            <figcaption><b>No.01 · 岩羊</b><span>待领养 · 领取这张卡</span></figcaption>
+          </figure>
+          <figure class="shot small">
+            <img src="../assets/pages/habitat-card-07-classic.png" width="750" height="1624" alt="林语秘境 · No.07 猞猁" loading="lazy">
+            <figcaption><b>No.07 · 猞猁</b><span>待客栏 · 尝试放动物</span></figcaption>
+          </figure>
+          <figure class="shot small">
+            <img src="../assets/pages/habitat-card-10-classic.png" width="750" height="1624" alt="林语秘境 · No.10 斑鸠" loading="lazy">
+            <figcaption><b>No.10 · 斑鸠</b><span>待领养 · 领取这张卡</span></figcaption>
+          </figure>
+          <figure class="shot small">
+            <img src="../assets/pages/habitat-card-16-classic.png" width="750" height="1624" alt="林语秘境 · No.16 松鼠" loading="lazy">
+            <figcaption><b>No.16 · 松鼠</b><span>已暂放 · 按钮禁用</span></figcaption>
+          </figure>
+          <figure class="shot small">
+            <img src="../assets/pages/habitat-card-26-classic.png" width="750" height="1624" alt="林语秘境 · No.26 雪兔" loading="lazy">
+            <figcaption><b>No.26 · 雪兔</b><span>待客栏 · 尝试放动物</span></figcaption>
+          </figure>
+          <figure class="shot small">
+            <img src="../assets/pages/habitat-card-32-classic.png" width="750" height="1624" alt="林语秘境 · No.32 沙狐" loading="lazy">
+            <figcaption><b>No.32 · 沙狐</b><span>待领养 · 领取这张卡</span></figcaption>
+          </figure></div>
+        </div>
+      </section>
+
+    <section class="legend">
+      <h2>六种地形区 · 两套主题的命名与配色</h2>
+      <p>同一套规则（叠放关系），两种世界观叫法。色块为各主题在主屏棋盘与图鉴里实际使用的 token 色。</p>
+      <table>
+        <thead><tr><th style="width:26%">喵喵林间（猫主题）</th><th style="width:26%">林语秘境（经典主题）</th><th>叠放 / 相邻规则</th></tr></thead>
+        <tbody>
+          <tr><td><i style="background:#E3B778"></i><b>奶油山丘</b><small>山</small></td>
+            <td><i style="background:#6a5140"></i><b>岩峰</b><small>岩</small></td>
+            <td class="rule">可叠至 3 层</td></tr><tr><td><i style="background:#8E9BFF"></i><b>蓝莓溪流</b><small>溪</small></td>
+            <td><i style="background:#3b4852"></i><b>河流</b><small>河</small></td>
+            <td class="rule">不可叠放</td></tr><tr><td><i style="background:#9C6B4E"></i><b>饼干树干</b><small>干</small></td>
+            <td><i style="background:#7c5a44"></i><b>树干</b><small>干</small></td>
+            <td class="rule">可叠至 2 层</td></tr><tr><td><i style="background:#9BD48A"></i><b>抹茶树冠</b><small>冠</small></td>
+            <td><i style="background:#4d8a4f"></i><b>树冠</b><small>冠</small></td>
+            <td class="rule">叠在树干上</td></tr><tr><td><i style="background:#FFE08A"></i><b>蛋糕田野</b><small>田</small></td>
+            <td><i style="background:#c49a2c"></i><b>草甸</b><small>草</small></td>
+            <td class="rule">不可叠放</td></tr><tr><td><i style="background:#FF7A93"></i><b>草莓小屋</b><small>屋</small></td>
+            <td><i style="background:#b8483a"></i><b>屋舍</b><small>屋</small></td>
+            <td class="rule">2 层红顶</td></tr>
+        </tbody>
+      </table>
+      <div style="height:14px"></div>
+      <h2 style="font-size:16px;margin-bottom:6px">五种区域（采集篮）与动物卡</h2>
+      <p>棋盘下方五个采集篮为公共取料区：第 1 篮固定 1 枚绿色（可拿，粉/红描边高亮），第 2–5 篮各 3 枚，按轮次轮换补充。动物卡 32 张，每张由「栖息地图案（相邻格 + 叠层高度 + 爪印格）+ 分值序列 + 所需动物方块」定义；卡详情版式取自 antigravity CardSheet，本页展示 6 张不同难度与地形的示例。</p>
+    </section>
+
+    <div class="foot">
+      逐屏可交互原型：<a href="mock/template.html?screen=table&amp;theme=cat" target="_blank">mock/template.html</a>（改 <code>screen=table|card|atlas|result</code>、<code>theme=cat|classic</code>，卡详情再加 <code>card=card_07</code> 等六张示例）。<br>
+      重建图片：<code>python exports/build_screens.py</code>；契约与提示词位于 <code>contracts/</code> 与 <code>prompts/pages/</code>。
+    </div>
+  </div>
+</body>
+</html>

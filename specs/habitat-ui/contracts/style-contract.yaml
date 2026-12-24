@@ -1,0 +1,226 @@
+schema_version: 1
+project_id: habitat-ui
+status: approved
+# 自然和弦（habitat_core）双主题 UI 重设计 · 样式契约
+# 色值真源：themes/<themeId>/manifest.json tokens 与 themes/<themeId>/packs/habitat_core.json tokens.color.terrain
+
+platform:
+  target: wechat-minigame-canvas
+  orientation: portrait
+  aspect_ratio: "9:16"
+  reference_size: [375, 812]
+  adaptation_sizes:
+    - [375, 812]
+    - [390, 844]
+    - [393, 852]
+    - [430, 932]
+  safe_area:
+    top: 44
+    right: 10
+    bottom: 34
+    left: 10
+  layout_regions:
+    top: "safeTop 内：顶栏（头像/昵称/分数/布袋）"
+    content: "阶段条 → 对手条 → 明卡行 → 花园（弹性主体）→ 待客栏 → 采集区"
+    bottom: "行动条 + safeBottom 避让 Home 条"
+    floating: ["花园右下角缩放控件（− / ＋ / 复位）"]
+  constraints:
+    - 单屏 375×812 不纵向滚动，8 段固定高度，花园吸收剩余高度
+    - 换主题只换 tokens / 材质 / 字体 / 纹样，全部区域坐标与尺寸不变
+    - 触控热区 ≥ 32×32 逻辑像素，主按钮高 ≥ 44
+
+visual:
+  theme: "喵喵林间（cat_patisserie，奶油草莓森林茶会）/ 林语秘境（classic_grid，博物学家考察手账）"
+  keywords:
+    - 暖纸底 + 六色地形
+    - 贴纸白描边 vs 羊皮纸双线墨框
+    - 手绘感六边形地形块
+    - 拱形插画窗的动物卡
+    - 高对比实心主按钮
+    - 单屏八段信息层级
+  mood: "喵喵林间温暖治愈、软萌轻盈；林语秘境复古雅致、博物考据感"
+  complexity: medium-high
+  materials:
+    - "喵喵林间：奶油纸面 #FFFDF9、糖果亮面按钮、白描边贴纸、马卡龙地形点心、爪印贴纸"
+    - "林语秘境：深青皮面书壳 #1d383a、羊皮纸 #fbf3df、黄铜包角、蜡封红章、铜版画排线"
+  lighting:
+    direction: top-left
+    softness: medium
+    shadow_language: "喵喵：0 2px 0 硬边贴地影 + 柔光；林语：内描金线 + 0 2px 0 深褐窄影"
+
+colors:
+  # cat_patisserie 展开值（默认）
+  primary: "#FF8FA3"
+  secondary: "#FFE9D6"
+  accent: "#FFC857"
+  background: "#FFF4E8"
+  surface: "#FFFDF9"
+  surface_alt: "#FFF1E3"
+  text: "#5B4636"
+  text_muted: "#9C8878"
+  on_primary: "#FFFFFF"
+  success: "#7BC47F"
+  warning: "#F6B26B"
+  danger: "#F28B82"
+  reward: "#FFC857"
+  disabled: "#EBE3DA"
+  border_card: "#EAD6C4"
+  # classic_grid 展开值
+  classic_grid:
+    primary: "#a93c2c"
+    secondary: "#b06a33"
+    accent: "#b06a33"
+    accent_alt: "#3d7a66"
+    frame: "#1d383a"
+    background: "#f1e3c4"
+    surface: "#fbf3df"
+    surface_alt: "#ecdcb9"
+    text: "#33261a"
+    text_muted: "#8f7a5e"
+    on_primary: "#fff2d8"
+    success: "#3f7d4f"
+    warning: "#c9983a"
+    danger: "#b0402f"
+    border_card: "#7a4d28"
+
+themes:
+  cat_patisserie:
+    name: 喵喵林间
+    shell: sticker
+    art_style: "水彩手绘绘本：柔边水彩上色 + 彩铅勾线 + 纸纹留白，全部复用项目已有位图"
+    art_source: "antigravity_workspace/projects/boardgame-hub/themes/cat_patisserie/assets/habitat_core/bitmaps -> exports/mock/art/"
+    art_assets: ["animals/*.png(8)", "terrain/*.png(6)", "badges/*.png(6)", "paws/*.png(6)", "decor/*.png(6)", "brand/*.png(2)"]
+    display_font: '"YouYuan","Yuanti SC","PingFang SC","Microsoft YaHei",sans-serif'
+    body_font: '"PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif'
+    radius: {sm: 12, md: 18, lg: 26, pill: 999}
+    card_style: "白描边贴纸（2px #FFFFFF）+ 硬边贴地影 + 轻微玻璃高光"
+    primary_button: "粉色果冻渐变（#FFB3C1 → #FF8FA3）+ 底部深粉下唇 + 顶部白高光"
+    shape_motif: "圆点糖霜纹、糖粒、小星星、云朵边、猫爪"
+    card_sheet:
+      source: "antigravity_workspace/projects/boardgame-hub/apps/web/src/games/habitat-core/ui/dialogs.tsx#CardSheet + habitat.css(.sheet/.hab-box/.sr/.primary.wide)"
+      sheet_surface: "#FFF9F2"
+      sheet_radius: "24px 24px 0 0"
+      sheet_top_rule: "2px dashed #F3D3C2 + 右上 70×48 粉色格胶带（8°）"
+      title_ribbon: "art/decor/ribbon.png 丝带 + 14px 圆体粗字"
+      art: "居中水彩动物卡（155×168 原图，max-height 204，圆角 14）"
+      name_tag: "白底粉边胶囊 No.XX · 卡名"
+      panel: "背景 #FBF0E4 / 1.5px 虚线 #EBD2BC / 圆角 14 / 左 104px 图案右要点"
+      rows: "三行 #FBF0E4 虚线圆角 10；右值 900 字重；爪印点 14px（未满 opacity .26 + 去饱和）"
+      primary_button: "通栏 14px 圆角；linear-gradient(180deg,#FFB3C1,#FF8FA3) + 0 3px 0 rgba(214,94,122,.55)；禁用态 #F4E4D6 / #A08A76"
+      accent_text: "#E0526E（数量、爪印格）"
+  classic_grid:
+    name: 林语秘境
+    shell: book
+    art_style: "复古博物图鉴插画：19 世纪铜版画排线 + 水彩淡彩 + 泛黄羊皮纸底（生成式插画）"
+    art_source: "ImageGen (buddy-multimodal-generation) -> exports/mock/art/classic/animals/"
+    art_assets: ["animals/{cat,rabbit,fox,squirrel,otter,mole,deer,bird,dove,goose,bear,sheep}.jpg(12)", "terrain/{terr_grey,terr_blue,terr_brown,terr_green,terr_yellow,terr_red}.jpg(6)"]
+    display_font: '"KaiTi","STKaiti","Kaiti SC","SimSun",serif'
+    body_font: '"Noto Serif SC","Songti SC","SimSun",serif'
+    radius: {sm: 8, md: 11, lg: 15, pill: 999}
+    card_style: "羊皮纸底 + 1px 墨线外框 + 1px 铜棕内线（双线框）"
+    primary_button: "砖红蜡封块（#a93c2c）+ 内双线 #f2d9b0 + 底部 #5c1e15 硬影"
+    shape_motif: "黄铜包角、罗盘玫瑰、经纬细线、排线阴影、印章"
+    card_sheet:
+      source: "antigravity_workspace/projects/boardgame-hub/apps/web/src/games/habitat-core/ui/dialogs.tsx#CardSheet + habitat.css(.sheet/.hab-box/.sr/.primary.wide)"
+      sheet_surface: "linear-gradient(180deg,#fcf5e4,#f3e6c9) + 1.5px #7a4d28 外框与内双线"
+      sheet_radius: "10px 10px 0 0"
+      sheet_top_rule: "右上 30×30 朱红「栖」印（3° 旋转，内双线 #8c2f22）"
+      title_ribbon: "羊皮纸签条：左 3px 朱红边 + 1px 墨框 + 楷体 14.5px（字距 2px）"
+      art: "204×204 博物图鉴图版：满铺生成的动物插画（cover）+ 内双线墨框 + PLATE·No + 蜡封分值"
+      name_tag: "3px 小圆角签条 No.XX · 卡名（楷体）"
+      panel: "背景 rgba(236,220,185,.55) / 1px 虚线 #a5804e / 圆角 6 / 左 104px 墨线图案右要点"
+      rows: "三行 rgba(236,220,185,.5) 虚线圆角 5；爪印点 13px 朱红（未满 opacity .26）"
+      primary_button: "通栏 9px 圆角；linear-gradient(180deg,#bb4a37,#9e3626) + 内金线 #e9c08f + 0 2px 0 黑；禁用态 #e6d6b5 / #8f7a5e"
+      accent_text: "#a93c2c（数量、爪印格）"
+
+terrains:
+  cat_patisserie:
+    terr_grey: {label: 奶油山丘, short: 山, main: "#E3B778", soft: "#F7E9CF", top: "#FFF6E8"}
+    terr_blue: {label: 蓝莓溪流, short: 溪, main: "#8E9BFF", soft: "#E4E7FF", top: "#F2F4FF"}
+    terr_brown: {label: 饼干树干, short: 干, main: "#9C6B4E", soft: "#EBD9C9", top: "#F7EDE2"}
+    terr_green: {label: 抹茶树冠, short: 冠, main: "#9BD48A", soft: "#E2F1D9", top: "#F1FAEC"}
+    terr_yellow: {label: 蛋糕田野, short: 田, main: "#FFE08A", soft: "#FFF4D2", top: "#FFFBEA"}
+    terr_red: {label: 草莓小屋, short: 屋, main: "#FF7A93", soft: "#FFE1E7", top: "#FFF1F4"}
+  classic_grid:
+    terr_grey: {label: 岩峰, short: 岩, main: "#6a5140", soft: "#d9cbb5", top: "#efe5d3"}
+    terr_blue: {label: 河流, short: 河, main: "#3b4852", soft: "#c8d2d8", top: "#e4eaec"}
+    terr_brown: {label: 树干, short: 干, main: "#7c5a44", soft: "#e2d0ba", top: "#f0e4d3"}
+    terr_green: {label: 树冠, short: 冠, main: "#4d8a4f", soft: "#d5e5cd", top: "#e9f1e2"}
+    terr_yellow: {label: 草甸, short: 草, main: "#c49a2c", soft: "#f0e2b8", top: "#f8efd6"}
+    terr_red: {label: 屋舍, short: 屋, main: "#b8483a", soft: "#eed2c9", top: "#f6e2da"}
+
+typography:
+  language: zh-CN
+  display: {cat: 26-30px / 800 / 奶油深棕 + 白描边光学, classic: 22-26px / 700 / 墨褐楷体}
+  title: {size: 16, weight: 700}
+  section: {size: 12, weight: 700}
+  body: {size: 11, weight: 500}
+  caption: {size: 9, weight: 500}
+  number: {size: 16, weight: 800}
+  button: {size: 15, weight: 800}
+  notes:
+    - 主屏正文 10–12px，捕获短语与角标 8–9px；主按钮 15–16px
+    - 中文全部使用真实排版文本，不用生图文字
+    - 数字使用 tabular-nums 对齐
+
+geometry:
+  radius:
+    small: 8
+    card: 14
+    modal: 22
+    pill: 999
+  stroke:
+    thin: 1
+    regular: 2
+    strong: 3
+  button_height:
+    small: 30
+    primary: 46
+  icon_size:
+    utility: 18
+    navigation: 16
+    currency: 14
+  hex:
+    radius: 32
+    rows: [3, 4, 5, 4, 3]
+    orientation: pointy-top
+
+effects:
+  shadow:
+    cat: "0 2px 0 rgba(155,120,90,.18)"
+    classic: "0 2px 0 rgba(60,40,20,.22), inset 0 0 0 1px rgba(251,243,223,.6)"
+  highlight: "主色 / 白高光带，顶部 35% 线性渐变"
+  selected: "2.5px 主色描边 + 外侧 2px 主色 22% 光晕 + scale(1.02)"
+  disabled: "降饱和 55% + 不透明度 55% + 无阴影"
+  legal: "合法格：#7BC47F / #3f7d4f 描边 + 28% 绿光晕"
+  staged: "暂放格：2px 橙色虚线（#F6A23C）+ 左上撤回圆钮"
+
+tokens:
+  color:
+    action-primary: "#FF8FA3"
+    action-primary-classic: "#a93c2c"
+    action-danger: "#F28B82"
+    surface-panel: "#FFFDF9"
+    surface-panel-classic: "#fbf3df"
+    text-primary: "#5B4636"
+    text-primary-classic: "#33261a"
+    legal: "#7BC47F"
+    staged: "#F6A23C"
+    cube: "#FF8FA3"
+  spacing:
+    xs: 2
+    sm: 4
+    md: 8
+    lg: 12
+  motion:
+    fast-ms: 120
+    normal-ms: 220
+    pulse-ms: 900
+
+consistency_rules:
+  - 两主题八段坐标、尺寸、层级完全一致，只变 tokens / 材质 / 纹样 / 字体。
+  - 主按钮每屏只有一个，位于行动条正中或抽屉底部，使用主色实心块。
+  - 动物卡卡面结构固定：插画窗 → 名称 → 分值 → 爪印进度 → 图案缩略；详情与图鉴复用同一结构放大。
+  - 地形片一律用圆角六边形承载，颜色只取 terrains 表；林语秘境地形片=博物图鉴地形插画（六边形 clip + 墨线框 + 主色 17% multiply 罩色），喵喵林间=水彩六边形贴图；高度角标只在叠层 ≥2 时出现。
+  - 合法位只用绿、暂放位只用橙色虚线、选中只用主色描边，不复用为装饰色。
+  - 玩家可见文案仅引用 packs 词表；不出现硬编码新词或英文装饰乱码。

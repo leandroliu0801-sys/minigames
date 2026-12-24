@@ -1,0 +1,102 @@
+schema_version: 1
+project_id: habitat-ui
+screens:
+  - id: habitat-table
+    name: 对局主屏（《喵喵林间》/《林语秘境》）
+    category: core
+    priority: must-have
+    status: approved
+    purpose: "一屏完成拿篮、暂放、确认、领卡、放动物、结束回合；阶段条与主按钮告诉玩家现在做什么"
+    entry_points: [lobby, room-start, rematch]
+    primary_actions: ["拿取一篮（点采集区）", "暂放/确认放置地形", "结束回合"]
+    dependencies: [theme-tokens, habitat-core PlayerView/Hints, card-data]
+    layout:
+      top: ["safeTop 44", "顶栏：头像+昵称+绒球/见闻分+布袋余量+菜单圆钮", "阶段条：第 N 轮 · 阶段文案 · 轮到你 + 还剩 N 枚"]
+      center: ["对手条：最多 3 个对手小卡", "明卡行：5 张动物卡（不写卡名：插图 + 右上角分值「N 绒球/见闻」+ 小号栖息地图案（描边/爪印格=居住位置、角标=叠层）+ 底部爪印方块数=可完成几次），可领角章；点任意卡开卡详情抽屉", "19 格蜂窝花园（3-4-5-4-3 尖顶六边形，叠层/高度角标/落子/合法高亮/暂放虚线+撤回徽章/右下缩放）", "待客栏：≤4 张手牌小卡（插图 + 剩余爪印；已完成显示分值角标，不写卡名）+ 可放脉冲角章；点卡开卡详情", "采集区：5 张篮/托盘卡（各 3 枚地形徽章品字摆放），当前可拿高亮"]
+      bottom: ["行动条：左图鉴圆钮 · 中主按钮（确认放置）· 右记录圆钮", "safeBottom 34"]
+      floating: ["花园右下角 − / ＋ / 复位"]
+    components: [screen-background, topbar-player, score-pill, bag-pill, phase-ribbon, opponent-chip, market-card, hex-tile, hex-stack-badge, animal-cube, hand-card, zone-basket, terrain-token, primary-button, icon-button]
+    states: [token-take, token-place, token-place-all-staged, turn-end, opponent-turn, auto-play]
+    edge_cases: ["暂放 2/3 时主按钮显示确认放置且提示还剩 1 枚", "长昵称截断", "3 名对手时对手条 3 枚", "花园 2 层屋舍 + 已落子同格展示"]
+    data_needs: [round, phase, activePlayerId, players, bagCount, zones, market, hand, board, staged, hints]
+    output:
+      brief: "基准页：八段单屏；喵喵林间=奶油粉渐变底+贴纸卡片+马卡龙六边形点心+爪印；林语秘境=深青书壳+羊皮纸+双线墨框+铜版画地形块+标本针"
+      prompt: "prompts/pages/habitat-table.md"
+      image: "assets/pages/habitat-table-cat.png（喵喵林间）/ assets/pages/habitat-table-classic.png（林语秘境）"
+
+  - id: habitat-card-sheet
+    name: 动物卡详情（六张示例）
+    category: core
+    priority: must-have
+    status: approved
+    purpose: "讲清一张动物卡的栖息地图案、爪印格、所需动物方块与分值，并只留一个主操作；版式直接参照 antigravity_workspace 的 habitat-core CardSheet"
+    entry_points: [habitat-table.market-card, habitat-table.hand-card]
+    primary_actions: ["领取这张卡", "尝试放动物（找栖息地）"]
+    dependencies: [habitat-core ANIMAL_CARDS, theme-tokens]
+    layout_reference: "antigravity_workspace/projects/boardgame-hub/apps/web/src/games/habitat-core/ui/dialogs.tsx#CardSheet (Sheet + CardSheet) 与 habitat.css(.sheet / .hab-box / .sr / .primary.wide)"
+    layout:
+      top: ["全屏遮罩压暗主屏（保留下方主屏的顶栏/阶段条/对手/明卡行上半）", "底部抽屉自底向上撑开（375×812 时 top≈150~220，随提示行数变化）：左上 24 圆角 + 顶部虚线；猫=右上 70×48 粉色格胶带，林语=30×30 朱红「栖」印", "标题行：丝带标题「动物卡 · 居住条件」/「物种卡 · 栖息条件」+ 右端 28×28 关闭钮"]
+      center: ["居中卡面：猫=水彩动物卡（155×168 原图，max-h 204，圆角 14）；林语=204×204 铜版画图版（PLATE·No + 矢量动物 + 蜡封分值）", "名称签：居中胶囊「No.07 · 焦糖猫」（林语为楷体签条）", "栖息地面板：左 104px 六边形图案（按真实 px/anchor/habitat 还原，叠层>1 带角标，爪印格描主色）；右为 需要拼出 N 格相邻图案 / 地形条件 chips / 「动物住在爪印格：…（图中带爪印的那格）」/ 红顶屋舍说明 + 旋转与叠层提示", "三行数据：动物住在哪格（地形章+层数+（爪印格））/ 需要动物方块（爪印点 + 还差 N 只）/ 分值（未放 → 全满）"]
+      bottom: ["单枚通栏主按钮（唯一主操作）：领取这张卡 / 尝试放动物（找栖息地）/ 先确认放置地形，再放动物（禁用态）"]
+      floating: ["遮罩层；右上胶带（猫）或朱红角标（林语）"]
+    components: [bottom-sheet, card-art-frame, pattern-diagram, paw-dots, terrain-token, primary-button, icon-button]
+    states: [can-take, can-place, staged-pending-disabled]
+    sample_cards:
+      - {id: card_01, no: "01", cat: 布丁鼠, classic: 岩羊, cubes: 1, habitat: "奶油山丘 2层 + 奶油山丘 1层", paw_cell: 1, state: can-take, art_cat: hedgehog, species_classic: deer}
+      - {id: card_07, no: "07", cat: 焦糖猫, classic: 猞猁, cubes: 1, habitat: "草莓小屋（顶层）2层 + 抹茶树冠 1层", paw_cell: 1, state: can-place, art_cat: cat, species_classic: cat}
+      - {id: card_10, no: "10", cat: 蜜桃鸽, classic: 斑鸠, cubes: 2, habitat: "蛋糕田野 1层 ×2", paw_cell: 1, state: can-take, art_cat: duck, species_classic: bird}
+      - {id: card_16, no: "16", cat: 栗子松鼠, classic: 松鼠, cubes: 3, habitat: "奶油山丘 1层 ×3", paw_cell: 2, state: staged-pending-disabled, art_cat: squirrel, species_classic: squirrel}
+      - {id: card_26, no: "26", cat: 星糖兔, classic: 雪兔, cubes: 4, habitat: "抹茶树冠 1层 ×4", paw_cell: 4, state: can-place, art_cat: bunny, species_classic: rabbit}
+      - {id: card_32, no: "32", cat: 月桂狐, classic: 沙狐, cubes: 4, habitat: "草莓小屋（顶层）2层 + 蛋糕田野 1层 + 蓝莓溪流 1层", paw_cell: 1, state: can-take, art_cat: fox, species_classic: fox}
+    edge_cases: ["红顶屋舍卡在面板内追加「红片叠在 1 枚红/棕/灰片上（恰好 2 层、红在顶）」说明", "同一地形同层合并为 ×N（如 抹茶树冠 1层 ×4）", "暂放未确认 → 按钮禁用并显示先确认提示，已放/剩余爪印点同步为「还差 N 只」", "待客栏已满 → 领取按钮禁用（同 can-take 的禁用样式）"]
+    data_needs: [cardId, name, cubes, points, habitat, px, anchor, cubesLeft, state, art, species]
+    output:
+      brief: "喵喵林间=奶油抽屉+粉格胶带+丝带标题+水彩动物卡+六边形水彩图案+粉色果冻通栏按钮；林语秘境=羊皮纸抽屉+朱红「栖」印+铜版画图版+墨线地形块+砖红纸封通栏按钮。六张示例覆盖 1/2/3/4 格与红顶屋舍。"
+      prompt: "prompts/pages/habitat-card-sheet.md"
+      image: "assets/pages/habitat-card-{01,07,10,16,26,32}-{cat,classic}.png"
+
+  - id: habitat-atlas
+    name: 区域与动物卡图鉴
+    category: reference
+    priority: genre-specific
+    status: approved
+    purpose: "一页查清 6 种地形区、5 个采集区与动物卡图版，帮助新手理解规则与视觉词典"
+    entry_points: [habitat-table.atlas-button]
+    primary_actions: ["返回对局"]
+    dependencies: [habitat-core data, theme-tokens]
+    layout:
+      top: ["返回钮 + 标题「区域图鉴 · 喵喵林间」/「荒野图谱 · 林语秘境」+ 副标题"]
+      center: ["六种地形区：3×2 网格，六边形地形块 + 名称 + 短名章 + 叠放提示", "五个采集区：横排 5 个篮/托盘，各 3 枚徽章 + 第 N 篮/区", "动物卡图版：4×2 共 8 张卡（插画/名称/分值/爪印/图案缩略）"]
+      bottom: ["图例说明：绿=合法 橙=暂放 爪印=居住格"]
+      floating: []
+    components: [screen-background, hex-tile, terrain-token, zone-basket, market-card, pattern-diagram, phase-ribbon]
+    states: [default]
+    edge_cases: ["六个地形名称/叠放提示长度不一需换行不溢出", "8 张卡名 3 字以内"]
+    data_needs: [terrains, zones, 8 animal cards]
+    output:
+      brief: "图鉴页：上半六地形（奶油点心/墨线地形块）+中部五采集篮+下半 8 张动物卡墙"
+      prompt: "prompts/pages/habitat-atlas.md"
+      image: "assets/pages/habitat-atlas-cat.png / assets/pages/habitat-atlas-classic.png"
+
+  - id: habitat-result
+    name: 结算页
+    category: core
+    priority: must-have
+    status: approved
+    purpose: "展示名次、总分与六项明细，给出正反馈并引导再来一局或返回大厅"
+    entry_points: [habitat-table.game-over]
+    primary_actions: ["再来一局", "返回大厅"]
+    dependencies: [habitat-core rankings, theme-tokens]
+    layout:
+      top: ["徽章（皇冠/蜡封）+ 标题「打烊啦！」/「考察结束」+ 副标题「喵喵林间 · 3 人局 · 6 轮」"]
+      center: ["排名列表：名次/头像/昵称/总分（3 行，我方高亮）", "六项明细卡：树/山/田/屋/水/动物 + 动物卡得分", "彩带/落款装饰"]
+      bottom: ["主按钮「再来一局」", "幽灵按钮「返回大厅」"]
+      floating: []
+    components: [screen-background, result-row, score-pill, primary-button, icon-button]
+    states: [default, tie, single-player]
+    edge_cases: ["并列名次并列展示", "3 人局第 3 名也要完整可见"]
+    data_needs: [rankings, breakdown tree/mountain/field/building/water/animal, rounds, players]
+    output:
+      brief: "结算：喵喵=奶油舞台+皇冠猫爪徽章+糖果彩带；林语=羊皮纸证书+火漆印章+铜版花纹边框"
+      prompt: "prompts/pages/habitat-result.md"
+      image: "assets/pages/habitat-result-cat.png / assets/pages/habitat-result-classic.png"
