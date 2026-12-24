@@ -2039,20 +2039,62 @@ let bootRoomResume: any = null;
 /** myRoom 探测是否已返回（云不可用/超时也返回） */
 let roomProbeDone = false;
 
-/** 读启动参数里的房号（分享 query: room=123456） */
+/** 从启动参数 query 里取 6 位房号（分享卡片 query: room=123456） */
+function extractRoomCode(q: any): string {
+  if (!q || !q.room) return '';
+  const digits = String(q.room).replace(/\D/g, '').slice(0, 6);
+  return digits.length === 6 ? digits : '';
+}
+
+/** 读启动参数里的房号：优先用「本次进入」参数，再退回冷启动参数，避免热启动时读到旧参数 */
 function readLaunchRoomCode(): string {
   try {
     const w: any = typeof wx !== 'undefined' ? (wx as any) : null;
     if (!w) return '';
-    let opts: any = null;
-    if (typeof w.getLaunchOptionsSync === 'function') opts = w.getLaunchOptionsSync();
-    if (!opts && typeof w.getEnterOptionsSync === 'function') opts = w.getEnterOptionsSync();
-    const q = opts && opts.query;
-    if (!q || !q.room) return '';
-    const digits = String(q.room).replace(/\D/g, '').slice(0, 6);
-    return digits.length === 6 ? digits : '';
+    if (typeof w.getEnterOptionsSync === 'function') {
+      const enter = w.getEnterOptionsSync();
+      const c = extractRoomCode(enter && enter.query);
+      if (c) return c;
+    }
+    if (typeof w.getLaunchOptionsSync === 'function') {
+      const launch = w.getLaunchOptionsSync();
+      const c = extractRoomCode(launch && launch.query);
+      if (c) return c;
+    }
+    return '';
   } catch (e) {
     return '';
+  }
+}
+
+/**
+ * 收到分享卡片带来的房号（冷启动读启动参数；热启动/后台切回由 wx.onShow 带来）：
+ * 在大厅就直接加入；在别的对局里先回大厅再进新房间；加载中先记下，进大厅后处理。
+ */
+function handleIncomingRoomCode(code: string): void {
+  if (!code) return;
+  try {
+    if (gameLaunchCtx.mode === 'online' && gameLaunchCtx.code === code) return;
+  } catch (e) {
+    // 忽略：初始化早期
+  }
+  bootRoomResume = null;
+  if (boot.phase === 'lobby') {
+    if (roomFlowBusy) {
+      pendingRoomJoin = code;
+      return;
+    }
+    joinRoomByCode(code, true);
+    return;
+  }
+  pendingRoomJoin = code;
+  if (boot.phase === 'game') {
+    exitGameToLobby();
+    if (pendingRoomJoin && !roomFlowBusy) {
+      const c = pendingRoomJoin;
+      pendingRoomJoin = '';
+      joinRoomByCode(c, true);
+    }
   }
 }
 
@@ -2120,19 +2162,32 @@ async function joinRoomByCode(code: string, auto: boolean): Promise<void> {
   }
   roomFlowBusy = true;
   if (!auto) showLobbyToast(t('lobby.joining'), 'info');
-  const res = await callGameCloud('joinRoom', { code }, 6000);
+  let res: any = null;
+  const tries = auto ? 2 : 1;
+  for (let i = 0; i < tries; i++) {
+    res = await callGameCloud('joinRoom', { code }, auto ? 9000 : 6000);
+    if (res && res.ok) break;
+    if (res && res.ok === false && res.error !== 'BUSY') break;
+    if (i + 1 < tries) await new Promise((r) => setTimeout(r, 500));
+  }
   roomFlowBusy = false;
   if (boot.phase !== 'lobby') return;
   if (res && res.ok && res.room) {
     roomInput = '';
-    enterOnlineRoom(res.room.gameId, res.room.code || code, res.room);
+    const joined = res.room.code || code;
+    if (bootRoomResume && bootRoomResume.code === joined) bootRoomResume = null;
+    if (pendingRoomJoin === joined) pendingRoomJoin = '';
+    enterOnlineRoom(res.room.gameId, joined, res.room);
     return;
   }
+  if (pendingRoomJoin === code) pendingRoomJoin = '';
   if (res && res.ok === false) {
     showLobbyToast(lobbyRoomErrText(res.error), 'error');
-    return;
+  } else {
+    showLobbyToast(t('lobby.joinNetwork'), 'error');
   }
-  showLobbyToast(t('lobby.joinNetwork'), 'error');
+  // 失败/网络问题后若又收到新的分享房号，继续处理
+  if (pendingRoomJoin && boot.phase === 'lobby') maybeAutoEnterRoom();
 }
 
 /** 大厅已就绪 + 启动探测完成后：有分享房号则自动加入；否则有未完成房间则恢复 */
@@ -3643,6 +3698,28 @@ function bootstrap(): void {
   sheets = createLobbySheets(makeLobbySheetsHost());
   applyCanvasSize();
   startBoot();
+
+  // S9 返工：热启动/后台切回时（好友在聊天里点开邀请卡片）读取本次进入带来的房号并自动进房
+  if (typeof wx.onShow === 'function') {
+    wx.onShow((res: any) => {
+      let code = extractRoomCode(res && res.query);
+      if (!code) {
+        try {
+          const w: any = typeof wx !== 'undefined' ? (wx as any) : null;
+          const enter = w && typeof w.getEnterOptionsSync === 'function' ? w.getEnterOptionsSync() : null;
+          code = extractRoomCode(enter && enter.query);
+        } catch (e) {
+          code = '';
+        }
+      }
+      if (!code) return;
+      if (boot.phase === 'loading' || boot.phase === 'gallery') {
+        pendingRoomJoin = code;
+        return;
+      }
+      handleIncomingRoomCode(code);
+    });
+  }
 
   // 窗口尺寸变化（PC 端拖拽 / 平板旋转）时重新适配
   if (typeof wx.onWindowResize === 'function') {
