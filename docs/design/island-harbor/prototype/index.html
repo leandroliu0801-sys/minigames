@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>喵喵庄园 · 岛屿港湾（island_core）· 可点击高保真 UI 原型</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="stage">
+  <aside class="guide">
+    <div class="guide-top">
+      <span class="guide-badge">Gate 4 · 可点击高保真原型</span>
+      <span class="guide-badge alt">纯设计稿</span>
+    </div>
+    <h1><span class="guide-logo" id="guide-logo"></span>喵喵庄园</h1>
+    <p class="guide-sub">island_core 玩法内核 · 默认主题「喵喵甜品屋」· 玩法皮肤《喵喵庄园》<br>2～4 人（含官方 2 人变体）· 约 60～90 分钟 · 375×812 竖屏<br><b>视觉基线：game-screen-concept.png（水彩纸雕）逐项对齐</b>（渐变体积插画＋同色系细描边＋柔光投影＋大图标：蓝帽白猫顶栏 / 4 张奶油页签 / 海水海岛＋12 格农田＋12 格小镇 / 奶油底栏＋粉黄大胶囊）<br><b>主屏文字真实可读</b>：页签名「猫猫 / 庄园 / 店铺 / 甜品」、粉 / 黄按钮文案、两侧小字「玩法速览 / 对局记录」（仅顶栏装饰位仍为奶油占位条，真实文案在 <code>title</code> / <code>aria-label</code>）<br><b>行动播报弹幕</b>：每次有人完成行动就飘出一条（行动者猫头 + 文案），托管等弹幕播完再动（约 1.5～2.7 秒 / 条）<br>无后端 · 本地演示引擎（其余座位托管代打）</p>
+    <div class="guide-swatches" aria-label="主题色板">
+      <i style="background:#F894B0" title="莓粉 #F894B0"></i>
+      <i style="background:#F9CF66" title="蜂蜜黄 #F9CF66"></i>
+      <i style="background:#93CFF0" title="天蓝 #93CFF0"></i>
+      <i style="background:#9AD67B" title="草绿 #9AD67B"></i>
+      <i style="background:#FFDBBB" title="蜜桃橙 #FFDBBB"></i>
+      <i style="background:#B49DEE" title="薰衣草紫 #B49DEE"></i>
+      <i style="background:#FFFCF4" title="奶油纸 #FFFCF4"></i>
+      <i style="background:#E5CDA9" title="面板描边 #E5CDA9"></i>
+    </div>
+
+    <div class="guide-actions">
+      <button type="button" class="primary" onclick="Proto.newGame(3)">① 3 人局（你 + 2 托管）</button>
+      <button type="button" onclick="Proto.newGame(2)">② 2 人局（你 + 1 托管 · 官方变体）</button>
+      <button type="button" onclick="Proto.newGame(4)">③ 4 人局（你 + 3 托管）</button>
+      <div class="ga-sep"></div>
+      <button type="button" onclick="Proto.demoResult(3)">④ 预览结算页（3 人全托管）</button>
+      <button type="button" onclick="Proto.demoResult(2)">⑤ 预览 2 人局结算</button>
+      <button type="button" onclick="Proto.demoRules()">⑥ 规则速览</button>
+      <button type="button" onclick="Proto.demoLog()">⑦ 对局记录</button>
+      <div class="ga-sep"></div>
+      <button type="button" onclick="Proto.demoDrawer('SETTLER_HACIENDA')">⑧ 预览「庄园盲抽」抽屉（拓荒猫）</button>
+      <button type="button" onclick="Proto.demoDrawer('CRAFTSMAN')">⑨ 预览「烘焙猫」抽屉</button>
+      <button type="button" onclick="runSelfCheck()">⑩ 运行自检（2/3/4 人各 25 局）</button>
+    </div>
+
+    <div class="guide-tips">
+      <h3>建议体验路径（顶栏 + 4 页签 + 庄园页「12 格农田 + 12 格小镇」+ 行动播报 + 行动条）</h3>
+      <ol>
+        <li><b>顶栏</b>：左粉圆星标徽章（轮次·阶段）+ 小旗胶囊；中蓝帽白猫吉祥物；右时钟胶囊（倒计时，≤10 秒变红，真实时间在 <code>title</code>）+ 粉花星徽章（奶油星）。装饰位为占位条，悬停可看真实文案。</li>
+        <li><b>4 张奶油页签（真实文字）</b>：<b>猫猫 / 庄园 / 店铺 / 甜品</b>（选中态整卡粉渐变白描边；轮到你待决定的页签带红点）。切换页签不丢当前决定，切回默认页签会重开当前抽屉。</li>
+        <li><b>行动播报弹幕</b>：每次有人（你或托管）完成一次行动，屏幕上方立刻飘出一条弹幕——行动者猫头 + 文案，例如「你 选了拓荒猫，拿走 0 枚奶油币」「橘猫厨师 拿下奶油玉米田（明牌田）」「布丁店长 盖好了方糖小坊，付 2 枚奶油币」。弹幕滑入后居中停留再飞出；托管会等弹幕播完再行动，所以每次行动都看得清、不再「突然又该行动了」。弹幕层不拦截点击，你可随时抢先操作。</li>
+        <li><b>对手条（其他玩家）</b>：主区顶部常驻一排对手小卡（与其他玩法一致），<b>切换 4 个页签时都在</b>：头像 + 昵称 + 奶油币 / 农田格 n/12 / 小镇格 n/12；正在行动的对手卡片粉边＋时钟角标（奶油星对他人保密，点开详情显示「?」）。点任意对手卡进入其「<b>玩家详情</b>」：可直接查看该玩家现有的<b>农田 12 格</b>（4×3，有帮工的田块角标为小猫头）与<b>小镇 12 格</b>（4×3，铺子 / 帮工小猫头 / 印刷星，大型铺跨 2 格）。</li>
+        <li><b>庄园（第 2 页签）</b>：上半屏是海洋岛屿场景 + <b>12 格水彩农田</b>（4×3，与原版规则庄园 12 格一致：<b>只有真的派了帮工的田块才在下沿画一只小猫头</b>，表示这只小猫在这块地工作；没派帮工的田不画小猫；空位为虚线空槽）；下半屏是<b>你的 12 格小镇</b>（4×3 紧凑版：已建铺子显示图标 / 印刷星 / 短名 / <b>帮工小猫头</b>，不再画实心粉点；未占的圈仍是空心圈；大型铺跨 2 格；点铺子看详情）。整页不滚动；没有手牌抽屉、行情栏与地标条。点<b>岛屿场景</b>打开「甜品岛详情」抽屉：全部田块与帮工、明牌田、牌堆/矿场/帮工船/星池统计、对手概况。</li>
+        <li><b>选职业</b>：轮到你时自动弹出「选择职业」抽屉。7 张职业卡（拓荒猫 / 管家猫 / 建筑猫 / 烘焙猫 / 叫卖猫 / 船长猫 / 淘金猫）里可选的带粉边；点一张（粉边 + 「✓ 已选」角标）再点抽屉底栏<b>「选择这份职业 +N」</b>。每轮每人配额 3 次（2 人 2 次），全员选满即轮末。注意：<b>3 人局按原版规则不使用「淘金猫」</b>——卡片会变灰并写明「3 人局按原版规则不使用；2 人 / 4 人局可选」，顶部也有警示 pill「3 人局不用：淘金猫」，点它会弹说明提示；想选淘金猫请开 2 人局或 4 人局（此时可选，拿走卡上奶油币 + 1 枚）。</li>
+        <li><b>拓荒猫（选田选中态已加强）</b>：抽屉列出明牌与矿场（同种明牌合并为一张卡，右上 <code>×N</code>）。点一张田 / 矿场即选中：卡片 <b>3px 粉边 + 粉渐变 + 外发光 + 上浮放大</b>，左上角出现<b>「✓ 已选」</b>角标，其余可选卡变淡，顶部提示条整条变粉显示<b>「已选：蓝莓丛 · 点下方粉色「取所选板块」确认，或再点其他田更换」</b>；再点底栏「取所选板块」提交；也可直接「盲抽并放上岛」（建筑上庄园则直接盲抽 1 张）。<b>放弃取牌</b>需二次点确认。</li>
+        <li><b>管家猫</b>：先「请 1 名帮工」，随后自动进入安置抽屉。用每行 −/+ 把帮工放到自己的田块、矿场或铺子圈上，顶部进度条「帮工 已放 / 应放」满了才能点「确认安置」；「按建议安排」可一键填好。放不下的帮工进休息角（圣胡安）。</li>
+        <li><b>建筑猫</b>：「店铺」页只放<b>「店铺与工坊 · 店铺库存」</b>（23 种铺子的剩余座数：粉角标＝你已拥有、灰色＝售罄；点任意铺子看能力与造价）。你的 12 格小镇已挪到「庄园」页。抽屉里点一间按基价−矿场−职业折扣（矿场按已占列数抵扣，建筑猫亲盖再 −1）建造；可建铺子多时列表可上下滑动（鼠标滚轮 / 按住拖动都行，顶部显示「共 N 间可建 · 上下滑动查看」）。<b>点选后列表不会跳回顶部</b>：选中的铺子带「✓ 已选」角标，抽屉底部有一条吸底的「已选：xx · 造价拆分 · 能力」卡片始终可见，主按钮变成「盖这间铺子」；<b>放弃建造</b>需二次确认。</li>
+        <li><b>烘焙猫 / 叫卖猫</b>：「甜品」页<b>最上面是「甜品储备」</b>（5 枚筹码：图标 + 简称 + 数量），其下依次是我的 5 种甜品、4 格橱窗、3 艘货船与今日行情。烘焙猫结算产出后在抽屉里额外领 1 份；叫卖猫把 1 份甜品卖进橱窗（同种已有、或橱窗 4 格已满时不可卖）。</li>
+        <li><b>船长猫</b>：抽屉列出所有可装方案（同种货船可继续装 / 空船按容量最大 / 小码头私港每阶段一次且需二次确认）。装完「继续装货」直到无人可装，进入「仓储」抽屉：勾选要保留的甜品种类（≤ 仓储格数，风车可额外保留 1 桶）并看退回预览，再「确认仓储」。</li>
+        <li><b>看全局</b>：「猫猫」页看每人奶油币、奶油星（他人隐藏为「？」）、农田/小镇占用与帮工数；点任意玩家（或对手条小卡、岛屿详情里的对手行）进入「<b>玩家详情</b>」——除 8 项统计外，用两块 12 格网格直接看他的<b>农田</b>（4×3：田种、有无帮工）与<b>小镇</b>（4×3：铺子、帮工小猫头、印刷星）。底栏左<b>齿轮 + 小字「玩法速览」</b>＝规则速览、右<b>漩涡 + 小字「对局记录」</b>＝对局记录；粉 / 黄按钮都带真实文案并随阶段变化（如「取所选板块 / 放弃取牌」），抽屉底栏与主屏行动条是同一套按钮。</li>
+        <li><b>终局</b>：奶油星池用尽 / 小镇 12 格填满 / 帮工不足即触发；结算遮罩列出每人总分与 10 项明细（含平局分），点「再经营一局」重开。</li>
+      </ol>
+    </div>
+
+    <div class="guide-check">
+      <h3>原型自检（点 ⑩ 运行）</h3>
+      <div>① 演示引擎 2/3/4 人各 25 局全部到 <code>GAME_OVER</code>，零卡死、零异常<br>② 每一步调用 12 类状态不变量校验<br>③ 交互入口冒烟（Proto.* 全部入口，含 4 页签 / 9 阶段抽屉 / 6 类弹层 / 玩家详情的农田·小镇 12 格 / 选田选中态 / 行动播报弹幕与托管等待 / 建造抽屉滚动与吸底已选条 / 庄园与小镇小猫帮工 / 3 人局淘金猫说明与 4 人局可选）<br>④ 截图审阅（内屏 375×812，34 张见 <code>screenshots/</code>；含 10d-builder-scroll 建造抽屉滚动 + 吸底已选条 / 17b-island-workers 庄园打工小猫与小镇帮工小猫 / 29-danmaku-own / 30-danmaku-bot-wait 弹幕示例）<br>⑤ 控制台零报错</div>
+      <div id="selfcheckOut" style="margin-top:4px;font-weight:700;color:#7E6A5A">尚未运行自检</div>
+    </div>
+
+    <p class="guide-note">* 纯静态原型：无后端、无构建、无外链；全部图形为 art.js 内联 SVG（无 emoji、无位图），数据来自 data.js（镜像 data-appendix.md），词表来自 theme-island.md。仅用于确认视觉与交互，不是产品代码；未改动 packages/ 或 apps/。</p>
+  </aside>
+
+  <div class="phone" id="phone" aria-label="喵喵庄园原型"></div>
+  <div class="danmaku-layer" id="danmakuLayer" aria-live="polite" aria-label="行动播报"></div>
+</div>
+
+<script src="data.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+<script>
+  (function () {
+    try { document.getElementById('guide-logo').innerHTML = Art.logo(38); } catch (e) { console.error(e); }
+
+    window.runSelfCheck = function () {
+      var out = document.getElementById('selfcheckOut');
+      var all = [], t0 = Date.now();
+      try {
+        for (var n = 2; n <= 4; n++) {
+          for (var i = 0; i < 25; i++) {
+            var r = Proto.simulate(n);
+            all.push(r);
+            var bad = !r.over || r.invariantErrors.length || r.consoleErrors.length;
+            if (bad || i === 0 || i === 24) {
+              console.log('[selfcheck] ' + n + 'p #' + (i + 1) + ': ' + (r.over ? 'OVER' : 'STUCK') +
+                ' round=' + r.round + ' actions=' + r.actions + ' scores=' + r.scores.join(' | ') + (bad ? ' ERR ' + JSON.stringify({ inv: r.invariantErrors, con: r.consoleErrors }) : ''));
+            }
+            if (bad) console.error('[selfcheck] FAIL', r);
+          }
+        }
+      } catch (err) {
+        console.error('[selfcheck] EXCEPTION', err);
+        all.push({ over: false, invariantErrors: ['EXCEPTION:' + (err && err.message)], consoleErrors: [String(err)], scores: [], actions: 0, round: 0 });
+      }
+      var fails = all.filter(function (r) { return !r.over || r.invariantErrors.length || r.consoleErrors.length; });
+      var maxAct = all.reduce(function (a, r) { return Math.max(a, r.actions || 0); }, 0);
+      var maxRound = all.reduce(function (a, r) { return Math.max(a, r.round || 0); }, 0);
+      var mins = all.reduce(function (a, r) { return Math.min(a, r.actions || 0); }, 99999);
+      var msg = '自检完成：' + all.length + ' 局（2/3/4 人各 25 局），失败 ' + fails.length + ' 局；动作步数 ' + mins + '～' + maxAct + '，最长 ' + maxRound + ' 轮，耗时 ' + ((Date.now() - t0) / 1000).toFixed(1) + 's';
+      console.log('[selfcheck] DONE: ' + all.length + ' 局，失败 ' + fails.length + ' 局');
+      if (out) { out.textContent = msg; out.style.color = fails.length ? '#C05555' : '#4E8A4E'; }
+      return { total: all.length, fails: fails.length, maxActions: maxAct, minActions: mins, maxRound: maxRound, msg: msg };
+    };
+  })();
+</script>
+</body>
+</html>

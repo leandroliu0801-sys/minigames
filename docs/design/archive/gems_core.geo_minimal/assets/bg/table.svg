@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="750" height="1624" viewBox="0 0 750 1624" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#F8FAFF"/><stop offset=".6" stop-color="#EEF3FF"/><stop offset="1" stop-color="#E9F7F4"/></linearGradient>
+    <pattern id="dots" width="72" height="72" patternUnits="userSpaceOnUse"><circle cx="16" cy="16" r="2.5" fill="#B9C6DA" opacity=".45"/></pattern>
+  </defs>
+  <rect width="750" height="1624" fill="url(#bg)"/>
+  <rect width="750" height="1624" fill="url(#dots)"/>
+</svg>

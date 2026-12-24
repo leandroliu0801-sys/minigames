@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>喵喵林间 · 可点击高保真 UI 原型（设计稿）</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="stage">
+  <aside class="guide">
+    <div class="guide-top">
+      <span class="guide-badge">高保真 UI 原型 · 纯设计稿</span>
+    </div>
+    <h1><span class="guide-logo" id="guide-logo"></span>喵喵林间</h1>
+    <p class="guide-sub">habitat_core 玩法内核 · 默认主题「喵喵甜品屋」· 玩法皮肤《喵喵林间》<br>2～4 人 · 约 30～45 分钟 · 375×812 竖屏<br>无后端 · 本地演示引擎（其余座位托管代打）</p>
+    <div class="guide-swatches" aria-label="主题色板">
+      <i style="background:#F2AFC0" title="樱花粉 #F2AFC0"></i>
+      <i style="background:#FBF6EC" title="奶油纸 #FBF6EC"></i>
+      <i style="background:#F0C976" title="蜂蜜黄 #F0C976"></i>
+      <i style="background:#A6CE9B" title="抹茶绿 #A6CE9B"></i>
+      <i style="background:#8FBEDC" title="溪流蓝 #8FBEDC"></i>
+      <i style="background:#C89A6B" title="饼干棕 #C89A6B"></i>
+    </div>
+
+    <div class="guide-actions">
+      <button type="button" onclick="Proto.newGame(3)">① 3 人局（你 + 2 托管）</button>
+      <button type="button" onclick="Proto.newGame(2)">② 2 人局（你 + 1 托管）</button>
+      <button type="button" onclick="Proto.newGame(4)">③ 4 人局（你 + 3 托管）</button>
+      <div class="ga-sep"></div>
+      <button type="button" onclick="Proto.demoResult(3)">④ 预览结算页（3 人全托管）</button>
+      <button type="button" onclick="Proto.demoRules()">⑤ 规则速览与对局记录</button>
+      <div class="ga-sep"></div>
+      <button type="button" onclick="runSelfCheck()">⑥ 运行自检（2/3/4 人各 25 局）</button>
+    </div>
+
+    <div class="guide-tips">
+      <h3>建议体验路径（单屏：对手条 → 动物卡 → 花园 → 待客栏 → 5 篮）</h3>
+      <ol>
+        <li>轮到你：点底部一篮拿 3 枚 → 顶部暂存区点选 → 点花园绿格<b>暂放</b>（橙框，可点它或按「撤回」重摆）；3 枚都放好后点<b>确认放置</b>才固定。</li>
+        <li>叠放：树=绿叠在 1–2 枚棕上（棕可叠棕）；山=灰叠灰至 3 层；屋舍=红叠在 1 枚红/棕/灰上（恰好 2 层、红在顶），单放 1 枚红不算屋舍。</li>
+        <li>花园上方 5 张动物卡：卡下小六边形 = 居住条件（地形 + 层数角标），<b>爪印格</b> = 动物居住的格子；点开看说明并领取（每回合 1 张）。</li>
+        <li>确认放置后，拼出图案（可旋转、层数一致）自动把动物放到爪印格；待客栏与已完成在花园下方。</li>
+        <li>对手条同《璀璨宝石》：点对手卡片进入他的花园查看，左上角返回。</li>
+        <li>布袋空或有人花园剩 ≤2 空格触发终局；直接看结局点「④ 预览结算页」。</li>
+      </ol>
+    </div>
+
+    <p class="guide-note">* 水彩手绘 + 19 格尖顶六边形蜂窝花园（3-4-5-4-3 行）。徽章、动物卡、爪印、头像与布袋由概念图拆件去底；六边形地形由概念图逐格拆件并做正六边形蒙版（棕格为麦田改色）；图标为内联 SVG，无 emoji。仅确认视觉与交互，不是产品代码。</p>
+  </aside>
+
+  <div class="phone" id="phone" aria-label="喵喵林间原型"></div>
+</div>
+
+<script src="data.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+<script>
+  document.getElementById('guide-logo').innerHTML = Art.logo();
+  /* 自检：2/3/4 人各 25 局，输出到控制台 */
+  function runSelfCheck() {
+    const all = [];
+    for (const n of [2, 3, 4]) {
+      for (let i = 0; i < 25; i++) {
+        const r = Proto.simulate(n);
+        all.push(r);
+        const bad = !r.over || r.invariantErrors.length || r.consoleErrors.length;
+        console.log(`[selfcheck] ${n}p #${i + 1}: ${r.over ? 'OVER' : 'STUCK'} round=${r.round} actions=${r.actions} ${bad ? 'ERR ' + JSON.stringify({ inv: r.invariantErrors, con: r.consoleErrors }) : ''} scores=${r.scores.join(',')}`);
+        if (bad) console.error('[selfcheck] FAIL', r);
+      }
+    }
+    const fails = all.filter((r) => !r.over || r.invariantErrors.length || r.consoleErrors.length);
+    console.log(`[selfcheck] DONE: ${all.length} 局，失败 ${fails.length} 局`);
+    alert(`自检完成：${all.length} 局，失败 ${fails.length} 局\n（详情见控制台）`);
+  }
+</script>
+</body>
+</html>

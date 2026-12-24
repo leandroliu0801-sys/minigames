@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="750" height="1334" viewBox="0 0 750 1334"><rect width="750" height="1334" fill="#5b3a5e"/>
+     <rect x="14" y="14" width="722" height="1306" rx="34" fill="#fdeef4" stroke="#f0a13c" stroke-width="4"/>
+     <text x="44" y="120" font-family="'YouYuan', 'Yuanti SC', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="52" font-weight="700" fill="#4a2f45">糖果工坊</text>
+     <text x="44" y="172" font-family="'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Microsoft YaHei', sans-serif" font-size="24" fill="#4a2f45" opacity=".7">当前市场</text>
+     <g transform="translate(44 250)">
+        <rect width="140" height="188" rx="16" fill="#fffafc" stroke="#4a2f45" stroke-width="4"/>
+        <circle cx="34" cy="34" r="20" fill="#f0a13c" stroke="#4a2f45" stroke-width="3"/>
+        <text x="34" y="42" text-anchor="middle" font-family="'YouYuan', 'Yuanti SC', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="24" font-weight="700" fill="#4a2f45">3</text>
+        <rect x="20" y="76" width="100" height="58" rx="8" fill="#f8dbe8"/>
+        <circle cx="46" cy="158" r="12" fill="#f2a6c0" stroke="#4a2f45" stroke-width="2.4"/>
+        <text x="112" y="166" text-anchor="middle" font-family="'YouYuan', 'Yuanti SC', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="24" font-weight="700" fill="#4a2f45">⚡1</text>
+      </g><g transform="translate(204 250)">
+        <rect width="140" height="188" rx="16" fill="#fffafc" stroke="#4a2f45" stroke-width="4"/>
+        <circle cx="34" cy="34" r="20" fill="#f0a13c" stroke="#4a2f45" stroke-width="3"/>
+        <text x="34" y="42" text-anchor="middle" font-family="'YouYuan', 'Yuanti SC', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="24" font-weight="700" fill="#4a2f45">4</text>
+        <rect x="20" y="76" width="100" height="58" rx="8" fill="#f8dbe8"/>
+        <circle cx="46" cy="158" r="12" fill="#f2a6c0" stroke="#4a2f45" stroke-width="2.4"/>
+        <text x="112" y="166" text-anchor="middle" font-family="'YouYuan', 'Yuanti SC', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="24" font-weight="700" fill="#4a2f45">⚡2</text>
+      </g><g transform="translate(364 250)">
+        <rect width="140" height="188" rx="16" fill="#fffafc" stroke="#4a2f45" stroke-width="4"/>
+        <circle cx="34" cy="34" r="20" fill="#f0a13c" stroke="#4a2f45" stroke-width="3"/>
+        <text x="34" y="42" text-anchor="middle" font-family="'YouYuan', 'Yuanti SC', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="24" font-weight="700" fill="#4a2f45">5</text>
+        <rect x="20" y="76" width="100" height="58" rx="8" fill="#f8dbe8"/>
+        <circle cx="46" cy="158" r="12" fill="#f2a6c0" stroke="#4a2f45" stroke-width="2.4"/>
+        <text x="112" y="166" text-anchor="middle" font-family="'YouYuan', 'Yuanti SC', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="24" font-weight="700" fill="#4a2f45">⚡3</text>
+      </g><g transform="translate(524 250)">
+        <rect width="140" height="188" rx="16" fill="#fffafc" stroke="#4a2f45" stroke-width="4"/>
+        <circle cx="34" cy="34" r="20" fill="#f0a13c" stroke="#4a2f45" stroke-width="3"/>
+        <text x="34" y="42" text-anchor="middle" font-family="'YouYuan', 'Yuanti SC', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="24" font-weight="700" fill="#4a2f45">6</text>
+        <rect x="20" y="76" width="100" height="58" rx="8" fill="#f8dbe8"/>
+        <circle cx="46" cy="158" r="12" fill="#f2a6c0" stroke="#4a2f45" stroke-width="2.4"/>
+        <text x="112" y="166" text-anchor="middle" font-family="'YouYuan', 'Yuanti SC', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="24" font-weight="700" fill="#4a2f45">⚡4</text>
+      </g></svg>

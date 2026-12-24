@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="felt" cx="50%" cy="42%" r="72%">
+      <stop offset="0%" stop-color="#1E4B50"/>
+      <stop offset="52%" stop-color="#112E34"/>
+      <stop offset="100%" stop-color="#091B20"/>
+    </radialGradient>
+    <linearGradient id="goldLine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#D4AF5A" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#8C6D2E" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#D4AF5A" stop-opacity="0.55"/>
+    </linearGradient>
+    <pattern id="grain" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="4" r="0.6" fill="#FFFFFF" opacity="0.025"/>
+      <circle cx="11" cy="12" r="0.5" fill="#000000" opacity="0.05"/>
+      <circle cx="14" cy="3" r="0.4" fill="#D4AF5A" opacity="0.02"/>
+    </pattern>
+  </defs>
+  <rect width="400" height="800" fill="url(#felt)"/>
+  <rect width="400" height="800" fill="url(#grain)"/>
+  <rect x="8" y="8" width="384" height="784" rx="14" fill="none" stroke="url(#goldLine)" stroke-width="1.2"/>
+  <rect x="13" y="13" width="374" height="774" rx="11" fill="none" stroke="url(#goldLine)" stroke-width="0.6" opacity="0.6"/>
+</svg>

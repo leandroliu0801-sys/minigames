@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="260" viewBox="0 0 200 260"><rect x="6" y="6" width="188" height="248" rx="18" fill="#e2d2ae" stroke="#33261a" stroke-width="4"/>
+     <rect x="18" y="18" width="164" height="224" rx="12" fill="none" stroke="#b06a33" stroke-width="2" opacity=".6"/>
+     <g opacity=".9">
+       <circle cx="100" cy="108" r="40" fill="#fbf3df" stroke="#33261a" stroke-width="3"/>
+       <path d="M108 72 L82 114 H98 L92 146 L120 102 H103 Z" fill="#e3b23c" stroke="#33261a" stroke-width="2.4" stroke-linejoin="round"/>
+     </g>
+     <text x="100" y="186" text-anchor="middle" font-family="'KaiTi', 'STKaiti', 'Kaiti SC', 'Noto Serif SC', serif" font-size="42" font-weight="700" fill="#33261a">III</text>
+     <text x="100" y="216" text-anchor="middle" font-family="'KaiTi', 'STKaiti', 'Kaiti SC', 'Noto Serif SC', serif" font-size="17" fill="#33261a" opacity=".75">阶段三标记</text></svg>

@@ -1,0 +1,145 @@
+schema_version: 1
+project_id: "minigame"
+assets:
+  # 说明：2026-12-23 由 game-ui-page-generator 产出 boot-loading 探索稿：
+  # v1（Hiragino Sans GB 排字 + 细进度条）已被 v2 取代 → stale；
+  # v2（站酷快乐体 + Baloo 2 圆体，糖霜撒粒进度条 + 猫爪滑块 + 百分比气泡）已通过用户评审 → approved，并落地 apps/minigame（S1 返工）。
+  - id: boot-loading-page-v1
+    kind: page
+    screen_id: boot-loading
+    status: stale
+    version: v1
+    dimensions: [780, 1688]
+    transparent_background: false
+    prompt_path: prompts/pages/boot-loading.md
+    path: assets/pages/boot-loading-v1.png
+    source_art: assets/pages/boot-loading-v1-art.png
+    approved: false
+    notes: "探索稿 v1（Hiragino Sans GB 排字、8px 细进度条）；已被 v2 取代（用户反馈：字体和进度条要更可爱）"
+  - id: boot-loading-page-v2
+    kind: page
+    screen_id: boot-loading
+    status: approved
+    version: v2
+    dimensions: [780, 1688]
+    transparent_background: false
+    prompt_path: prompts/pages/boot-loading.md
+    path: assets/pages/boot-loading-v2.png
+    source_art: assets/pages/boot-loading-v1-art.png
+    supersedes: boot-loading-page-v1
+    approved: true
+    notes: "已通过（用户 2026-12-23「加载页通过」）并落地 apps/minigame S1：src/images/boot_art.jpg（780x1092，由 tools/prepare_boot_art.py 从 source_art 裁切压缩）、src/fonts/{zcool_kuaile,baloo2_extra_bold}.ttf（子集 15.5KB/3.2KB，wx.loadFont 加载）、src/main.ts drawLoading() 用 Canvas 参数复现本稿"
+  # 说明：2026-12-23 用户要求「主页的喵喵主题的UI通过刚刚那个skills，重新制作一下，质感强一点，奶油可爱风」，
+  # 由 game-ui-design-workflow（规范先行）产出大厅主页重设计 v1：奶油纸纹 + 糖霜白描边贴纸 + 玻璃高光 + 果冻下唇 + 奶油滴落层。
+  # 封面/缩略图复用加载页水彩插画底图（ImageGen 首次调用报尺寸不支持，未重试）；合成脚本 exports/compose_lobby_v1.py（可复现）。
+  # 已通过用户评审（2026-12-23「通过，按s2返工」），已在 S2 返工落地 apps/minigame/src/main.ts；合成脚本 exports/compose_lobby_v1.py（可复现）。
+  - id: lobby-page-v1
+    kind: page
+    screen_id: lobby
+    status: approved
+    version: v1
+    dimensions: [780, 1688]
+    transparent_background: false
+    prompt_path: prompts/pages/lobby.md
+    path: assets/pages/lobby-v1.png
+    source_art: assets/pages/boot-loading-v1-art.png
+    approved: true
+    notes: "喵喵甜品屋大厅奶油可爱风重设计 v1（已通过评审并落地）：4x 逻辑 390x844 合成后缩至 780x1688；封面裁切 source_art (0,620,1536,1960)、猫脸缩略图裁切 (468,916,1068,1516)；字体站酷快乐体 + Hiragino Sans GB W6；md5 d83ee0a8ff021d350734ad8738d01fdc。落地：main.ts 第六/七节 renderLobby 设计坐标缩放 + buildCreamPalette/glossyPill/creamPill，预烘焙 src/images/lobby_cover.jpg（tools/prepare_lobby_cover.py），字体子集 src/fonts/zcool_kuaile.ttf（tools/prepare_fonts.py，369 glyph）；验收证据 verify/S2_*.png"
+  # 说明：2026-12-23 用户反馈喵喵主题下糖果工坊主卡片插画不对（误用扁平矢量主题封面），
+  # 要求「得有这个玩法的特点，画风和喵喵甜品屋（厨师猫猫在烹饪）一样」，用 game-ui-page-generator 生图 4 张（参考图 = lobby_cover.jpg，ImageGen edit 模式，2496×1664 → 裁切 1074×684 JPEG）。
+  # 状态 generated 待用户评审；通过后接入 soft-cute 大厅主卡片封面（按玩法切换）。
+  - id: cover-cat-grid-core-v1
+    kind: page
+    screen_id: lobby
+    status: stale
+    version: v1
+    dimensions: [1074, 684]
+    transparent_background: false
+    prompt_path: prompts/covers/cat_patisserie-games.md
+    path: assets/covers/candy-workshop-v1.png
+    approved: false
+    notes: "喵喵主题《糖果工坊》主卡片封面插画 v1：猫厨师在迷你糖果工坊前捧糖罐（糖果机器/传送带/糖块糖浆糖纸跳跳糖罐/姜饼糖果屋）；参考图 lobby_cover.jpg；待评审"
+  - id: cover-cat-habitat-core-v1
+    kind: page
+    screen_id: lobby
+    status: stale
+    version: v1
+    dimensions: [1074, 684]
+    transparent_background: false
+    prompt_path: prompts/covers/cat_patisserie-games.md
+    path: assets/covers/kitty-grove-v1.png
+    approved: false
+    notes: "喵喵主题《喵喵林间》主卡片封面插画 v1：猫厨师林间野餐垫上摆六边形栖息地地形块（雪山/松林/池塘/花草地）+ 小动物 + 野餐篮；待评审"
+  - id: cover-cat-island-core-v1
+    kind: page
+    screen_id: lobby
+    status: stale
+    version: v1
+    dimensions: [1074, 684]
+    transparent_background: false
+    prompt_path: prompts/covers/cat_patisserie-games.md
+    path: assets/covers/kitty-manor-v1.png
+    approved: false
+    notes: "喵喵主题《喵喵庄园》主卡片封面插画 v1：猫厨师站在庄园面包坊（粉顶+糖果风车）前，货箱木桶（蓝莓酱/方糖/肉桂卷/可可/奶油玉米）+ 码头小帆船；待评审"
+  - id: cover-cat-gizmos-core-v1
+    kind: page
+    screen_id: lobby
+    status: stale
+    version: v1
+    dimensions: [1074, 684]
+    transparent_background: false
+    prompt_path: prompts/covers/cat_patisserie-games.md
+    path: assets/covers/popping-house-v1.png
+    approved: false
+    notes: "喵喵主题《爆珠糖屋》主卡片封面插画 v1：戴护目镜的猫厨师摇爆珠滚珠机（大玻璃球/彩虹弯管/漏斗滑道/连锁爆珠星花）+ 圆顶糖果屋；待评审"
+  # v2 修订（2026-12-23）：用户反馈「怎么都是戴厨师帽的猫，换不同的猫（缅因/布偶/暹罗/矮脚），厨师帽只给厨师戴」→
+  # 四款玩法各换一个品种 + 身份服装道具（暹罗猫工坊围裙+工具腰带+扳手 / 缅因猫护目镜+放大镜 / 布偶猫工装背带裤+小铲子 / 矮脚猫针织背心+大棒棒糖），无厨师帽；v1 置 stale。
+  # 用户 2026-12-23「封面通过」→ v2 四条置 approved；已落地：prepare_lobby_covers.py → src/images/lobby_cover_<gameId>.jpg + main.ts LOBBY_ART_COVERS 按玩法取整幅水彩面板。
+  - id: cover-cat-grid-core-v2
+    kind: page
+    screen_id: lobby
+    status: approved
+    version: v2
+    dimensions: [1074, 684]
+    transparent_background: false
+    prompt_path: prompts/covers/cat_patisserie-games.md
+    path: assets/covers/candy-workshop-v2.png
+    supersedes: cover-cat-grid-core-v1
+    approved: true
+    notes: "喵喵主题《糖果工坊》主卡片封面插画 v2：暹罗猫（重点色+蓝眼）穿奶油小围裙配工具腰带，拿糖果拐杖扳手拉糖果机拉杆；无厨师帽；已通过评审（2026-12-23「封面通过」）并落地"
+  - id: cover-cat-habitat-core-v2
+    kind: page
+    screen_id: lobby
+    status: approved
+    version: v2
+    dimensions: [1074, 684]
+    transparent_background: false
+    prompt_path: prompts/covers/cat_patisserie-games.md
+    path: assets/covers/kitty-grove-v2.png
+    supersedes: cover-cat-habitat-core-v1
+    approved: true
+    notes: "喵喵主题《喵喵林间》主卡片封面插画 v2：缅因猫（耳簇长毛大尾巴）额头推着飞行员护目镜、系绿领巾、举放大镜观察；六边形栖息地地形块+小动物；无厨师帽；已通过评审（2026-12-23「封面通过」）并落地"
+  - id: cover-cat-island-core-v2
+    kind: page
+    screen_id: lobby
+    status: approved
+    version: v2
+    dimensions: [1074, 684]
+    transparent_background: false
+    prompt_path: prompts/covers/cat_patisserie-games.md
+    path: assets/covers/kitty-manor-v2.png
+    supersedes: cover-cat-island-core-v1
+    approved: true
+    notes: "喵喵主题《喵喵庄园》主卡片封面插画 v2：布偶猫（双色开脸蓝眼长毛）穿薄荷蓝背带工装裤+小草帽、双手拿小园艺铲；庄园面包坊风车+货箱木桶+码头帆船；无厨师帽；已通过评审（2026-12-23「封面通过」）并落地"
+  - id: cover-cat-gizmos-core-v2
+    kind: page
+    screen_id: lobby
+    status: approved
+    version: v2
+    dimensions: [1074, 684]
+    transparent_background: false
+    prompt_path: prompts/covers/cat_patisserie-games.md
+    path: assets/covers/popping-house-v2.png
+    supersedes: cover-cat-gizmos-core-v1
+    approved: true
+    notes: "喵喵主题《爆珠糖屋》主卡片封面插画 v2：矮脚猫（短腿圆脸虎斑）穿淡黄针织小背心、双手抱大漩涡棒棒糖；爆珠玻璃球机彩虹管+圆顶糖果屋；无厨师帽；已通过评审（2026-12-23「封面通过」）并落地"

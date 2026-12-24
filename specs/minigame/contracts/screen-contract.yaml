@@ -1,0 +1,250 @@
+schema_version: 1
+project_id: minigame
+# 屏幕地图（玩家旅程顺序）。视觉稿生成只在页面进入 page-generator 阶段时才产出；
+# 标注 static-done 的页面已有 Canvas 代码实现但尚未走完 SKILL.md 验收门禁。
+screens:
+  - id: boot-loading
+    name: 前置加载页
+    category: core
+    priority: must-have
+    status: approved
+    purpose: "冷启动先给确定感：主题底色 + 喵喵厨师插画 + 进度条 + 可爱阶段文案，资产就绪且大厅首帧可绘制后才放行"
+    entry_points: [app-launch]
+    primary_actions: []
+    dependencies: [theme-runtime(S2)]
+    layout:
+      top: ["避开 safeTop，垂直居中布局"]
+      center: ["品牌胶囊 • BoardGame Hub", "喵喵厨师插画（戴厨师帽端热汤的小猫 + 帽檐小黄鸡，呼吸/蒸汽/闪星动画）", "标题「动物桌游」34px + 主色短横线", "主色进度条（轨道 18% + 填充主色）", "阶段文案 + 百分比（小厨师正在系围裙 → 喵喵厨师正在挑选食谱 → 喵喵厨师正在烹饪美味 → 正在摆盘装饰 → 马上就好，热腾腾上桌啦）"]
+      bottom: ["无副文案；底边仅版本号微字"]
+      floating: []
+    components: [loading-illustration, progress-bar, brand-pill]
+    states: [loading-0, loading-mid, loading-100, asset-error-fallback]
+    edge_cases: ["封面加载失败/超时 4s 兜底放行，不卡死", "换机型时重新布局"]
+    data_needs: [theme.tokens, theme.cover]
+    output:
+      brief: "奶油渐变+点阵底；顶部品牌胶囊（Baloo 2 圆体）；中部水彩喵喵厨师（云朵厨师帽+帽檐小黄鸡+捧汤+烘焙台面）贴纸插画；标题「动物桌游」站酷快乐体+白描边贴纸+主色短横线；糖霜撒粒进度条（白描边贴纸轨道+大猫爪滑块）；阶段文案+68% 气泡；底部仅版本号微字"
+      prompt: "prompts/pages/boot-loading.md"
+      image: "assets/pages/boot-loading-v2.png"
+
+  - id: lobby
+    name: 大厅主页
+    category: core
+    priority: must-have
+    status: in-progress
+    purpose: "一屏看清当前主题与当前玩法，主操作「开一局」3 秒内可识别；提供房号直达与主题/我的入口"
+    entry_points: [boot-loading, settlement, room-wait(leave)]
+    primary_actions: ["开一局（建房/进入房间）", "加入房间（6 位房号）"]
+    dependencies: [theme-runtime(S2), profile(S4), room(S7)]
+    layout:
+      top: ["safeTop 下 TopBar：头像+昵称+积分+改昵称圆钮 | 主题胶囊（S4 起为入口之一，主题主入口仍是 theme-fab）"]
+      center: ["房号输入条 + 加入", "分区标题「今天想开哪一局？」+ sparkle", "选择玩法 + 5 个玩法胶囊（3 列 2 行，名字随主题）", "主卡片：封面/免费徽标/标题/主题 tagline 胶囊/三枚 meta 胶囊/开一局 + 玩法速览", "更多玩法与主题正在准备中…"]
+      bottom: ["避让 safeBottom"]
+      floating: ["theme-fab 左下（当前主题 喵喵甜品屋）", "me-fab 右下（我的）"]
+    components: [topbar-me-pill, theme-pill, join-row, section-title, game-chip, main-game-card, primary-button, ghost-button, theme-fab, me-fab]
+    states: [default, chip-selected, creating(创建中…), toast]
+    edge_cases: ["无「另一主题小卡」（已按反馈删除）", "无「绑定账号/登录」提示条（第一版不做账号密码）", "房号非 6 位 → toast 请输入 6 位数字房号"]
+    data_needs: [theme.tokens, theme.tagline, theme.gameTitles, theme.gameTaglines, games.catalog, profile]
+    output:
+      brief: "奶油可爱风重设计（v1）：奶油纸纹底 + 6 处柔光色斑 + 散落糖粒/闪星；糖霜白描边贴纸 + 亮面玻璃高光 + 果冻下唇三件套；糖霜圆头像/铅笔小钮/蜂蜜积分胶囊；内凹房号输入条 + 蜂蜜亮面加入；3 列 2 行立体玩法胶囊（选中粉亮面+白心形）；白贴纸外框主卡片 + 水彩喵喵厨师封面 + 奶油滴落层 + 免费徽标 + 草莓糖霜贴纸；站酷快乐体标题 + tagline 粉胶囊 + 3 枚彩底 meta 胶囊；粉亮面「开一局」（白圆底猫爪徽章）+ 奶油立体「玩法速览」；theme-fab 水彩猫脸圆形缩略图；结构/热区/换肤与 S2 现有实现一致"
+      prompt: "prompts/pages/lobby.md"
+      image: "assets/pages/lobby-v1.png"
+
+  - id: theme-sheet
+    name: 主题面板
+    category: core
+    priority: must-have
+    status: planned
+    purpose: "展示两套主题卡片（当前/另一主题），选中立即生效并重绘当前页"
+    entry_points: [theme-fab, theme-pill]
+    primary_actions: ["选择主题", "关闭面板"]
+    dependencies: [theme-runtime(S2)]
+    layout:
+      top: ["标题「选择主题」+ 副标题（themes.lead）"]
+      center: ["两套主题卡：封面缩略图、名称、风格 tag（软萌手绘/复古奇幻）、tagline、支持玩法列表、当前徽标"]
+      bottom: ["说明文案（themes.note）+ 关闭按钮"]
+      floating: []
+    components: [bottom-sheet, theme-card, badge-current]
+    states: [open, switching, closed]
+    edge_cases: ["当前玩法不被某主题支持时显示「暂不支持当前玩法」并禁用"]
+    data_needs: [themes.infos, equippedThemeId]
+    output: {brief: "", prompt: "", image: ""}
+
+  - id: profile-sheet
+    name: 我的 / 资料面板
+    category: core
+    priority: must-have
+    status: planned
+    purpose: "展示微信 openid 静默用户资料，支持改昵称与换头像（预设头像池）"
+    entry_points: [me-fab, topbar-me-pill]
+    primary_actions: ["改昵称", "换头像", "保存"]
+    dependencies: [cloud-profile(S4)]
+    layout:
+      top: ["头像预览 + 昵称"]
+      center: ["昵称输入（最多 12 字）", "头像预设池网格"]
+      bottom: ["保存 / 取消"]
+      floating: []
+    components: [bottom-sheet, avatar, text-input, primary-button, ghost-button]
+    states: [view, editing, saving, error]
+    edge_cases: ["昵称空 → 提示昵称不能为空", "云函数失败 → toast 重试"]
+    data_needs: [profile.openid, profile.nickname, profile.avatar]
+    output: {brief: "", prompt: "", image: ""}
+
+  - id: room-wait
+    name: 房间等候页
+    category: core
+    priority: must-have
+    status: planned
+    purpose: "展示 6 位房号与席位列表，等待好友加入并准备/开始"
+    entry_points: [lobby.create, lobby.join, share-link]
+    primary_actions: ["分享/复制房号", "准备/开始", "离开房间"]
+    dependencies: [cloud-room(S7)]
+    layout:
+      top: ["顶栏：返回（离开）+ 游戏名 + 房号胶囊"]
+      center: ["大房号 + 复制/分享按钮", "席位列表 2~4（头像、昵称、房主徽标、准备状态）"]
+      bottom: ["准备 / 开始（房主）/ 离开"]
+      floating: []
+    components: [room-code-card, seat-row, primary-button, ghost-button]
+    states: [waiting, ready, starting, host, guest]
+    edge_cases: ["人数不足内核 min 时开始置灰", "断线 15s 宽限"]
+    data_needs: [room.code, room.seats, game.minPlayers, game.maxPlayers]
+    output: {brief: "", prompt: "", image: ""}
+
+  - id: table-gems
+    name: 对局 · 喵喵甜品屋 / 珍宝阁（gems_core）
+    category: core
+    priority: must-have
+    status: planned
+    purpose: "复刻网页版 gems 盘面，两套主题"
+    entry_points: [room-wait(host-start), lobby.solo-demo]
+    primary_actions: ["收集资源", "购买/预留/盲抽卡牌", "结束回合"]
+    dependencies: [subpackage(S5), engine(S6), room(S7)]
+    layout:
+      top: ["对局顶栏：轮次/当前行动者", "紧凑玩家条", "单行播报条"]
+      center: ["中央版图：3 层展示区 + 盲盒 + 资源 + 里程碑 + 玩家资产"]
+      bottom: ["底部操作面板 / 浮动确认条"]
+      floating: ["卡牌详情 BottomSheet"]
+    components: [game-shell, card-face, resource-chip, player-strip, action-bar]
+    states: [readonly-demo(S5), my-turn, waiting-others, game-over]
+    edge_cases: ["非我回合禁止操作", "超限弃牌", "离线托管"]
+    data_needs: [playerView, validActions, theme.pack.gems_core]
+    output: {brief: "", prompt: "", image: ""}
+
+  - id: table-gizmos
+    name: 对局 · 爆珠糖屋 / 爆珠工坊（gizmos_core）
+    category: core
+    priority: genre-specific
+    status: planned
+    purpose: "新增第 5 款玩法（爆珠发明）的小游戏盘面，两套主题"
+    entry_points: [room-wait(host-start)]
+    primary_actions: ["拿取/研究/建造", "触发连锁", "结束回合"]
+    dependencies: [gizmos-core(S8), room(S7)]
+    layout:
+      top: ["对局顶栏 + 玩家条 + 播报条"]
+      center: ["能量池/卡列/已建造区/16 张终局卡计数"]
+      bottom: ["操作面板"]
+      floating: ["卡牌详情 BottomSheet"]
+    components: [game-shell, gizmo-card, energy-pill, action-bar]
+    states: [my-turn, waiting-others, chain-trigger, game-over]
+    edge_cases: ["连锁触发顺序", "AI 三档难度"]
+    data_needs: [playerView, validActions, theme.pack.gizmos_core]
+    output: {brief: "", prompt: "", image: ""}
+
+  - id: table-grid
+    name: 对局 · 糖果工坊 / 电力公司（grid_core）
+    category: core
+    priority: must-have
+    status: planned
+    purpose: "复刻网页版 grid 盘面，两套主题"
+    entry_points: [room-wait(host-start)]
+    primary_actions: ["竞拍", "购买燃料/电厂", "供电结算"]
+    dependencies: [grid-core(S9), room(S7)]
+    layout:
+      top: ["对局顶栏 + 玩家条 + 播报条"]
+      center: ["市场/拍卖区/玩家版图/计分轨道"]
+      bottom: ["操作面板"]
+      floating: ["竞拍/购买弹层"]
+    components: [game-shell, market-row, action-bar]
+    states: [my-turn, auction, waiting-others, game-over]
+    edge_cases: ["竞拍无人出价", "资金不足"]
+    data_needs: [playerView, validActions, theme.pack.grid_core]
+    output: {brief: "", prompt: "", image: ""}
+
+  - id: table-habitat
+    name: 对局 · 喵喵林间 / 林语秘境（habitat_core）
+    category: core
+    priority: must-have
+    status: planned
+    purpose: "复刻网页版 habitat 盘面，两套主题"
+    entry_points: [room-wait(host-start)]
+    primary_actions: ["拿取地块", "拼放栖息地", "记录物种"]
+    dependencies: [habitat-core(S10), room(S7)]
+    layout:
+      top: ["对局顶栏 + 玩家条 + 播报条"]
+      center: ["地形/物种市场 + 个人栖息地板图"]
+      bottom: ["操作面板"]
+      floating: ["地块详情"]
+    components: [game-shell, hex-tile, action-bar]
+    states: [my-turn, placing, waiting-others, game-over]
+    edge_cases: ["边缘计分", "无法放置提示"]
+    data_needs: [playerView, validActions, theme.pack.habitat_core]
+    output: {brief: "", prompt: "", image: ""}
+
+  - id: table-island
+    name: 对局 · 喵喵庄园 / 新大陆总督（island_core）
+    category: core
+    priority: must-have
+    status: planned
+    purpose: "复刻网页版 island 盘面，两套主题"
+    entry_points: [room-wait(host-start)]
+    primary_actions: ["选角色", "建造/生产", "装船贸易/殖民"]
+    dependencies: [island-core(S11), room(S7)]
+    layout:
+      top: ["对局顶栏 + 玩家条 + 播报条"]
+      center: ["阶段板/角色卡/个人庄园/货物区"]
+      bottom: ["操作面板"]
+      floating: ["角色选择 BottomSheet"]
+    components: [game-shell, role-card, action-bar]
+    states: [my-turn, role-select, waiting-others, game-over]
+    edge_cases: ["货物超限", "无人选择某角色"]
+    data_needs: [playerView, validActions, theme.pack.island_core]
+    output: {brief: "", prompt: "", image: ""}
+
+  - id: settlement
+    name: 结算页
+    category: core
+    priority: must-have
+    status: planned
+    purpose: "局终展示名次/分数与单局高光，支持再来一局与回大厅"
+    entry_points: [table-*.game-over]
+    primary_actions: ["再来一局", "回大厅"]
+    dependencies: [engine(S6), room(S7)]
+    layout:
+      top: ["名次标题（第 1 名…）"]
+      center: ["名次列表：头像、昵称、总分、分项明细", "单局亮点徽章"]
+      bottom: ["再来一局（主）/ 回大厅（ghost）"]
+      floating: []
+    components: [rank-row, primary-button, ghost-button]
+    states: [win, lose, tie, solo]
+    edge_cases: ["同分并列", "对手中途退出"]
+    data_needs: [scores, winnerId, breakdown]
+    output: {brief: "", prompt: "", image: ""}
+
+  - id: rules-sheet
+    name: 玩法速览
+    category: core
+    priority: optional
+    status: planned
+    purpose: "按当前主题玩法词汇渲染的图文规则速览（非原版规则书）"
+    entry_points: [lobby.rules]
+    primary_actions: ["翻页/滚动", "关闭"]
+    dependencies: [theme.pack(S2)]
+    layout:
+      top: ["标题（玩法名）+ 关闭"]
+      center: ["分节图文（来自 pack.vocabulary）"]
+      bottom: ["关闭 / 开始一局"]
+      floating: []
+    components: [bottom-sheet, rule-section]
+    states: [open, closed]
+    edge_cases: ["主题不支持该玩法时用默认主题 pack"]
+    data_needs: [theme.pack.vocabulary, theme.pack.brand]
+    output: {brief: "", prompt: "", image: ""}

@@ -1,0 +1,286 @@
+schema_version: 1
+project_id: "minigame"
+# 组件契约：声明「组件如何被抽象成一个可复用的视觉单元」，
+# 约束后续 S3 组件库与 S4/S7 各页对同一组件的绘制口径。
+# 本项目为微信小游戏 Canvas 矢量绘制（无 DOM/CSS/SVG），
+# 所有组件最终以代码绘制函数落地在 apps/minigame/src/ 中；
+# 契约里的 target_size / slice / prompt / output 仅作为拆解口径与可选位图化参考。
+source_screen_id: lobby
+source_screen_status: in-progress
+components:
+  - id: lobby-background
+    name: 大厅背景
+    category: background
+    reusable: false
+    transparent_background: false
+    text_policy: none
+    target_size: [1080, 1920]
+    states: [default]
+    material: canvas-gradient-dot-matrix
+    atlas_group: background
+    slice: {type: full, margins: [0, 0, 0, 0]}
+    export_targets: [generic]
+    style_dependencies:
+      - visual.theme
+      - colors.background
+      - colors.gradient
+      - visual.materials
+    prompt: ""
+    output: ""
+
+  - id: me-pill
+    name: 顶部「我的」胶囊（头像 + 昵称 + 积分）
+    category: control
+    reusable: true
+    transparent_background: true
+    text_policy: runtime-text
+    target_size: [520, 120]
+    states: [default, pressed]
+    material: surface-pill
+    atlas_group: pill
+    slice: {type: 9-slice, margins: [56, 56, 20, 20]}
+    export_targets: [generic]
+    style_dependencies:
+      - colors.surface
+      - colors.text
+      - geometry.radius
+      - effects.shadow
+    prompt: ""
+    output: ""
+
+  - id: theme-pill
+    name: 顶部「当前主题」胶囊
+    category: badge
+    reusable: true
+    transparent_background: true
+    text_policy: runtime-text
+    target_size: [360, 88]
+    states: [default]
+    material: surface-pill
+    atlas_group: pill
+    slice: {type: 9-slice, margins: [40, 40, 14, 14]}
+    export_targets: [generic]
+    style_dependencies:
+      - colors.surfaceAlt
+      - colors.textMuted
+      - geometry.radius
+    prompt: ""
+    output: ""
+
+  - id: join-input
+    name: 房号输入框 + 加入按钮
+    category: control
+    reusable: true
+    transparent_background: false
+    text_policy: runtime-text
+    target_size: [700, 152]
+    states: [default, focused, disabled]
+    material: surface-pill
+    atlas_group: input
+    slice: {type: 9-slice, margins: [38, 38, 38, 38]}
+    export_targets: [generic]
+    style_dependencies:
+      - colors.surface
+      - colors.textMuted
+      - colors.primary
+      - geometry.radius
+    prompt: ""
+    output: ""
+
+  - id: section-title
+    name: 分区标题（今天想开哪一局？/ 选择玩法）
+    category: frame
+    reusable: true
+    transparent_background: true
+    text_policy: runtime-text
+    target_size: [700, 72]
+    states: [default]
+    material: flat
+    atlas_group: text
+    slice: {type: full, margins: [0, 0, 0, 0]}
+    export_targets: [generic]
+    style_dependencies:
+      - typography.section
+      - colors.text
+    prompt: ""
+    output: ""
+
+  - id: game-chip
+    name: 玩法胶囊（3 列 × 2 行，选中态）
+    category: button
+    reusable: true
+    transparent_background: false
+    text_policy: runtime-text
+    target_size: [224, 84]
+    states: [default, selected, pressed]
+    material: surface-pill
+    atlas_group: chip
+    slice: {type: 9-slice, margins: [36, 36, 14, 14]}
+    export_targets: [generic]
+    style_dependencies:
+      - colors.surface
+      - colors.surfaceAlt
+      - colors.primary
+      - colors.onPrimary
+      - geometry.radius
+      - effects.selected
+    prompt: ""
+    output: ""
+
+  - id: main-game-card
+    name: 主玩法卡片（封面 + 徽标 + 标题 + tagline + meta + 双按钮）
+    category: card
+    reusable: false
+    transparent_background: false
+    text_policy: runtime-text
+    target_size: [720, 900]
+    states: [default]
+    material: surface-card
+    atlas_group: card
+    slice: {type: 9-slice, margins: [64, 64, 64, 64]}
+    export_targets: [generic]
+    style_dependencies:
+      - colors.surface
+      - colors.text
+      - geometry.radius
+      - effects.shadow
+      - effects.highlight
+    prompt: ""
+    output: ""
+
+  - id: primary-button
+    name: 主按钮（开一局，flex 1.25）
+    category: button
+    reusable: true
+    transparent_background: true
+    text_policy: runtime-text
+    target_size: [320, 96]
+    states: [default, pressed, disabled]
+    material: surface-pill
+    atlas_group: button
+    slice: {type: 9-slice, margins: [44, 44, 18, 18]}
+    export_targets: [generic]
+    style_dependencies:
+      - colors.primary
+      - colors.onPrimary
+      - geometry.radius
+      - effects.shadow
+    prompt: ""
+    output: ""
+
+  - id: ghost-button
+    name: 次按钮（玩法速览，flex 1）
+    category: button
+    reusable: true
+    transparent_background: true
+    text_policy: runtime-text
+    target_size: [280, 96]
+    states: [default, pressed, disabled]
+    material: surface-pill
+    atlas_group: button
+    slice: {type: 9-slice, margins: [44, 44, 18, 18]}
+    export_targets: [generic]
+    style_dependencies:
+      - colors.surfaceAlt
+      - colors.text
+      - geometry.radius
+      - geometry.stroke
+    prompt: ""
+    output: ""
+
+  - id: game-meta-badge
+    name: 卡片 meta 小胶囊（人数 / 时长 / 类型）
+    category: badge
+    reusable: true
+    transparent_background: true
+    text_policy: runtime-text
+    target_size: [200, 56]
+    states: [default]
+    material: flat
+    atlas_group: badge
+    slice: {type: 9-slice, margins: [24, 24, 10, 10]}
+    export_targets: [generic]
+    style_dependencies:
+      - colors.surfaceAlt
+      - colors.textMuted
+      - geometry.radius
+      - typography.caption
+    prompt: ""
+    output: ""
+
+  - id: more-card
+    name: 更多玩法占位卡
+    category: panel
+    reusable: true
+    transparent_background: true
+    text_policy: runtime-text
+    target_size: [700, 64]
+    states: [default]
+    material: dashed-outline
+    atlas_group: card
+    slice: {type: 9-slice, margins: [28, 28, 12, 12]}
+    export_targets: [generic]
+    style_dependencies:
+      - colors.textMuted
+      - geometry.radius
+      - geometry.stroke
+    prompt: ""
+    output: ""
+
+  - id: theme-fab
+    name: 左下角主题浮标（唯一主题入口）
+    category: button
+    reusable: true
+    transparent_background: true
+    text_policy: runtime-text
+    target_size: [220, 112]
+    states: [default, pressed]
+    material: surface-pill + hard-shadow
+    atlas_group: fab
+    slice: {type: 9-slice, margins: [48, 48, 20, 20]}
+    export_targets: [generic]
+    style_dependencies:
+      - colors.surface
+      - colors.primary
+      - geometry.radius
+      - effects.shadow
+    prompt: ""
+    output: ""
+
+  - id: me-fab
+    name: 右下角「我的」浮标
+    category: button
+    reusable: true
+    transparent_background: true
+    text_policy: runtime-text
+    target_size: [160, 112]
+    states: [default, pressed]
+    material: surface-pill + hard-shadow
+    atlas_group: fab
+    slice: {type: 9-slice, margins: [48, 48, 20, 20]}
+    export_targets: [generic]
+    style_dependencies:
+      - colors.surface
+      - colors.text
+      - geometry.radius
+      - effects.shadow
+    prompt: ""
+    output: ""
+
+  - id: game-cover
+    name: 玩法封面（由 themes/<id>/preview/cover.svg 构建期栅格化为 PNG）
+    category: decoration
+    reusable: false
+    transparent_background: false
+    text_policy: none
+    target_size: [720, 960]
+    states: [default]
+    material: theme-illustration
+    atlas_group: cover
+    slice: {type: full, margins: [0, 0, 0, 0]}
+    export_targets: [generic]
+    style_dependencies:
+      - visual.theme
+      - visual.mood
+    prompt: ""
+    output: "apps/minigame/src/images/cover_cat_patisserie.png"

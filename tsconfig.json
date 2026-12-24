@@ -1,0 +1,32 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["node", "vite/client"],
+    "baseUrl": ".",
+    "paths": {
+      "@boardgame/shared": ["packages/shared/src/index.ts"],
+      "@boardgame/engine-core": ["packages/engine-core/src/index.ts"],
+      "@boardgame/gems-core/data": ["packages/games/gems-core/src/data.ts"],
+      "@boardgame/gems-core": ["packages/games/gems-core/src/index.ts"],
+      "@boardgame/grid-core": ["packages/games/grid-core/src/index.ts"],
+      "@boardgame/habitat-core": ["packages/games/habitat-core/src/index.ts"],
+      "@boardgame/island-core": ["packages/games/island-core/src/index.ts"]
+    }
+  },
+  "include": [
+    "packages/shared/src",
+    "packages/engine-core/src",
+    "packages/games/gems-core/src",
+    "packages/games/grid-core/src",
+    "packages/games/habitat-core/src",
+    "packages/games/habitat-core/test",
+    "packages/games/island-core/src",
+    "packages/games/island-core/test",
+    "apps/server/src",
+    "apps/web/src",
+    "apps/minigame/src",
+    "tools/**/*.ts"
+  ]
+}

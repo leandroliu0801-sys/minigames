@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <clipPath id="cp"><rect x="6" y="6" width="108" height="108" rx="6"/></clipPath>
+    <linearGradient id="fr" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F2D78B"/>
+      <stop offset="50%" stop-color="#B8892E"/>
+      <stop offset="100%" stop-color="#7A5616"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="116" height="116" rx="9" fill="#2A1E12" stroke="url(#fr)" stroke-width="4.5"/>
+  <g clip-path="url(#cp)">
+      <rect x="6" y="6" width="108" height="108" fill="#C9CEDB"/>
+      <ellipse cx="60" cy="46" rx="19" ry="22" fill="#1E2438"/>
+      <path d="M32 34 C38 14 82 14 88 34 C76 30 44 30 32 34 Z" fill="#1F1711"/>
+      <path d="M84 22 Q94 12 90 28" stroke="#E6C97D" stroke-width="2.4" fill="none"/>
+      <path d="M42 74 Q60 84 78 74 L84 82 Q60 94 36 82 Z" fill="#F6F0E2" stroke="#1E2438" stroke-width="1"/>
+      <path d="M18 114 C20 84 38 78 60 78 C82 78 100 84 102 114 Z" fill="#1E2438"/>
+    </g>
+  <rect x="6" y="6" width="108" height="108" rx="6" fill="none" stroke="#E8CC7E" stroke-width="1.2" opacity="0.8"/>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="750" height="290" viewBox="0 0 750 290">
+  <circle cx="375" cy="150" r="88" fill="#6C8CFF" opacity=".18"/>
+  <circle cx="375" cy="150" r="64" fill="#6C8CFF"/>
+  <circle cx="375" cy="150" r="110" fill="none" stroke="#6C8CFF" stroke-width="4" stroke-dasharray="10 12"/>
+  <circle cx="200" cy="90" r="18" fill="#FFC94D"/><polygon points="560,70 590,110 530,110" fill="#5FC98D"/><rect x="590" y="190" width="34" height="34" rx="8" fill="#FF7A6B" transform="rotate(24 607 207)"/>
+</svg>

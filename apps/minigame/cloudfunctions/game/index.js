@@ -1,0 +1,240 @@
+/**
+ * BoardGame Hub 小游戏版 · 通用云函数（S4 用户能力；S7 起追加房间能力）
+ *
+ * 约定：客户端 wx.cloud.callFunction({ name: 'game', data: { action, ...payload } })
+ * 返回：{ ok: true, ...结果 } 或 { ok: false, error: '错误码', message? }
+ *
+ * 用户能力（S4）：
+ *   getOrCreateProfile  按 OPENID 在 users 集合建档（默认昵称「玩家+4 位号」+ 默认头像池取值），返回资料
+ *   updateProfile       更新昵称 / 头像（昵称 1~12 字，头像为头像池 id 或空串=首字），返回最新资料
+ *
+ * 房间能力（S7，逻辑在同目录 room-core.js —— 由 src/online/room-core.ts 构建期打包）：
+ *   createRoom / joinRoom / leaveRoom / readyRoom / updateRoomConfig / addBot / removeBot /
+ *   startRoom / move / sync / myRoom / rematch
+ *   服务端权威：校验回合归属 → 内核 applyAction → 落库；只回传该 openid 自己的 playerView（不泄漏对手暗牌 / 牌堆顺序）。
+ *   rooms 集合首次使用自动创建；users 文档的 roomCode 字段记录玩家当前所在房间（断线重进 / 杀进程恢复用）。
+ *
+ * 说明：openid 一律来自 cloud.getWXContext().OPENID，客户端无法伪造；users 文档 _id 直接用 openid。
+ */
+const cloud = require('wx-server-sdk');
+
+cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
+const db = cloud.database();
+
+/** 头像池（与 apps/minigame/src/user/profile.ts、packages/shared AVATAR_CHOICES 保持一致） */
+const AVATAR_CHOICES = [
+  'fox', 'cat', 'panda', 'frog', 'tiger', 'rabbit',
+  'koala', 'penguin', 'octopus', 'unicorn', 'whale', 'lion',
+];
+const NICK_MAX = 12;
+
+let usersReady = false;
+
+/** 首次调用时集合可能还不存在：遇到不存在就创建（已存在则忽略） */
+async function ensureUsersCollection() {
+  if (usersReady) return;
+  try {
+    await db.collection('users').limit(1).get();
+  } catch (err) {
+    const message = err && (err.message || String(err));
+    const missing = err && (err.errCode === -502005 || /DATABASE_COLLECTION_NOT_EXIST|collection not exists/i.test(message));
+    if (!missing) throw err;
+    await db.createCollection('users').catch((createErr) => {
+      const createMessage = createErr && (createErr.message || String(createErr));
+      if (!/already exists|COLLECTION_EXIST/i.test(createMessage)) throw createErr;
+    });
+  }
+  usersReady = true;
+}
+
+/** 与网页版 server sanitizeNickname 一致：去控制字符与尖括号、去首尾空白、最多 12 字 */
+function sanitizeNickname(raw) {
+  if (typeof raw !== 'string') return '';
+  return Array.from(raw.replace(/[\u0000-\u001f<>]/g, '').trim()).slice(0, NICK_MAX).join('');
+}
+
+function normalizeAvatar(raw) {
+  if (raw === '') return '';
+  if (typeof raw === 'string' && AVATAR_CHOICES.indexOf(raw) >= 0) return raw;
+  return null;
+}
+
+/** 对外返回的资料字段（不泄漏数据库内部字段） */
+function publicProfile(doc) {
+  return {
+    nickname: String((doc && doc.nickname) || ''),
+    avatar: String((doc && doc.avatar) || ''),
+    points: Number((doc && doc.points) || 0),
+  };
+}
+
+/** 默认资料：昵称「玩家+4 位号」+ 默认头像池随机取一个 */
+function makeDefaultProfile() {
+  const num = Math.floor(1000 + Math.random() * 9000);
+  const avatar = AVATAR_CHOICES[Math.floor(Math.random() * AVATAR_CHOICES.length)];
+  return { nickname: `玩家${num}`, avatar, points: 0 };
+}
+
+async function findUser(openid) {
+  try {
+    const res = await db.collection('users').doc(openid).get();
+    return res && res.data ? res.data : null;
+  } catch (err) {
+    // 文档不存在时 .doc().get() 会抛错，统一按「没有」处理
+    return null;
+  }
+}
+
+async function getOrCreateProfile(openid) {
+  await ensureUsersCollection();
+  const existing = await findUser(openid);
+  if (existing) return { doc: existing, created: false };
+  const doc = {
+    ...makeDefaultProfile(),
+    createdAt: db.serverDate(),
+    updatedAt: db.serverDate(),
+  };
+  await db.collection('users').doc(openid).set({ data: doc });
+  return { doc: { ...doc, nickname: doc.nickname, avatar: doc.avatar, points: doc.points }, created: true };
+}
+
+async function updateProfile(openid, patch) {
+  await ensureUsersCollection();
+  const data = {};
+  if (patch && Object.prototype.hasOwnProperty.call(patch, 'nickname')) {
+    const nick = sanitizeNickname(patch.nickname);
+    if (!nick) return { ok: false, error: 'NICK_EMPTY' };
+    data.nickname = nick;
+  }
+  if (patch && Object.prototype.hasOwnProperty.call(patch, 'avatar')) {
+    const avatar = normalizeAvatar(patch.avatar);
+    if (avatar === null) return { ok: false, error: 'BAD_AVATAR' };
+    data.avatar = avatar;
+  }
+  if (!Object.keys(data).length) return { ok: false, error: 'EMPTY_PATCH' };
+
+  const existing = await findUser(openid);
+  if (!existing) {
+    const base = { ...makeDefaultProfile(), ...data, createdAt: db.serverDate(), updatedAt: db.serverDate() };
+    await db.collection('users').doc(openid).set({ data: base });
+    return { ok: true, profile: publicProfile(base) };
+  }
+  await db.collection('users').doc(openid).update({ data: { ...data, updatedAt: db.serverDate() } });
+  return { ok: true, profile: publicProfile({ ...existing, ...data }) };
+}
+
+
+/* ========================================================================== *
+ * S7 · 房间联机：云数据库 store（rooms 集合 + users.roomCode 指针）+ 房间内核
+ * ========================================================================== */
+
+const { createRoomEngine } = require('./room-core.js');
+const ROOM_ACTIONS = [
+  'createRoom', 'joinRoom', 'leaveRoom', 'readyRoom', 'updateRoomConfig', 'addBot', 'removeBot',
+  'startRoom', 'move', 'sync', 'myRoom', 'rematch',
+];
+
+let roomsReady = false;
+async function ensureRoomsCollection() {
+  if (roomsReady) return;
+  try {
+    await db.collection('rooms').limit(1).get();
+  } catch (err) {
+    const message = err && (err.message || String(err));
+    const missing = err && (err.errCode === -502005 || /DATABASE_COLLECTION_NOT_EXIST|collection not exists/i.test(message));
+    if (!missing) throw err;
+    await db.createCollection('rooms').catch((createErr) => {
+      const createMessage = createErr && (createErr.message || String(createErr));
+      if (!/already exists|COLLECTION_EXIST/i.test(createMessage)) throw createErr;
+    });
+  }
+  roomsReady = true;
+}
+
+function createCloudRoomStore() {
+  return {
+    async getRoom(code) {
+      await ensureRoomsCollection();
+      try {
+        const res = await db.collection('rooms').doc(code).get();
+        return res && res.data ? res.data : null;
+      } catch (err) {
+        // 文档不存在时 .doc().get() 会抛错，统一按「没有」处理
+        return null;
+      }
+    },
+    async createRoom(doc) {
+      await ensureRoomsCollection();
+      try {
+        await db.collection('rooms').add({ data: doc });
+        return true;
+      } catch (err) {
+        const message = String((err && (err.message || err)) || '');
+        if (/duplicate|already exist|E11000/i.test(message)) return false;
+        throw err;
+      }
+    },
+    async saveRoom(doc, expectedVersion) {
+      await ensureRoomsCollection();
+      const data = { ...doc };
+      delete data._id;
+      // 乐观锁：只有 version 仍等于 expectedVersion 才写入（并发写冲突返回 updated=0，内核重试）
+      const res = await db.collection('rooms').where({ _id: doc.code, version: expectedVersion }).update({ data });
+      return !!(res && res.stats && res.stats.updated === 1);
+    },
+    async deleteRoom(code) {
+      await ensureRoomsCollection();
+      await db.collection('rooms').doc(code).remove().catch(() => undefined);
+    },
+    async getUserRoom(openid) {
+      await ensureUsersCollection();
+      const u = await findUser(openid);
+      return u && typeof u.roomCode === 'string' && u.roomCode ? u.roomCode : null;
+    },
+    async setUserRoom(openid, code) {
+      await ensureUsersCollection();
+      const u = await findUser(openid);
+      if (!u) {
+        const base = { ...makeDefaultProfile(), roomCode: code || '', createdAt: db.serverDate(), updatedAt: db.serverDate() };
+        await db.collection('users').doc(openid).set({ data: base });
+        return;
+      }
+      await db.collection('users').doc(openid).update({ data: { roomCode: code || '', updatedAt: db.serverDate() } });
+    },
+  };
+}
+
+const roomEngine = createRoomEngine({ store: createCloudRoomStore() });
+
+exports.main = async (event) => {
+  const wxContext = cloud.getWXContext();
+  const openid = wxContext && wxContext.OPENID;
+  const action = event && event.action;
+  if (!openid) return { ok: false, error: 'NO_OPENID' };
+  try {
+    switch (action) {
+      case 'getOrCreateProfile': {
+        const { doc, created } = await getOrCreateProfile(openid);
+        return { ok: true, profile: publicProfile(doc), created };
+      }
+      case 'updateProfile': {
+        return await updateProfile(openid, { nickname: event.nickname, avatar: event.avatar });
+      }
+      default: {
+        if (ROOM_ACTIONS.indexOf(action) >= 0) {
+          let profile = {};
+          if (action === 'createRoom' || action === 'joinRoom') {
+            const u = await findUser(openid).catch(() => null);
+            profile = u ? publicProfile(u) : {};
+          }
+          const payload = event || {};
+          return await roomEngine.handle(action, openid, payload, profile);
+        }
+        return { ok: false, error: 'UNKNOWN_ACTION' };
+      }
+    }
+  } catch (err) {
+    console.error('[cloudfunction/game] 执行失败', action, err);
+    return { ok: false, error: 'INTERNAL', message: String((err && err.message) || err) };
+  }
+};

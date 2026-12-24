@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 92" width="750" height="290">
+  <circle cx="18" cy="14" r="3" fill="#c9983a"/>
+  <path d="M200 6 l4 4 -4 4 -4 -4z" fill="#c45a43"/>
+  <circle cx="226" cy="20" r="3" fill="#4a6d9c"/>
+  <path d="M8 32 l4 4 -4 4 -4 -4z" fill="#e3b23c"/>
+  <ellipse cx="120" cy="86" rx="74" ry="7" fill="#e2d2ae" opacity=".6"/>
+  <g transform="translate(52 14) scale(1.35)">
+    <path d="M7 4.5 L17 4.5 L21 9.5 L12 20 L3 9.5 Z" fill="#4d8a4f" stroke="#33261a" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M7 4.5 L17 4.5 L14.5 9.5 L9.5 9.5 Z" fill="#fff" opacity=".42"/>
+    <path d="M3 9.5 L21 9.5 M9.5 9.5 L12 20 M14.5 9.5 L12 20" stroke="#33261a" stroke-width="1.2" opacity=".7"/>
+  </g>
+  <g transform="translate(120 14) scale(1.35)">
+    <path d="M7 4.5 L17 4.5 L21 9.5 L12 20 L3 9.5 Z" fill="#b8483a" stroke="#33261a" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M7 4.5 L17 4.5 L14.5 9.5 L9.5 9.5 Z" fill="#fff" opacity=".42"/>
+    <path d="M3 9.5 L21 9.5 M9.5 9.5 L12 20 M14.5 9.5 L12 20" stroke="#33261a" stroke-width="1.2" opacity=".7"/>
+  </g>
+  <g transform="translate(188 14) scale(1.35)">
+    <path d="M7 4.5 L17 4.5 L21 9.5 L12 20 L3 9.5 Z" fill="#4a6d9c" stroke="#33261a" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M7 4.5 L17 4.5 L14.5 9.5 L9.5 9.5 Z" fill="#fff" opacity=".42"/>
+    <path d="M3 9.5 L21 9.5 M9.5 9.5 L12 20 M14.5 9.5 L12 20" stroke="#33261a" stroke-width="1.2" opacity=".7"/>
+  </g>
+  <text x="120" y="76" text-anchor="middle" font-family="'KaiTi', 'STKaiti', 'Kaiti SC', 'Noto Serif SC', serif" font-size="20" font-weight="700" fill="#33261a">行会大师的青睐已至</text>
+</svg>

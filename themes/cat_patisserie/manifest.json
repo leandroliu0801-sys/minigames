@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 3,
+  "themeId": "cat_patisserie",
+  "version": "1.0.0",
+  "name": "喵喵甜品屋",
+  "tagline": "和猫猫一起烘焙美味星！",
+  "styleTag": "soft-cute",
+  "rarity": "standard",
+  "price": {
+    "type": "free"
+  },
+  "isDefault": true,
+  "preview": {
+    "cover": "preview/cover.svg",
+    "screenshots": [
+      "preview/screen-1.svg",
+      "preview/grid-screen-1.svg",
+      "preview/grid-screen-2.svg",
+      "preview/island-screen-1.png",
+      "preview/island-screen-2.png",
+      "preview/habitat-screen-1.png",
+      "preview/habitat-screen-2.png"
+    ]
+  },
+  "tokens": {
+    "color": {
+      "bg": "#FFF4E8",
+      "bgGradient": "linear-gradient(160deg, #FFF7EC 0%, #FFE6EE 55%, #FFE9D6 100%)",
+      "surface": "#FFFDF9",
+      "surfaceAlt": "#FFF1E3",
+      "text": "#5B4636",
+      "textMuted": "#9C8878",
+      "primary": "#FF8FA3",
+      "onPrimary": "#FFFFFF",
+      "accent": "#FFC857",
+      "success": "#7BC47F",
+      "warning": "#F6B26B",
+      "danger": "#F28B82"
+    },
+    "font": {
+      "display": "\"YouYuan\", \"Yuanti SC\", \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", sans-serif",
+      "body": "\"PingFang SC\", \"HarmonyOS Sans SC\", \"MiSans\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", sans-serif"
+    },
+    "radius": {
+      "sm": "12px",
+      "md": "18px",
+      "lg": "26px",
+      "pill": "999px"
+    },
+    "shadow": {
+      "card": "0 2px 0 rgba(155, 120, 90, .18)",
+      "float": "0 8px 24px rgba(255, 143, 163, .25)",
+      "pop": "0 12px 32px rgba(91, 70, 54, .18)"
+    },
+    "border": {
+      "card": "2px solid #EAD6C4",
+      "cardAffordable": "2.5px solid #7BC47F",
+      "cardGold": "2.5px dashed #F2B544"
+    },
+    "motion": {
+      "fast": "120ms ease-out",
+      "normal": "220ms cubic-bezier(.34,1.56,.64,1)"
+    }
+  }
+}

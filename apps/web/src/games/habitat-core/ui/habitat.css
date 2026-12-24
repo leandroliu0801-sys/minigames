@@ -1,0 +1,1854 @@
+/* ==========================================================================
+   玩法界面样式（habitat_core）
+   仅使用主题 CSS 变量（--g-*）与 color-mix / transparent，不出现任何字面色值。
+   全部选择器限定在 .hab-screen / .hab-result 下，避免与其它玩法界面互相影响。
+   ========================================================================== */
+
+/* ---------- 设计 Token 映射（原型色板 → 主题变量） ---------- */
+.hab-screen,
+.hab-result {
+  --hb-ink: var(--g-text);
+  --hb-muted: var(--g-text-muted);
+  --hb-cream: var(--g-surface);
+  --hb-cream-2: var(--g-surface-alt);
+  --hb-cream-3: color-mix(in srgb, var(--g-surface-alt) 82%, var(--g-primary));
+  --hb-pink: var(--g-primary);
+  --hb-pink-deep: color-mix(in srgb, var(--g-primary) 72%, var(--g-text));
+  --hb-pink-soft: color-mix(in srgb, var(--g-primary) 15%, var(--g-surface));
+  --hb-gold: color-mix(in srgb, var(--g-accent) 66%, var(--g-text));
+  --hb-gold-soft: color-mix(in srgb, var(--g-accent) 24%, var(--g-surface));
+  --hb-gold-line: color-mix(in srgb, var(--g-accent) 52%, var(--g-surface));
+  --hb-green: var(--g-success);
+  --hb-green-deep: color-mix(in srgb, var(--g-success) 78%, var(--g-text));
+  --hb-green-soft: color-mix(in srgb, var(--g-success) 16%, var(--g-surface));
+  --hb-orange: color-mix(in srgb, var(--g-warning) 82%, var(--g-text));
+  --hb-orange-soft: color-mix(in srgb, var(--g-warning) 32%, transparent);
+  --hb-danger-soft: color-mix(in srgb, var(--g-danger) 13%, var(--g-surface));
+  --hb-danger-line: color-mix(in srgb, var(--g-danger) 42%, var(--g-surface));
+  --hb-danger-deep: color-mix(in srgb, var(--g-danger) 74%, var(--g-text));
+  --hb-line: color-mix(in srgb, var(--g-text-muted) 24%, var(--g-surface-alt));
+  --hb-lace: color-mix(in srgb, var(--g-text-muted) 40%, var(--g-surface-alt));
+  --hb-paper: color-mix(in srgb, var(--g-surface) 92%, var(--g-accent));
+  --hb-shadow: 0 2px 0 color-mix(in srgb, var(--g-text) 10%, transparent);
+  --hb-shadow-soft: 0 2px 0 color-mix(in srgb, var(--g-text) 7%, transparent);
+
+  position: relative;
+  color: var(--hb-ink);
+  font-family: var(--g-font-body);
+  background:
+    radial-gradient(circle at 10% 3%, color-mix(in srgb, var(--g-primary) 24%, transparent), transparent 40%),
+    radial-gradient(circle at 94% 97%, color-mix(in srgb, var(--g-success) 20%, transparent), transparent 42%),
+    radial-gradient(color-mix(in srgb, var(--g-text-muted) 15%, transparent) 1px, transparent 1px) 0 0 / 16px 16px,
+    var(--g-bg-gradient, var(--g-bg));
+}
+
+/* 上下蕾丝花边（与原型手机壳一致） */
+.hab-screen::before,
+.hab-result::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 16px;
+  z-index: 9;
+  background: var(--h-lace-img) no-repeat center top / 100% 16px;
+  opacity: 0.9;
+  pointer-events: none;
+}
+.hab-screen::after,
+.hab-result::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 14px;
+  z-index: 9;
+  background: var(--h-lace-img) no-repeat center top / 100% 14px;
+  transform: scaleY(-1);
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.hab-screen .hb-ico,
+.hab-result .hb-ico {
+  display: inline-block;
+  vertical-align: -0.14em;
+  flex: none;
+}
+
+/* ---------- 加载态 ---------- */
+.hab-screen .game-loading {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hab-screen .game-loading-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--g-primary) 22%, transparent);
+  border-top-color: var(--g-primary);
+  animation: hb-spin 0.8s linear infinite;
+}
+
+/* ---------- 顶栏：头像 + 玩家色点 + 调色盘（待放 / 已暂放）+ 布袋 ---------- */
+.hab-screen .topbar.hb-topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 18px 12px 0;
+  min-height: 0;
+}
+.hab-screen .tb-avatar {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  padding: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  border: none;
+  background: color-mix(in srgb, var(--g-surface) 90%, var(--g-accent));
+  box-shadow:
+    0 0 0 2px var(--g-surface),
+    0 0 0 3.4px color-mix(in srgb, var(--g-primary) 42%, var(--g-surface)),
+    0 2px 4px color-mix(in srgb, var(--g-text) 16%, transparent);
+  cursor: pointer;
+}
+.hab-screen .tb-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.hab-screen .tb-dots {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.hab-screen .tb-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c, var(--hb-pink));
+  border: 1.5px solid var(--g-surface);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--g-text) 18%, transparent);
+  opacity: 0.72;
+  transition: transform 0.2s, opacity 0.2s;
+}
+.hab-screen .tb-dot.on {
+  opacity: 1;
+  transform: scale(1.22);
+  box-shadow: 0 0 0 1.8px var(--hb-pink-deep);
+}
+.hab-screen .tb-palette {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 104px;
+  height: 38px;
+  padding: 0 9px;
+  border-radius: 19px;
+  background: color-mix(in srgb, var(--g-surface-alt) 74%, var(--g-surface));
+  border: 1.6px dashed color-mix(in srgb, var(--g-text-muted) 34%, var(--g-surface-alt));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--g-surface) 70%, transparent);
+}
+.hab-screen .tb-palette.has {
+  border-color: var(--hb-pink);
+  background: color-mix(in srgb, var(--g-primary) 10%, var(--g-surface));
+}
+.hab-screen .tb-palette.active {
+  animation: hb-palette-pulse 1.5s ease-in-out infinite;
+}
+.hab-screen .tb-palette.ready {
+  border-color: var(--hb-green);
+  background: var(--hb-green-soft);
+  animation: hb-ready-pulse 1.4s ease-in-out infinite;
+}
+.hab-screen .tb-tok-btn {
+  width: 31px;
+  height: 31px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+.hab-screen .tb-tok-btn.sel {
+  border-color: var(--hb-pink-deep);
+  background: var(--g-surface);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--g-primary) 45%, transparent);
+}
+.hab-screen .tb-tok-btn .terr-chip {
+  width: 25px;
+  height: 25px;
+  object-fit: contain;
+  display: block;
+}
+.hab-screen .tb-tok-staged {
+  width: 31px;
+  height: 31px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1.8px dashed var(--hb-orange);
+  background: var(--hb-orange-soft);
+}
+.hab-screen .tb-tok-staged .terr-chip {
+  width: 23px;
+  height: 23px;
+  object-fit: contain;
+  display: block;
+  opacity: 0.82;
+}
+.hab-screen .tb-empty {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--g-surface-alt) 70%, var(--g-text-muted));
+  border: 1.5px solid var(--g-surface);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--g-text) 15%, transparent);
+}
+.hab-screen .tb-empty.e1 {
+  background: color-mix(in srgb, var(--g-primary) 62%, var(--g-surface));
+}
+.hab-screen .tb-empty.e2 {
+  background: color-mix(in srgb, var(--g-accent) 72%, var(--g-surface));
+}
+.hab-screen .tb-empty.e3 {
+  background: color-mix(in srgb, var(--g-success) 62%, var(--g-surface));
+}
+.hab-screen .tb-bag {
+  position: relative;
+  width: 38px;
+  height: 40px;
+  flex: none;
+  margin-left: 1px;
+}
+.hab-screen .tb-bag img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.hab-screen .tb-bag b {
+  position: absolute;
+  right: -7px;
+  bottom: -2px;
+  min-width: 23px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--g-surface);
+  border: 1.4px solid var(--hb-lace);
+  font-size: 9.5px;
+  line-height: 14px;
+  text-align: center;
+  color: color-mix(in srgb, var(--g-text) 72%, var(--g-text-muted));
+  font-weight: 800;
+}
+/* 局内聊天入口（与其它玩法一致：顶栏右上角圆形气泡按钮） */
+.hab-screen .tb-chat {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  margin-left: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  color: var(--hb-pink-deep);
+  background: color-mix(in srgb, var(--g-surface) 92%, var(--g-primary));
+  border: 1.6px solid color-mix(in srgb, var(--g-primary) 42%, var(--g-surface));
+  box-shadow:
+    0 0 0 2px var(--g-surface),
+    0 2px 0 color-mix(in srgb, var(--g-text) 10%, transparent);
+  -webkit-tap-highlight-color: transparent;
+}
+.hab-screen .tb-chat:active {
+  transform: translateY(1px);
+}
+
+/* ---------- 状态行 ---------- */
+.hab-screen .statusline {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1px 14px 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--hb-muted);
+}
+.hab-screen .tb-round {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--hb-pink-deep);
+}
+.hab-screen .tb-round .hb-ico {
+  width: 11px;
+  height: 11px;
+}
+.hab-screen .tb-turn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--hb-pink-soft);
+  color: var(--hb-pink-deep);
+  font-size: 10px;
+}
+.hab-screen .tb-turn .hb-ico {
+  width: 10px;
+  height: 10px;
+}
+.hab-screen .tb-turn.bot {
+  background: color-mix(in srgb, var(--g-terrain-blue-soft, var(--g-primary)) 70%, var(--g-surface));
+  color: color-mix(in srgb, var(--g-terrain-blue-main, var(--g-primary)) 70%, var(--g-text));
+}
+
+/* ---------- 横幅 ---------- */
+.hab-screen .banner {
+  flex: none;
+  margin: 0 8px 4px;
+  padding: 5px 10px;
+  border-radius: 11px;
+  background: var(--hb-danger-soft);
+  border: 1.5px solid var(--hb-danger-line);
+  color: var(--hb-danger-deep);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ---------- 托管提示条 ---------- */
+.hab-screen .hb-auto {
+  flex: none;
+  margin: 0 8px 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 11px;
+  background: var(--hb-gold-soft);
+  border: 1.5px dashed var(--hb-gold-line);
+  color: var(--hb-gold);
+  font-size: 11px;
+  font-weight: 800;
+}
+.hab-screen .hb-auto-text {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hab-screen .hb-auto-btn {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--g-surface);
+  border: 1.4px solid var(--hb-gold-line);
+  color: var(--hb-gold);
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* ---------- 主体 ---------- */
+.hab-screen .tab-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 6px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.hab-screen .tab-body::-webkit-scrollbar {
+  width: 0;
+}
+
+/* ---------- 对手条 ---------- */
+.hab-screen .opp-strip {
+  flex: none;
+  display: flex;
+  gap: 5px;
+}
+.hab-screen .opp-card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  text-align: left;
+  background: color-mix(in srgb, var(--g-surface) 94%, transparent);
+  border: 1.8px solid var(--g-surface);
+  border-radius: 13px;
+  padding: 3px 8px 3px 4px;
+  cursor: pointer;
+  box-shadow:
+    inset 0 0 0 1.2px color-mix(in srgb, var(--hb-line) 88%, transparent),
+    var(--hb-shadow-soft);
+}
+.hab-screen .opp-card:active {
+  transform: translateY(1px);
+}
+.hab-screen .opp-card.acting {
+  border-color: var(--hb-pink);
+  box-shadow:
+    inset 0 0 0 1.2px color-mix(in srgb, var(--g-primary) 60%, transparent),
+    var(--hb-shadow-soft);
+}
+.hab-screen .opp-av {
+  width: 25px;
+  height: 25px;
+  flex: none;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--g-surface);
+  border: 2px solid var(--g-surface);
+  box-shadow: 0 0 0 1.4px color-mix(in srgb, var(--g-text) 18%, transparent);
+}
+.hab-screen .opp-av .hb-ico {
+  width: 13px;
+  height: 13px;
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--g-text) 35%, transparent));
+}
+.hab-screen .opp-av.lg {
+  width: 40px;
+  height: 40px;
+}
+.hab-screen .opp-av.lg .hb-ico {
+  width: 21px;
+  height: 21px;
+}
+.hab-screen .opp-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+.hab-screen .opp-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hab-screen .opp-stats {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.hab-screen .opp-stats b,
+.hab-screen .opp-stats em {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-style: normal;
+}
+.hab-screen .opp-stats .hb-ico {
+  width: 11px;
+  height: 11px;
+}
+.hab-screen .opp-stats b {
+  color: var(--hb-pink-deep);
+}
+.hab-screen .opp-stats em {
+  color: var(--hb-muted);
+}
+.hab-screen .opp-stats em.score {
+  color: var(--hb-gold);
+}
+
+/* ---------- 市场（可领取的动物卡） ---------- */
+.hab-screen .market-row {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+.hab-screen .animal-card {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  text-align: center;
+  padding: 3px;
+  cursor: pointer;
+  background: var(--g-surface);
+  border: 1.8px solid color-mix(in srgb, var(--g-surface) 95%, transparent);
+  border-radius: 13px;
+  box-shadow:
+    inset 0 0 0 1.4px color-mix(in srgb, var(--g-surface) 75%, transparent),
+    var(--hb-shadow-soft);
+}
+.hab-screen .animal-card.hint-terr_grey,
+.hab-screen .hs-card.hint-terr_grey {
+  background: color-mix(in srgb, var(--g-terrain-grey-soft) 78%, var(--g-surface));
+}
+.hab-screen .animal-card.hint-terr_blue,
+.hab-screen .hs-card.hint-terr_blue {
+  background: color-mix(in srgb, var(--g-terrain-blue-soft) 78%, var(--g-surface));
+}
+.hab-screen .animal-card.hint-terr_brown,
+.hab-screen .hs-card.hint-terr_brown {
+  background: color-mix(in srgb, var(--g-terrain-brown-soft) 78%, var(--g-surface));
+}
+.hab-screen .animal-card.hint-terr_green,
+.hab-screen .hs-card.hint-terr_green {
+  background: color-mix(in srgb, var(--g-terrain-green-soft) 78%, var(--g-surface));
+}
+.hab-screen .animal-card.hint-terr_yellow,
+.hab-screen .hs-card.hint-terr_yellow {
+  background: color-mix(in srgb, var(--g-terrain-yellow-soft) 78%, var(--g-surface));
+}
+.hab-screen .animal-card.hint-terr_red,
+.hab-screen .hs-card.hint-terr_red {
+  background: color-mix(in srgb, var(--g-terrain-red-soft) 78%, var(--g-surface));
+}
+.hab-screen .animal-card.can-take {
+  border-color: color-mix(in srgb, var(--g-success) 68%, var(--g-surface));
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--g-success) 38%, transparent),
+    var(--hb-shadow-soft);
+}
+.hab-screen .ac-art {
+  display: block;
+  width: 100%;
+}
+.hab-screen .ac-art img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 0.74;
+  object-fit: cover;
+  object-position: 50% 36%;
+  border-radius: 8px;
+}
+.hab-screen .ac-pts {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  font-size: 9.5px;
+  font-weight: 900;
+  color: var(--hb-pink-deep);
+  background: color-mix(in srgb, var(--g-surface) 94%, transparent);
+  border-radius: 8px;
+  padding: 1px 5px;
+  line-height: 1.3;
+}
+.hab-screen .ac-take {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  font-size: 9px;
+  font-weight: 900;
+  color: var(--g-on-primary);
+  line-height: 1.4;
+  background: color-mix(in srgb, var(--g-success) 86%, var(--g-text));
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+.hab-screen .ac-hab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 48px;
+}
+.hab-screen .ac-hab svg,
+.hab-screen .hab-svg {
+  display: block;
+  overflow: visible;
+}
+.hab-screen .paw-dots {
+  display: flex;
+  gap: 1px;
+  margin-top: 3px;
+  padding: 0 1px;
+}
+.hab-screen .paw-dot {
+  width: 13px;
+  height: 13px;
+  object-fit: contain;
+  display: block;
+}
+.hab-screen .paw-dot.off {
+  opacity: 0.28;
+  filter: grayscale(0.6);
+}
+.hab-screen .animal-card .paw-dots {
+  justify-content: center;
+  margin-top: 0;
+}
+.hab-screen .animal-card .paw-dot {
+  width: 11px;
+  height: 11px;
+}
+
+/* ---------- 手牌条 ---------- */
+.hab-screen .hand-strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 46px;
+  padding: 2px 8px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--g-surface) 90%, transparent);
+  border: 1.6px dashed var(--hb-lace);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.hab-screen .hand-strip::-webkit-scrollbar {
+  height: 0;
+}
+.hab-screen .hs-label {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--hb-muted);
+}
+.hab-screen .hs-label b {
+  font-size: 11.5px;
+  color: var(--hb-pink-deep);
+}
+.hab-screen .hs-label.done b {
+  color: var(--hb-gold);
+}
+.hab-screen .hs-empty,
+.hab-screen .hand-empty {
+  font-size: 11px;
+  color: var(--hb-muted);
+}
+.hab-screen .hs-card {
+  position: relative;
+  flex: none;
+  width: 42px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 10px;
+  cursor: pointer;
+  background: var(--g-surface);
+  border: 1.6px solid var(--g-surface);
+  box-shadow:
+    inset 0 0 0 1.2px color-mix(in srgb, var(--hb-line) 90%, transparent),
+    0 1px 0 color-mix(in srgb, var(--g-text) 8%, transparent);
+}
+.hab-screen .hs-card.static {
+  cursor: default;
+}
+/* 已拼出栖息地、可放动物方块的手牌：柔和脉冲圈 + 爪印角标（点开卡面后自行选择是否放） */
+.hab-screen .hs-card.can-cube {
+  border-color: color-mix(in srgb, var(--g-success) 72%, var(--g-surface));
+  animation: hb-cube-pulse 1.5s ease-in-out infinite;
+}
+.hab-screen .hs-cube {
+  position: absolute;
+  right: -3px;
+  top: -3px;
+  width: 17px;
+  height: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--g-on-primary);
+  background: color-mix(in srgb, var(--g-success) 88%, var(--g-text));
+  border: 1.4px solid var(--g-surface);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--g-text) 18%, transparent);
+}
+.hab-screen .hs-card .ac-art img {
+  aspect-ratio: 1 / 0.84;
+  border-radius: 7px;
+}
+.hab-screen .hs-card .paw-dots {
+  margin-top: 0;
+  justify-content: center;
+}
+.hab-screen .hs-card .paw-dot {
+  width: 8px;
+  height: 8px;
+}
+.hab-screen .hs-donepts {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  font-size: 8.5px;
+  font-weight: 900;
+  color: var(--g-on-primary);
+  line-height: 1.4;
+  background: color-mix(in srgb, var(--hb-gold) 92%, transparent);
+  border-radius: 6px;
+  padding: 0 3px;
+}
+
+/* ---------- 蜂窝版图 ---------- */
+.hab-screen .board-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  border-radius: 18px;
+  padding: 3px 2px 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--hb-paper);
+  border: 1.6px dashed var(--hb-lace);
+  box-shadow:
+    inset 0 0 0 3px color-mix(in srgb, var(--g-surface) 75%, transparent),
+    var(--hb-shadow-soft);
+  overflow: hidden;
+}
+.hab-screen .board-wrap::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  width: 26px;
+  height: 21px;
+  z-index: 3;
+  background: var(--h-flower-img) no-repeat center / contain;
+  opacity: 0.5;
+  pointer-events: none;
+}
+.hab-screen .board-scroll {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: 50% 45%;
+  transition: transform 0.18s;
+}
+.hab-screen .board-scroll svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hab-screen .board-tools {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: flex;
+  gap: 2px;
+  z-index: 4;
+}
+.hab-screen .tool-btn {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--hb-ink);
+  background: color-mix(in srgb, var(--g-surface) 92%, transparent);
+  border: 1.3px solid var(--hb-line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.hab-screen .tool-btn .hb-ico {
+  width: 10px;
+  height: 10px;
+}
+.hab-screen .tool-btn.wide {
+  width: auto;
+  padding: 0 5px;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+/* 版图 SVG 内的格位 / 高亮 / 徽章 */
+.hab-screen polygon.hl,
+.hab-screen polygon.staged-hit,
+.hab-screen polygon.hex-hit,
+.hab-screen circle.undo-badge {
+  cursor: pointer;
+}
+.hab-screen .hex-empty {
+  fill: color-mix(in srgb, var(--g-surface) 92%, var(--g-accent));
+  stroke: color-mix(in srgb, var(--g-text-muted) 32%, var(--g-surface-alt));
+}
+.hab-screen .hex-under {
+  fill: color-mix(in srgb, var(--g-surface-alt) 84%, var(--g-text-muted));
+  stroke: color-mix(in srgb, var(--g-text-muted) 36%, var(--g-surface-alt));
+}
+.hab-screen .hex-staged {
+  fill: var(--g-warning);
+  fill-opacity: 0.2;
+  stroke: var(--hb-orange);
+}
+.hab-screen polygon.hl {
+  fill: var(--g-success);
+  fill-opacity: 0.42;
+  stroke: var(--hb-green-deep);
+}
+.hab-screen polygon.staged-hit,
+.hab-screen polygon.hex-hit {
+  fill: transparent;
+}
+.hab-screen .undo-badge {
+  fill: transparent;
+}
+.hab-screen .undo-dot {
+  fill: var(--hb-orange);
+  stroke: var(--g-surface);
+}
+.hab-screen .undo-arrow {
+  fill: none;
+  stroke: var(--g-surface);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hab-screen .hbadge {
+  fill: var(--g-surface);
+  stroke: color-mix(in srgb, var(--g-text-muted) 32%, var(--g-surface-alt));
+}
+.hab-screen .hbadge.staged {
+  stroke: var(--hb-orange);
+}
+.hab-screen .hbadge-txt {
+  fill: color-mix(in srgb, var(--g-text) 62%, var(--g-warning));
+  font-family: var(--g-font-body);
+}
+.hab-screen .hbadge-txt.staged {
+  fill: color-mix(in srgb, var(--g-warning) 56%, var(--g-text));
+}
+.hab-screen .cube-bg {
+  fill: var(--g-surface);
+  stroke: color-mix(in srgb, var(--g-primary) 28%, var(--g-surface-alt));
+}
+
+/* 卡面居住条件图案（glyph） */
+.hab-screen .terr-grey {
+  --hb-tc: var(--g-terrain-grey-main);
+}
+.hab-screen .terr-blue {
+  --hb-tc: var(--g-terrain-blue-main);
+}
+.hab-screen .terr-brown {
+  --hb-tc: var(--g-terrain-brown-main);
+}
+.hab-screen .terr-green {
+  --hb-tc: var(--g-terrain-green-main);
+}
+.hab-screen .terr-yellow {
+  --hb-tc: var(--g-terrain-yellow-main);
+}
+.hab-screen .terr-red {
+  --hb-tc: var(--g-terrain-red-main);
+}
+.hab-screen .glyph-hex {
+  fill: none;
+  stroke: var(--hb-tc, var(--hb-ink));
+  stroke-linejoin: round;
+}
+.hab-screen .glyph-hex.home {
+  stroke: var(--hb-pink-deep);
+}
+.hab-screen .glyph-home-halo {
+  fill: none;
+  stroke: var(--g-surface);
+  stroke-linejoin: round;
+}
+.hab-screen .glyph-badge {
+  fill: var(--g-surface);
+  stroke: var(--hb-tc, var(--hb-ink));
+}
+.hab-screen .glyph-num {
+  fill: var(--hb-ink);
+  font-family: var(--g-font-body);
+  font-weight: 800;
+}
+.hab-screen .glyph-paw-bg {
+  fill: var(--g-surface);
+  stroke: color-mix(in srgb, var(--g-primary) 45%, var(--g-surface));
+}
+.hab-screen .glyph-paw-bg.small {
+  stroke: var(--hb-pink-deep);
+}
+
+/* ---------- 5 个篮子（三角摆放） ---------- */
+.hab-screen .zones-row {
+  flex: none;
+  display: flex;
+  gap: 3px;
+}
+.hab-screen .zone-card {
+  flex: 1;
+  min-width: 0;
+  min-height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  padding: 2px 0;
+  cursor: pointer;
+  border: 1.6px solid color-mix(in srgb, var(--g-surface) 95%, transparent);
+  box-shadow:
+    inset 0 0 0 1.4px color-mix(in srgb, var(--g-surface) 75%, transparent),
+    var(--hb-shadow-soft);
+}
+.hab-screen .zone-card.z-green {
+  background: color-mix(in srgb, var(--g-success) 24%, var(--g-surface));
+}
+.hab-screen .zone-card.z-pink {
+  background: color-mix(in srgb, var(--g-primary) 20%, var(--g-surface));
+}
+.hab-screen .zone-card.z-purple {
+  background: color-mix(in srgb, var(--g-terrain-blue-main) 24%, var(--g-surface));
+}
+.hab-screen .zone-card.z-yellow {
+  background: color-mix(in srgb, var(--g-accent) 32%, var(--g-surface));
+}
+.hab-screen .zone-card.z-blue {
+  background: color-mix(in srgb, var(--g-terrain-blue-soft) 74%, var(--g-surface));
+}
+.hab-screen .zone-card:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.hab-screen .zone-card.can {
+  border-color: color-mix(in srgb, var(--g-success) 68%, var(--g-surface));
+  box-shadow:
+    0 0 0 2.4px color-mix(in srgb, var(--g-success) 42%, transparent),
+    var(--hb-shadow-soft);
+  animation: hb-bob 1.5s ease-in-out infinite;
+}
+.hab-screen .zone-tri {
+  position: relative;
+  display: block;
+  width: 64px;
+  height: 64px;
+}
+.hab-screen .zone-tri > :nth-child(1) {
+  position: absolute;
+  left: 14.5px;
+  top: 0;
+}
+.hab-screen .zone-tri > :nth-child(2) {
+  position: absolute;
+  left: 0;
+  top: 29px;
+}
+.hab-screen .zone-tri > :nth-child(3) {
+  position: absolute;
+  left: 29px;
+  top: 29px;
+}
+.hab-screen .zone-chip {
+  width: 35px;
+  height: 35px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--g-text) 18%, transparent));
+}
+.hab-screen .zone-empty {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.5px dashed color-mix(in srgb, var(--g-text-muted) 46%, var(--g-surface-alt));
+  background: color-mix(in srgb, var(--g-surface) 55%, transparent);
+}
+
+/* ---------- 分区小标题 ---------- */
+.hab-screen .section-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--hb-muted);
+  margin: 4px 2px 0;
+}
+.hab-screen .section-label::after {
+  content: '';
+  flex: 1;
+  border-top: 1.5px dashed var(--hb-lace);
+}
+
+/* ---------- 对手花园（整页查看） ---------- */
+.hab-screen .rival-view {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 10px 14px;
+  background: inherit;
+}
+.hab-screen .rv-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.hab-screen .rv-back {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: color-mix(in srgb, var(--g-surface) 95%, transparent);
+  border: 1.6px solid var(--hb-line);
+  border-radius: 12px;
+  color: var(--hb-ink);
+  cursor: pointer;
+  box-shadow: var(--hb-shadow);
+}
+.hab-screen .rv-back .hb-ico {
+  width: 16px;
+  height: 16px;
+}
+.hab-screen .rv-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+.hab-screen .rv-who b {
+  font-family: var(--g-font-display);
+  font-size: 15px;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hab-screen .rv-who small {
+  font-size: 10.5px;
+  color: var(--hb-muted);
+  font-weight: 700;
+}
+.hab-screen .rv-total {
+  margin-left: auto;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--hb-gold);
+  background: var(--hb-gold-soft);
+  border: 1.6px solid var(--hb-gold-line);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+.hab-screen .rv-total .hb-ico {
+  width: 14px;
+  height: 14px;
+}
+.hab-screen .rv-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-bottom: 4px;
+}
+.hab-screen .rv-body::-webkit-scrollbar {
+  width: 0;
+}
+.hab-screen .rv-board {
+  flex: none;
+  border-radius: 18px;
+  padding: 6px 4px;
+  background: var(--hb-paper);
+  border: 1.6px dashed var(--hb-lace);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--g-surface) 75%, transparent);
+  display: flex;
+  justify-content: center;
+}
+.hab-screen .rv-board svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.hab-screen .rv-score {
+  flex: none;
+  display: flex;
+  gap: 5px;
+}
+.hab-screen .rv-sc {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 0;
+  background: color-mix(in srgb, var(--g-surface) 94%, transparent);
+  border: 1.4px dashed var(--hb-lace);
+  border-radius: 12px;
+}
+.hab-screen .rv-sc i {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--hb-muted);
+}
+.hab-screen .rv-sc b {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--hb-ink);
+}
+.hab-screen .rv-cards {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 46px;
+}
+.hab-screen .rv-foot {
+  flex: none;
+  padding-top: 8px;
+}
+.hab-screen .rv-foot .primary.wide {
+  margin-top: 0;
+}
+
+/* ---------- 底部行动条 ---------- */
+.hab-screen .bottom {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 10px 12px;
+}
+.hab-screen .actionbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hab-screen .ab-side {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 14px;
+  border: 2px solid var(--g-surface);
+  cursor: pointer;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--g-text) 14%, transparent);
+}
+.hab-screen .ab-side .hb-ico {
+  width: 22px;
+  height: 22px;
+}
+.hab-screen .ab-side.dice {
+  background: color-mix(in srgb, var(--g-accent) 52%, var(--g-surface));
+  color: color-mix(in srgb, var(--g-accent) 55%, var(--g-text));
+}
+.hab-screen .ab-side.search {
+  background: color-mix(in srgb, var(--g-terrain-blue-soft) 78%, var(--g-surface));
+  color: color-mix(in srgb, var(--g-terrain-blue-main) 68%, var(--g-text));
+}
+.hab-screen .ab-side:active {
+  transform: translateY(1px);
+}
+.hab-screen .ab-main {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 23px;
+  border: none;
+  padding: 0;
+  font-family: var(--g-font-display);
+  font-size: 15px;
+  font-weight: 900;
+}
+.hab-screen .ab-main.go {
+  color: var(--g-on-primary);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--g-primary) 58%, var(--g-surface)), var(--g-primary));
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--hb-pink-deep) 60%, transparent);
+  cursor: pointer;
+}
+.hab-screen .ab-main.go:active {
+  transform: translateY(1px);
+}
+.hab-screen .ab-main.go.confirm {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--g-success) 52%, var(--g-surface)), var(--g-success));
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--hb-green-deep) 55%, transparent);
+}
+.hab-screen .ab-main.wait {
+  color: color-mix(in srgb, var(--g-text-muted) 78%, var(--g-text));
+  background: color-mix(in srgb, var(--g-surface) 78%, transparent);
+  border: 1.6px dashed var(--hb-lace);
+  font-size: 12.5px;
+  font-family: var(--g-font-body);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.hab-screen .ab-split {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hab-screen .ab-split .ab-main {
+  font-size: 12.5px;
+  padding: 0 4px;
+}
+.hab-screen .ab-undo {
+  flex: none;
+  height: 40px;
+  padding: 0 10px 0 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-family: var(--g-font-body);
+  font-size: 12px;
+  font-weight: 800;
+  color: color-mix(in srgb, var(--g-text) 62%, var(--g-warning));
+  background: var(--g-surface);
+  border: 1.6px solid var(--hb-line);
+  border-radius: 13px;
+  cursor: pointer;
+  box-shadow: var(--hb-shadow);
+}
+.hab-screen .ab-undo:active {
+  transform: translateY(1px);
+}
+.hab-screen .ab-undo-ic {
+  width: 12px;
+  height: 12px;
+}
+.hab-screen .ab-paw {
+  width: 19px;
+  height: 19px;
+}
+.hab-screen .logbar {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--hb-ink);
+  background: color-mix(in srgb, var(--g-surface) 94%, transparent);
+  border: 1.4px solid var(--hb-line);
+  border-radius: 10px;
+  padding: 3px 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 22px;
+}
+
+/* ---------- 抽屉 / 弹层 ---------- */
+.hab-screen .sheet-mask {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--g-text) 35%, transparent);
+  z-index: 20;
+}
+.hab-screen .sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 21;
+  background: var(--hb-paper);
+  border-radius: 24px 24px 0 0;
+  padding: 14px 16px 20px;
+  max-height: 86%;
+  overflow-y: auto;
+  box-shadow: 0 -10px 30px color-mix(in srgb, var(--g-text) 22%, transparent);
+  border-top: 2px dashed var(--hb-lace);
+}
+.hab-screen .sheet::before {
+  content: '';
+  position: absolute;
+  right: 14px;
+  top: -14px;
+  width: 70px;
+  height: 48px;
+  background: var(--h-tape-img) no-repeat center / contain;
+  transform: rotate(8deg);
+  pointer-events: none;
+}
+.hab-screen .sheet.tall {
+  max-height: 88%;
+}
+.hab-screen .sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.hab-screen .sheet-head b {
+  background: var(--h-ribbon-img) no-repeat center / 100% 100%;
+  padding: 7px 20px;
+  font-family: var(--g-font-display);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--hb-ink);
+}
+.hab-screen .sheet-x {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: var(--hb-cream-3);
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--hb-muted);
+}
+.hab-screen .sheet-x .hb-ico {
+  width: 13px;
+  height: 13px;
+}
+.hab-screen .sheet-art {
+  border-radius: 14px;
+  overflow: hidden;
+  margin-bottom: 9px;
+  display: flex;
+  justify-content: center;
+}
+.hab-screen .sheet-art img {
+  width: auto;
+  max-width: 100%;
+  max-height: 208px;
+  height: auto;
+  display: block;
+  border-radius: 14px;
+}
+
+/* 居住条件面板（动物卡详情） */
+.hab-screen .hab-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 9px;
+  padding: 9px 10px;
+  background: var(--hb-cream-2);
+  border: 1.5px dashed var(--hb-line);
+  border-radius: 14px;
+}
+.hab-screen .hab-big {
+  flex: none;
+  min-width: 104px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hab-screen .hab-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.hab-screen .hab-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--hb-ink);
+}
+.hab-screen .hab-title b {
+  color: var(--hb-pink-deep);
+  font-size: 14px;
+}
+.hab-screen .hab-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.hab-screen .hab-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--hb-ink);
+  background: var(--g-surface);
+  border: 1.2px solid color-mix(in srgb, var(--hb-line) 95%, transparent);
+  border-radius: 999px;
+  padding: 1px 7px 1px 2px;
+}
+.hab-screen .hab-chip .terr-chip {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  display: block;
+}
+.hab-screen .hab-chip b {
+  font-weight: 900;
+}
+.hab-screen .hab-home {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--hb-ink);
+  line-height: 1.45;
+}
+.hab-screen .hab-home .hab-paw {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.hab-screen .hab-home b {
+  color: var(--hb-pink-deep);
+}
+.hab-screen .hab-note {
+  font-size: 10px;
+  line-height: 1.55;
+  color: var(--hb-muted);
+}
+.hab-screen .sheet-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.hab-screen .sr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+  background: var(--hb-cream-2);
+  border-radius: 10px;
+  padding: 7px 10px;
+  border: 1px dashed var(--hb-line);
+}
+.hab-screen .sr span {
+  color: var(--hb-muted);
+}
+.hab-screen .sr b {
+  font-weight: 900;
+}
+.hab-screen .sr-paws {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.hab-screen .sr-paws .paw-dots {
+  margin-top: 0;
+}
+.hab-screen .sr-paws em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--hb-muted);
+  font-weight: 800;
+}
+.hab-screen .sr-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.hab-screen .sr-home .terr-chip {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  display: block;
+}
+
+/* 宽按钮 */
+.hab-screen .primary.wide,
+.hab-result .primary.wide {
+  width: 100%;
+  font-family: var(--g-font-display);
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--g-on-primary);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--g-primary) 58%, var(--g-surface)), var(--g-primary));
+  border: none;
+  border-radius: 14px;
+  padding: 11px 0;
+  cursor: pointer;
+  margin-top: 4px;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--hb-pink-deep) 55%, transparent);
+}
+.hab-screen .primary.wide:active:not(:disabled),
+.hab-result .primary.wide:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.hab-screen .primary.wide.disabled,
+.hab-screen .primary.wide:disabled,
+.hab-result .primary.wide:disabled {
+  background: var(--hb-cream-3);
+  color: var(--hb-muted);
+  box-shadow: none;
+  cursor: default;
+  text-align: center;
+  font-family: var(--g-font-body);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.hab-screen .ghost.wide,
+.hab-result .ghost.wide {
+  width: 100%;
+  font-family: var(--g-font-body);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--hb-ink);
+  background: var(--g-surface);
+  border: 1.6px solid var(--hb-line);
+  border-radius: 14px;
+  padding: 10px 0;
+  cursor: pointer;
+  margin-top: 6px;
+  box-shadow: var(--hb-shadow);
+}
+.hab-screen .ghost.wide:active,
+.hab-result .ghost.wide:active {
+  transform: translateY(1px);
+}
+.hab-screen .ghost.wide.danger {
+  color: var(--hb-danger-deep);
+  border-color: var(--hb-danger-line);
+  background: var(--hb-danger-soft);
+}
+
+/* 规则与记录 */
+.hab-screen .rules-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.hab-screen .rules-body p {
+  font-size: 12px;
+  line-height: 1.75;
+  background: var(--hb-cream-2);
+  border-radius: 10px;
+  padding: 8px 10px;
+  border: 1px dashed var(--hb-line);
+}
+.hab-screen .log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hab-screen .log-line {
+  font-size: 11px;
+  color: var(--hb-muted);
+  padding: 5px 8px;
+  background: color-mix(in srgb, var(--g-surface) 75%, transparent);
+  border-radius: 8px;
+  border: 1px dashed var(--hb-line);
+}
+.hab-screen .sheet-note {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--hb-muted);
+  margin-bottom: 10px;
+}
+.hab-screen .sheet-actions {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- 结算 ---------- */
+.hab-result .result {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px 20px;
+}
+.hab-result .res-title {
+  font-family: var(--g-font-display);
+  font-size: 28px;
+  font-weight: 900;
+  color: var(--hb-pink-deep);
+  background: var(--h-ribbon-img) no-repeat center / 100% 100%;
+  padding: 12px 46px;
+  text-align: center;
+}
+.hab-result .res-sub {
+  font-size: 12px;
+  color: var(--hb-muted);
+  margin-bottom: 10px;
+  text-align: center;
+}
+.hab-result .res-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  gap: 2px 8px;
+  align-items: center;
+  background: var(--g-surface);
+  border: 1.8px dashed var(--hb-lace);
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+.hab-result .res-row.win {
+  border-color: var(--hb-gold-line);
+  background: var(--hb-gold-soft);
+}
+.hab-result .res-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--hb-muted);
+}
+.hab-result .res-row.win .res-rank {
+  color: var(--hb-gold);
+}
+.hab-result .res-rank .hb-ico {
+  width: 20px;
+  height: 20px;
+}
+.hab-result .res-name {
+  font-size: 14px;
+  font-weight: 900;
+}
+.hab-result .res-you {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--hb-pink-deep);
+  background: var(--hb-pink-soft);
+  border-radius: 999px;
+  padding: 1px 6px;
+  margin-left: 5px;
+}
+.hab-result .res-score {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--hb-pink-deep);
+}
+.hab-result .res-detail {
+  grid-column: 1 / -1;
+  font-size: 10.5px;
+  color: var(--hb-muted);
+}
+.hab-result .res-actions {
+  margin-top: 12px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.hab-result .res-actions .primary.wide {
+  font-size: 15px;
+  border-radius: 16px;
+  padding: 12px 0;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--hb-pink-deep) 55%, transparent);
+}
+
+/* ---------- 动画 ---------- */
+@keyframes hb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes hb-palette-pulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, var(--g-surface) 70%, transparent),
+      0 0 0 0 color-mix(in srgb, var(--g-primary) 55%, transparent);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, var(--g-surface) 70%, transparent),
+      0 0 0 4px color-mix(in srgb, var(--g-primary) 28%, transparent);
+  }
+}
+@keyframes hb-ready-pulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, var(--g-surface) 70%, transparent),
+      0 0 0 0 color-mix(in srgb, var(--g-success) 55%, transparent);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, var(--g-surface) 70%, transparent),
+      0 0 0 4px color-mix(in srgb, var(--g-success) 28%, transparent);
+  }
+}
+@keyframes hb-cube-pulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 1.2px color-mix(in srgb, var(--hb-line) 90%, transparent),
+      0 0 0 1.5px color-mix(in srgb, var(--g-success) 46%, transparent),
+      0 0 4px color-mix(in srgb, var(--g-success) 38%, transparent);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 1.2px color-mix(in srgb, var(--hb-line) 90%, transparent),
+      0 0 0 3px color-mix(in srgb, var(--g-success) 24%, transparent),
+      0 0 9px color-mix(in srgb, var(--g-success) 52%, transparent);
+  }
+}
+@keyframes hb-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+/* ---------- 自己分数卡高亮（全主题通用） ---------- */
+.hab-screen .opp-card.self {
+  border: 1.8px solid color-mix(in srgb, var(--g-success) 70%, var(--g-surface));
+  background: color-mix(in srgb, var(--g-success) 10%, var(--g-surface));
+}
+.hab-screen .opp-card.self .opp-name {
+  color: color-mix(in srgb, var(--g-success) 68%, var(--g-text));
+  font-weight: 900;
+}
+
+/* ==========================================================================
+   经典主题（classic_grid · 《林语秘境》）：仿原版《自然和弦》木质水彩自然桌游风
+   去掉蕾丝花边/角花/糖果粉，改用温润亚麻纸底 + 橡木框 + 苔绿/青蓝/赭石自然色系
+   全部色值走主题变量 var(--g-*) 与 color-mix，零字面色值
+   ========================================================================== */
+.hab-screen[data-skin="classic_grid"],
+.hab-result[data-skin="classic_grid"] {
+  --hb-ink: var(--g-text);
+  --hb-muted: var(--g-text-muted);
+  --hb-cream: var(--g-surface);
+  --hb-cream-2: var(--g-surface-alt);
+  --hb-cream-3: color-mix(in srgb, var(--g-surface-alt) 85%, var(--g-success));
+  --hb-pink: color-mix(in srgb, var(--g-success) 82%, var(--g-text));
+  --hb-pink-deep: color-mix(in srgb, var(--g-success) 60%, var(--g-text));
+  --hb-pink-soft: color-mix(in srgb, var(--g-success) 14%, var(--g-surface));
+  --hb-gold: color-mix(in srgb, var(--g-accent) 78%, var(--g-text));
+  --hb-gold-soft: color-mix(in srgb, var(--g-accent) 20%, var(--g-surface));
+  --hb-gold-line: color-mix(in srgb, var(--g-accent) 62%, var(--g-surface));
+  --hb-line: color-mix(in srgb, var(--g-text) 24%, var(--g-surface-alt));
+  --hb-lace: color-mix(in srgb, var(--g-text) 32%, var(--g-surface-alt));
+  --hb-paper: color-mix(in srgb, var(--g-surface) 94%, var(--g-surface-alt));
+  font-family: var(--g-font-body);
+  background:
+    radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--g-success) 10%, transparent), transparent 46%),
+    radial-gradient(circle at 88% 92%, color-mix(in srgb, var(--g-terrain-blue-main) 10%, transparent), transparent 46%),
+    var(--g-bg-gradient, var(--g-bg));
+}
+.hab-screen[data-skin="classic_grid"]::before,
+.hab-screen[data-skin="classic_grid"]::after,
+.hab-result[data-skin="classic_grid"]::before,
+.hab-result[data-skin="classic_grid"]::after,
+.hab-screen[data-skin="classic_grid"] .board-wrap::before {
+  display: none;
+  content: none;
+}
+.hab-screen[data-skin="classic_grid"] .topbar.hb-topbar {
+  border-radius: 10px;
+  border: 1.8px solid color-mix(in srgb, var(--g-text) 34%, var(--g-surface-alt));
+  background: linear-gradient(180deg, var(--g-surface), var(--g-surface-alt));
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--g-text) 14%, transparent);
+}
+.hab-screen[data-skin="classic_grid"] .board-wrap {
+  border-radius: 12px;
+  border: 2px solid color-mix(in srgb, var(--g-text) 32%, var(--g-surface-alt));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--g-surface) 96%, var(--g-success)), color-mix(in srgb, var(--g-surface-alt) 92%, var(--g-terrain-blue-soft)));
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--g-surface) 80%, transparent),
+    0 3px 10px color-mix(in srgb, var(--g-text) 14%, transparent);
+}
+.hab-screen[data-skin="classic_grid"] .hand-strip {
+  border-radius: 10px;
+  border: 1.6px solid var(--hb-line);
+  background: color-mix(in srgb, var(--g-surface) 94%, var(--g-surface-alt));
+}
+.hab-screen[data-skin="classic_grid"] .animal-card,
+.hab-screen[data-skin="classic_grid"] .hs-card,
+.hab-screen[data-skin="classic_grid"] .opp-card {
+  border-radius: 9px;
+  border: 1.5px solid color-mix(in srgb, var(--g-text) 24%, var(--g-surface-alt));
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--g-text) 12%, transparent);
+}
+.hab-screen[data-skin="classic_grid"] .opp-card.self {
+  border: 2px solid var(--hb-pink);
+  background: var(--hb-pink-soft);
+}
+.hab-screen[data-skin="classic_grid"] .zone-card {
+  border-radius: 10px;
+  border: 1.6px solid color-mix(in srgb, var(--g-text) 24%, var(--g-surface-alt));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--g-surface) 75%, transparent), 0 2px 5px color-mix(in srgb, var(--g-text) 12%, transparent);
+}
+.hab-screen[data-skin="classic_grid"] .zone-card.z-green {
+  background: color-mix(in srgb, var(--g-terrain-green-main) 20%, var(--g-surface));
+}
+.hab-screen[data-skin="classic_grid"] .zone-card.z-pink {
+  background: color-mix(in srgb, var(--g-terrain-brown-main) 20%, var(--g-surface));
+}
+.hab-screen[data-skin="classic_grid"] .zone-card.z-purple {
+  background: color-mix(in srgb, var(--g-terrain-grey-main) 20%, var(--g-surface));
+}
+.hab-screen[data-skin="classic_grid"] .zone-card.z-yellow {
+  background: color-mix(in srgb, var(--g-terrain-yellow-main) 26%, var(--g-surface));
+}
+.hab-screen[data-skin="classic_grid"] .zone-card.z-blue {
+  background: color-mix(in srgb, var(--g-terrain-blue-main) 22%, var(--g-surface));
+}
+.hab-screen[data-skin="classic_grid"] .ab-main {
+  border-radius: 10px;
+  border: 1.8px solid color-mix(in srgb, var(--g-success) 55%, var(--g-text));
+  background: linear-gradient(180deg, var(--g-success), color-mix(in srgb, var(--g-success) 72%, var(--g-text)));
+  color: var(--g-on-primary);
+  font-family: var(--g-font-display);
+  letter-spacing: 0.5px;
+}
+.hab-screen[data-skin="classic_grid"] .ab-side {
+  border-radius: 10px;
+  border: 1.6px solid color-mix(in srgb, var(--g-text) 28%, var(--g-surface-alt));
+}
+.hab-screen[data-skin="classic_grid"] .hex-empty {
+  fill: color-mix(in srgb, var(--g-surface) 88%, var(--g-surface-alt));
+  stroke: color-mix(in srgb, var(--g-text) 28%, var(--g-surface-alt));
+}
+.hab-result[data-skin="classic_grid"] .res-row {
+  border-radius: 10px;
+  border: 1.6px solid var(--hb-line);
+}
+.hab-result[data-skin="classic_grid"] .res-title {
+  background: none;
+  color: var(--hb-ink);
+  font-family: var(--g-font-display);
+}

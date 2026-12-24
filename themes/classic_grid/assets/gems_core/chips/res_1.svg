@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <radialGradient id="rim" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="52%" stop-color="#D4DFEC"/>
+      <stop offset="100%" stop-color="#7C8FA6"/>
+    </radialGradient>
+    <radialGradient id="gloss" cx="35%" cy="24%" r="55%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="50" cy="54" r="44" fill="#000000" opacity="0.38"/>
+  <circle cx="50" cy="50" r="45" fill="url(#rim)" stroke="#4B5B70" stroke-width="3.2"/>
+  <circle cx="50" cy="50" r="38" fill="none" stroke="#FFFFFF" stroke-width="1.8" opacity="0.65"/>
+  <circle cx="50" cy="50" r="33" fill="#7C8FA6" opacity="0.35"/>
+  <g transform="translate(18,18) scale(1)">
+
+  
+  <polygon points="18,12 46,12 58,26 32,56 6,26" fill="#D4DFEC" stroke="#4B5B70" stroke-width="2.6" stroke-linejoin="round"/>
+  <polygon points="18,12 46,12 40,26 24,26" fill="#FFFFFF" opacity="0.72"/>
+  <polygon points="6,26 24,26 18,12" fill="#FFFFFF" opacity="0.55"/>
+  <polygon points="58,26 40,26 46,12" fill="#D4DFEC" opacity="0.65"/>
+  <polygon points="6,26 24,26 32,56" fill="#D4DFEC" opacity="0.45"/>
+  <polygon points="24,26 40,26 32,56" fill="#FFFFFF" opacity="0.35"/>
+  <polygon points="40,26 58,26 32,56" fill="#7C8FA6" opacity="0.55"/>
+  <line x1="6" y1="26" x2="58" y2="26" stroke="#FFFFFF" stroke-width="1.2" opacity="0.65"/>
+  <circle cx="24" cy="19" r="3" fill="#FFFFFF" opacity="0.9"/>
+</g>
+  <ellipse cx="42" cy="27" rx="22" ry="11" fill="url(#gloss)"/>
+</svg>

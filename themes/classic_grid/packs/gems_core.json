@@ -1,0 +1,380 @@
+{
+  "gameId": "gems_core",
+  "brand": {
+    "tagline": "收集宝石、购买宝石卡、赢得贵族青睐",
+    "preview": {
+      "cover": "preview/gems-cover.svg"
+    }
+  },
+  "vocabulary": {
+    "gameTitle": "珍宝阁",
+    "scoreUnit": "声望",
+    "tiers": [
+      "矿脉",
+      "工坊",
+      "皇室"
+    ],
+    "patronTitle": "贵族",
+    "terms": {
+      "card": "宝石卡",
+      "bonus": "宝石折扣",
+      "bank": "宝石银行",
+      "deck": "牌堆",
+      "reservedArea": "预留区",
+      "patron": "贵族",
+      "take": "拿取",
+      "buy": "购买",
+      "reserve": "预留",
+      "discard": "归还"
+    },
+    "resources": {
+      "res_1": {
+        "label": "钻石",
+        "short": "钻"
+      },
+      "res_2": {
+        "label": "蓝宝石",
+        "short": "蓝"
+      },
+      "res_3": {
+        "label": "祖母绿",
+        "short": "绿"
+      },
+      "res_4": {
+        "label": "红宝石",
+        "short": "红"
+      },
+      "res_5": {
+        "label": "黑曜石",
+        "short": "黑"
+      },
+      "wild": {
+        "label": "黄金",
+        "short": "金"
+      }
+    },
+    "cardNamePattern": "{tier}·{resource}",
+    "patronNames": {
+      "p-01": "银须会长",
+      "p-02": "翠玉鉴定师",
+      "p-03": "金瞳珠宝匠",
+      "p-04": "铁腕锻造师",
+      "p-05": "灰袍收藏家",
+      "p-06": "赤霞估价师",
+      "p-07": "玄石切磨师",
+      "p-08": "琥珀商行主",
+      "p-09": "白霜掌柜",
+      "p-10": "青梧学徒"
+    },
+    "phrases": {
+      "goldGained": "，还得到 1 块{resource}"
+    },
+    "ui": {
+      "lobby.meta": "2-4 位珍宝商 · 约 25 分钟 · 经典轻策略",
+      "lobby.section": "今天想开哪一局？",
+      "room.waiting": "等小伙伴入座，一起开门迎客～",
+      "game.room.title": "开局准备",
+      "game.room.members": "{n}/{max} 位玩家",
+      "game.room.host": "阁主",
+      "game.room.bot": "机器人",
+      "game.room.addBot": "添加机器人",
+      "game.room.removeBot": "移除",
+      "game.room.invite": "邀请好友",
+      "game.room.start": "开始对局",
+      "game.room.needMore": "至少再来 1 位玩家",
+      "game.room.configTarget": "目标声望",
+      "game.room.configTimeout": "每回合时间",
+      "game.room.minutes": "{min} 分钟",
+      "game.room.targetOption": "{points} {unit}",
+      "game.room.hostHint": "你是阁主，安排好对手就能开局啦～",
+      "game.room.shareTitle": "来珍宝阁和我切磋一局吧！",
+      "game.room.inviteToast": "邀请函已备好，快发给好友吧～",
+      "game.room.inviteCopied": "邀请口令已复制，快发给好友吧",
+      "game.room.inviteSolo": "好友对战马上就来，先和机器人练练手吧～",
+      "game.chat.entry": "聊天",
+      "game.chat.title": "局内聊天",
+      "game.chat.placeholder": "说点什么…",
+      "game.chat.send": "发送",
+      "game.chat.empty": "还没有人说话，先打个招呼吧～",
+      "game.turnMe": "轮到你了",
+      "game.turnOther": "{player} 的回合",
+      "game.turnDiscard": "珍宝拿太多啦，请归还 {count} 份",
+      "game.turnPatron": "有 {count} 位行会大师同时到访，选 1 位吧",
+      "game.finalBanner": "终局倒计时：{player} 已收得 {score} {scoreUnit}，本轮结束后结算！",
+      "game.autoPill": "学徒正在帮你照看铺面～",
+      "game.autoReturn": "点我回来",
+      "game.selectedPrefix": "已选：",
+      "game.btnTake": "确认拿取",
+      "game.btnReserve": "预留",
+      "game.btnBuy": "购买",
+      "game.cannotAfford": "珍宝还差 {n} 份，再去收集一点吧",
+      "game.reservedFull": "预留匣满啦（3/3）",
+      "game.slotEmpty": "空",
+      "game.deck": "牌堆",
+      "game.deckLeft": "余 {n}",
+      "game.deckEmpty": "空",
+      "game.strip.patron": "贵族",
+      "game.assets.score": "声望",
+      "game.assets.hand": "宝石",
+      "game.assets.bonus": "折扣",
+      "game.assets.none": "暂无",
+      "game.assets.reserved": "预留匣",
+      "game.opp.cards": "珍宝 {n}",
+      "game.opp.reserved": "预留 {n}",
+      "game.sheet.cost": "原价费用",
+      "game.sheet.pay": "行会折扣抵扣",
+      "game.sheet.need": "需要 {need} = 实付 {pay}",
+      "game.sheet.have": "你有 {have}，缺 {need}",
+      "game.sheet.enough": "珍宝充足",
+      "game.sheet.insufficient": "珍宝不足（还差 {n} 份）",
+      "game.sheet.reserved": "已在你预留匣",
+      "game.sheet.bonusFrom": "行会折扣 {resource} +1",
+      "game.sheet.originBoard": "阁中陈列",
+      "game.sheet.originReserved": "来自预留匣",
+      "game.sheet.originDeck": "暗匣取出",
+      "game.discard.title": "珍宝拿太多啦（{have}/10），请归还 {n} 份",
+      "game.discard.confirm": "归还这些",
+      "game.discard.left": "还需归还 {n} 份",
+      "game.patron.title": "有 {count} 位行会大师同时到访！",
+      "game.patron.sub": "先接待哪一位？（本回合只能选 1 位）",
+      "game.patron.claim": "接待这位",
+      "game.blind.title": "从「{tier}」暗匣里预留 1 件神秘珍宝？",
+      "game.blind.desc": "只有你能看到它的真容；其他人只知道你预留了一件",
+      "game.blind.ok": "取出并预留",
+      "game.log.title": "对局记录",
+      "game.rules.title": "玩法速览 · {title}",
+      "game.rules.body": "1. 轮到你时四选一：收集 3 种不同珍宝；同一种拿 2 个（柜里至少 4 个）；预留 1 件珍宝并附赠 1 块鎏金锭；或收入一件买得起的珍宝。\n2. 收入珍宝会永久获得 1 份行会折扣，之后收购同类珍宝可抵扣 1 份；鎏金锭可 1:1 抵任何缺的珍宝。\n3. 手头珍宝（含鎏金锭）超过 10 份时，要归还多余的再结束回合。\n4. 行会折扣满足行会大师的要求时，会自动获得 1 位大师的青睐；同时满足多位时只能选 1 位。\n5. 任意玩家达到目标声望后触发终局倒计时，本轮所有人走完后结算：声望高者胜，同声望时珍宝更少者胜。",
+      "game.exit.title": "离开珍宝阁？",
+      "game.exit.body": "离开后本局仍会继续，由学徒帮你照看铺面哦",
+      "game.exit.leave": "离开",
+      "game.patron.req": "需要 {resources}",
+      "game.patron.points": "+{points} {scoreUnit}",
+      "game.result.title": "对局结束",
+      "game.result.sub": "本局声望结算",
+      "game.result.again": "再来一局",
+      "game.result.back": "返回大厅",
+      "game.result.cards": "珍宝 {cards} 件",
+      "game.result.patrons": "行会大师 {patrons} 位",
+      "game.turnTimer": "思考中…",
+      "game.auto.playing": "AI 掌柜帮你打理中",
+      "game.auto.back": "我回来了",
+      "game.auto.pill": "AI 掌柜代打中",
+      "game.auto.started": "时间到啦，AI 掌柜先来帮你打理～",
+      "game.auto.resumed": "欢迎回来，珍宝台交还给你啦！",
+      "game.auto.blocked": "AI 掌柜正在帮你打理，点「我回来了」就能接手哦",
+      "game.round": "第 {round} 轮",
+      "game.ruleHint": "点宝石拿取，或点宝石卡购买/预留",
+      "game.patron.none": "还没有行会大师到访",
+      "game.you": "你",
+      "common.clear": "清空",
+      "common.cancel": "取消",
+      "common.gotIt": "知道了",
+      "game.exit.stay": "继续对局",
+      "game.exit.bodySolo": "离开后本局进度不会保存",
+      "game.toast.finishStep": "先把眼前这一步完成吧",
+      "game.toast.notYourTurn": "还没轮到你哦",
+      "game.toast.bankEmpty": "这种珍宝已经被拿光啦",
+      "game.toast.maxThree": "最多选 3 种珍宝，先取消一种吧",
+      "game.toast.deckEmpty": "这里已经没有卡牌啦",
+      "game.toast.singleTwo": "{resource} 只剩 {n} 份，不能一次拿 2 份",
+      "game.toast.discardMax": "最多归还 {n} 份",
+      "game.toast.wild": "{resource} 不能直接拿，预留时会附赠 1 块",
+      "game.hint.twoOnly": "同一种最多拿 2 份，不能再混搭其他珍宝",
+      "game.hint.needMore": "再选 {n} 种不同珍宝",
+      "game.hint.allKinds": "宝石银行只剩 {n} 种，要全部选上",
+      "game.hint.twoBank": "{resource} 只剩 {n} 份",
+      "game.err.INVALID_PICK_DUPLICATE": "不能重复选择同一种珍宝",
+      "game.err.BANK_EMPTY": "这种珍宝已经被拿光啦",
+      "game.err.MUST_TAKE_THREE": "珍宝充足时，要拿 3 种不同珍宝",
+      "game.err.MUST_TAKE_ALL_AVAILABLE": "宝石银行只剩几种珍宝，要全部拿取",
+      "game.err.BANK_TOO_LOW": "银行里的珍宝不到 4 份，不能一次拿 2 份",
+      "game.err.NO_CARD": "这里已经没有卡牌啦",
+      "game.err.DECK_EMPTY": "牌堆已经空啦",
+      "game.err.NOT_ENOUGH_RESOURCES": "珍宝不足，再去收集一点吧",
+      "game.err.NOT_RESERVED": "你没有预留这件珍宝",
+      "game.err.RESERVED_FULL": "预留匣满啦（3/3）",
+      "game.err.DISCARD_COUNT_MISMATCH": "要恰好归还多余的珍宝",
+      "game.err.DISCARD_EXCEEDS_OWNED": "要归还的珍宝超过了手里的数量",
+      "game.err.NOTHING_TO_DISCARD": "手里没有需要归还的珍宝",
+      "game.err.INVALID_DISCARD": "要归还的珍宝不合法，请重新选择",
+      "game.err.PATRON_NOT_ELIGIBLE": "当前不满足这位行会大师的要求",
+      "game.err.PATRON_NOT_FOUND": "这位行会大师已经不在了",
+      "game.err.ACTION_NOT_ALLOWED_IN_PHASE": "现在不能进行这个操作",
+      "game.err.NOT_YOUR_TURN": "还没轮到你哦",
+      "game.err.GAME_OVER": "本局已经结束啦",
+      "game.err.INVALID_ACTION": "操作无效，请再试一次",
+      "game.result.summary": "本局小结",
+      "game.result.duration": "用时 {minutes} 分钟 · 共 {rounds} 轮",
+      "game.result.line": "{player}：{card} {cardPoints} {unit} + {patron} {patronPoints} {unit}",
+      "game.result.tieChampion": "本局出现并列冠军，共同获胜！",
+      "game.result.tieBreak": "同分时，持有珍宝更少的一方胜出",
+      "game.remote.title": "联机对局",
+      "game.remote.codeLabel": "房间号",
+      "game.remote.copy": "复制",
+      "game.remote.share": "分享",
+      "game.remote.copied": "房号 {code} 已复制，快发给对手吧",
+      "game.remote.copyFail": "复制失败，请手动记下房号",
+      "game.remote.shareTitle": "{title} 联机开局！房号 {code}，等你来切磋",
+      "game.remote.inviteCopied": "邀请已复制：房号 {code}",
+      "game.remote.inviteNone": "房号 {code}，把房号告诉对手就能加入",
+      "game.remote.statusHost": "你是阁主",
+      "game.remote.statusGuest": "等待阁主开局",
+      "game.remote.hostHint": "把房号发给对手，或添几位机器人；全员就绪即可开局",
+      "game.remote.memberHint": "等阁主开局～先点下面「准备」吧",
+      "game.remote.ready": "准备",
+      "game.remote.readyCancel": "取消准备",
+      "game.remote.readyDone": "已就绪",
+      "game.remote.unready": "未就绪",
+      "game.remote.offline": "离线",
+      "game.remote.addBot": "添加机器人",
+      "game.remote.seatEmpty": "空位",
+      "game.remote.waitReady": "等待对手就绪…",
+      "game.remote.againWait": "等阁主开下一局…",
+      "game.remote.turnWait": "等待 {player} 出招…",
+      "game.remote.turnOffline": "{player} 暂时离线，稍候片刻",
+      "game.remote.leaveTitle": "要离开房间吗？",
+      "game.remote.leaveBody": "离开后会空出你的座位",
+      "game.remote.leaveBodyPlaying": "离开后由 AI 接管，回来还能继续",
+      "game.remote.leaveStay": "留下",
+      "game.remote.err.notFound": "没找到这个房间，检查一下房号吧",
+      "game.remote.err.full": "房间已经满员了",
+      "game.remote.err.started": "这一局已经开局了，等下一局吧",
+      "game.remote.err.ended": "这一局已经结束了",
+      "game.remote.err.badCode": "房号格式不对，要 6 位数字",
+      "game.remote.err.notInRoom": "你不在这个房间里了",
+      "game.remote.err.network": "网络开小差了，稍后再试",
+      "game.remote.err.unknownGame": "这个房间的玩法还没开放",
+      "game.remote.err.notAllReady": "还有对手没有就绪",
+      "game.remote.err.notHost": "只有阁主才能开局",
+      "game.remote.err.notStarted": "这局还没开始呢",
+      "game.remote.err.notYourTurn": "还没轮到你"
+    },
+    "botNames": [
+      "云舟",
+      "墨白",
+      "青禾"
+    ],
+    "botChat": [
+      "先收几颗宝石再说。",
+      "这局我要冲声望了！",
+      "这张宝石卡归我了。",
+      "预留一件，静待时机。",
+      "金锭在手，不慌。",
+      "行会大师请多关照。",
+      "折扣齐了，我要出手了！",
+      "稳一点，别贪心。"
+    ]
+  },
+  "logTemplates": {
+    "TAKE_RESOURCES": "{player} 收集了 {resources}",
+    "RESERVE_CARD.board": "{player} 把「{cardName}」放进了预留匣{goldNote}",
+    "RESERVE_CARD.deck": "{player} 从{tier}暗匣里预留了 1 件神秘珍宝{goldNote}",
+    "BUY_CARD": "{player} 将「{cardName}」收入阁中{pointsNote}",
+    "DISCARD_RESOURCES": "{player} 把 {resources} 归还了珍宝柜",
+    "CLAIM_PATRON": "{player} 获得了{patronName}的青睐！{pointsNote}",
+    "FINAL_ROUND": "终局倒计时：{player} 已收得 {score} 声望，本轮结束后结算",
+    "GAME_OVER": "打烊啦！正在结算声望…",
+    "PROMPT_DISCARD": "珍宝拿太多啦，请归还 {count} 份",
+    "PROMPT_PATRON": "有 {count} 位行会大师同时到访，选 1 位吧"
+  },
+  "tokens": {
+    "color": {
+      "resource": {
+        "res_1": {
+          "main": "#D4DFEC",
+          "soft": "#EEF3F9"
+        },
+        "res_2": {
+          "main": "#2378D4",
+          "soft": "#D8E9FA"
+        },
+        "res_3": {
+          "main": "#22A858",
+          "soft": "#D8F3E2"
+        },
+        "res_4": {
+          "main": "#D42E38",
+          "soft": "#FADCDF"
+        },
+        "res_5": {
+          "main": "#383C44",
+          "soft": "#DFE2E6"
+        },
+        "wild": {
+          "main": "#E3AD2B",
+          "soft": "#FAF0CD"
+        }
+      }
+    }
+  },
+  "assets": {
+    "logo": "assets/gems_core/brand/logo.svg",
+    "background": "assets/gems_core/bg/table.svg",
+    "resourceIcons": {
+      "res_1": "assets/gems_core/resources/res_1.svg",
+      "res_2": "assets/gems_core/resources/res_2.svg",
+      "res_3": "assets/gems_core/resources/res_3.svg",
+      "res_4": "assets/gems_core/resources/res_4.svg",
+      "res_5": "assets/gems_core/resources/res_5.svg",
+      "wild": "assets/gems_core/resources/wild.svg"
+    },
+    "resourceChips": {
+      "res_1": "assets/gems_core/chips/res_1.svg",
+      "res_2": "assets/gems_core/chips/res_2.svg",
+      "res_3": "assets/gems_core/chips/res_3.svg",
+      "res_4": "assets/gems_core/chips/res_4.svg",
+      "res_5": "assets/gems_core/chips/res_5.svg",
+      "wild": "assets/gems_core/chips/wild.svg"
+    },
+    "cardFrames": {
+      "tier_1": "assets/gems_core/cards/frames/tier_1.svg",
+      "tier_2": "assets/gems_core/cards/frames/tier_2.svg",
+      "tier_3": "assets/gems_core/cards/frames/tier_3.svg"
+    },
+    "cardBacks": {
+      "tier_1": "assets/gems_core/cards/backs/tier_1.svg",
+      "tier_2": "assets/gems_core/cards/backs/tier_2.svg",
+      "tier_3": "assets/gems_core/cards/backs/tier_3.svg"
+    },
+    "cardArtByTier": {
+      "tier_1": "assets/gems_core/cards/art/tier_1.jpg",
+      "tier_2": "assets/gems_core/cards/art/tier_2.jpg",
+      "tier_3": "assets/gems_core/cards/art/tier_3.jpg"
+    },
+    "cardArtByTierResource": {
+      "tier_1.res_1": "assets/gems_core/cards/art/tier_1.jpg",
+      "tier_1.res_2": "assets/gems_core/cards/art/tier_1.jpg",
+      "tier_1.res_3": "assets/gems_core/cards/art/tier_1.jpg",
+      "tier_1.res_4": "assets/gems_core/cards/art/tier_1.jpg",
+      "tier_1.res_5": "assets/gems_core/cards/art/tier_1.jpg",
+      "tier_2.res_1": "assets/gems_core/cards/art/tier_2.jpg",
+      "tier_2.res_2": "assets/gems_core/cards/art/tier_2.jpg",
+      "tier_2.res_3": "assets/gems_core/cards/art/tier_2.jpg",
+      "tier_2.res_4": "assets/gems_core/cards/art/tier_2.jpg",
+      "tier_2.res_5": "assets/gems_core/cards/art/tier_2.jpg",
+      "tier_3.res_1": "assets/gems_core/cards/art/tier_3.jpg",
+      "tier_3.res_2": "assets/gems_core/cards/art/tier_3.jpg",
+      "tier_3.res_3": "assets/gems_core/cards/art/tier_3.jpg",
+      "tier_3.res_4": "assets/gems_core/cards/art/tier_3.jpg",
+      "tier_3.res_5": "assets/gems_core/cards/art/tier_3.jpg"
+    },
+    "patronPortrait": "assets/gems_core/patrons/default.svg",
+    "patronPortraits": {
+      "p-01": "assets/gems_core/patrons/p-01.svg",
+      "p-02": "assets/gems_core/patrons/p-02.svg",
+      "p-03": "assets/gems_core/patrons/p-03.svg",
+      "p-04": "assets/gems_core/patrons/p-04.svg",
+      "p-05": "assets/gems_core/patrons/p-05.svg",
+      "p-06": "assets/gems_core/patrons/p-06.svg",
+      "p-07": "assets/gems_core/patrons/p-07.svg",
+      "p-08": "assets/gems_core/patrons/p-08.svg",
+      "p-09": "assets/gems_core/patrons/p-09.svg",
+      "p-10": "assets/gems_core/patrons/p-10.svg"
+    },
+    "decor": {
+      "emptySlot": "assets/gems_core/decor/empty-slot.svg",
+      "star": "assets/gems_core/decor/star.svg",
+      "victory": "assets/gems_core/decor/victory.svg"
+    }
+  }
+}

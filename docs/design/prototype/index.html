@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>喵喵甜品屋 · 可点击高保真 UI 原型（设计稿）</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="mobile-bar"><span>喵喵甜品屋 · 高保真原型</span><button type="button" onclick="document.body.classList.toggle('show-guide')">导览</button></div>
+<div class="stage">
+  <aside class="guide">
+    <div class="guide-top">
+      <span class="guide-badge">高保真 UI 原型 · 纯设计稿</span>
+      <button class="guide-focus" type="button" onclick="document.body.classList.toggle('focus')">专注看原型</button>
+    </div>
+    <h1><span class="guide-logo" id="guide-logo"></span>喵喵甜品屋</h1>
+    <p class="guide-sub">gems_core 玩法内核 · 首发免费主题<br>375 × 812 竖屏 · 无后端 · 数据为本地演示</p>
+
+    <div class="guide-actions">
+      <button type="button" onclick="Proto.jump('lobby')">① 大厅</button>
+      <button type="button" onclick="Proto.jump('room')">② 房间等待</button>
+      <button type="button" onclick="Proto.demoGame()">③ 直接开局（你 + 机器人）</button>
+      <button type="button" onclick="Proto.demoResult()">④ 预览结算页</button>
+      <button type="button" onclick="Proto.demoDiscard()">⑤ 弹窗：放回多余食材</button>
+      <button type="button" onclick="Proto.demoPatron()">⑥ 弹窗：同时满足两位美食家</button>
+    </div>
+
+    <div class="guide-tips">
+      <h3>建议体验路径</h3>
+      <ol>
+        <li>大厅点「开一局」→ 房间点「添加机器人」→「开始游戏」</li>
+        <li>点甜品柜食材：选 3 种不同 → 点「收集！」</li>
+        <li>再试一次：只选一种，连点两次 → 同色双拿 2 份</li>
+        <li>点任意甜品卡：看常备抵扣明细 → 试试「烘焙它！」或「放进预留篮」</li>
+        <li>点盲盒列：体验「盲抽预留」</li>
+        <li>点大厅「装扮」：看皮肤商城的方向稿</li>
+        <li>玩到结束看结算页，或点上方「预览结算页」</li>
+      </ol>
+    </div>
+
+    <p class="guide-note">* 仅用于确认视觉与交互，不是产品代码。界面不使用任何 emoji：卡面、头像、食材与功能图标均为内联 SVG 矢量绘制。若显示发虚，点「专注看原型」或把浏览器缩放到 100%。</p>
+  </aside>
+
+  <div class="phone" id="phone" aria-label="喵喵甜品屋原型"></div>
+</div>
+
+<button class="guide-fab" type="button" onclick="(function(b){ if (matchMedia('(max-width: 900px)').matches) b.classList.toggle('show-guide'); else b.classList.toggle('focus'); })(document.body)">导览</button>
+
+<script src="data.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

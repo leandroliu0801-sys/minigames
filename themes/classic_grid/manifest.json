@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 3,
+  "themeId": "classic_grid",
+  "version": "1.0.0",
+  "name": "经典主题",
+  "tagline": "竞拍电厂、囤积燃料、点亮整张版图",
+  "styleTag": "retro-fantasy",
+  "rarity": "standard",
+  "price": {
+    "type": "free"
+  },
+  "isDefault": false,
+  "preview": {
+    "cover": "preview/cover.svg",
+    "screenshots": [
+      "preview/screen-1.svg",
+      "preview/screen-2.svg",
+      "preview/island-screen-1.png",
+      "preview/island-screen-2.png",
+      "preview/habitat-screen-1.png",
+      "preview/habitat-screen-2.png"
+    ]
+  },
+  "tokens": {
+    "color": {
+      "bg": "#f1e3c4",
+      "bgGradient": "linear-gradient(172deg, #f6ead0 0%, #f0e1c0 48%, #e7d4ad 100%)",
+      "frame": "#1d383a",
+      "surface": "#fbf3df",
+      "surfaceAlt": "#ecdcb9",
+      "text": "#33261a",
+      "textMuted": "#8f7a5e",
+      "primary": "#a93c2c",
+      "onPrimary": "#fff2d8",
+      "accent": "#b06a33",
+      "accentAlt": "#3d7a66",
+      "success": "#3f7d4f",
+      "warning": "#c9983a",
+      "danger": "#b0402f"
+    },
+    "font": {
+      "display": "\"KaiTi\", \"STKaiti\", \"Kaiti SC\", \"Noto Serif SC\", serif",
+      "body": "\"Noto Serif SC\", \"Songti SC\", \"STSong\", \"SimSun\", serif"
+    },
+    "radius": {
+      "sm": "8px",
+      "md": "11px",
+      "lg": "15px",
+      "pill": "999px"
+    },
+    "shadow": {
+      "card": "inset 0 0 0 2px #fbf3df, inset 0 0 0 3px rgba(176,106,51,.32), 0 2px 0 rgba(60,40,20,.2)",
+      "float": "0 10px 24px rgba(0,0,0,.45)",
+      "pop": "0 4px 0 #5c1e15"
+    },
+    "border": {
+      "card": "2px solid #7a4d28",
+      "cardAffordable": "2px solid #3f7d4f",
+      "cardGold": "2px solid #c9983a"
+    },
+    "motion": {
+      "fast": "120ms ease-out",
+      "normal": "220ms cubic-bezier(.34,1.56,.64,1)"
+    }
+  }
+}

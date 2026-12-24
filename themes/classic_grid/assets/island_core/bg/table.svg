@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 750 1626" width="750" height="1626">
+<defs>
+  <pattern id="fiber" width="60" height="60" patternUnits="userSpaceOnUse">
+    <rect width="60" height="60" fill="#f1e3c4"/>
+    <path d="M0 15 H60 M0 45 H60" stroke="#e7d4ad" stroke-width="1" opacity=".55"/>
+    <path d="M15 0 V60 M45 0 V60" stroke="#e7d4ad" stroke-width="1" opacity=".35"/>
+    <circle cx="30" cy="30" r="1.6" fill="#d6bd8d" opacity=".6"/>
+  </pattern>
+</defs>
+<rect width="750" height="1626" fill="url(#fiber)"/>
+<rect x="22" y="22" width="706" height="1582" rx="10" fill="none" stroke="#2f2a20" stroke-width="3" opacity=".28"/>
+<rect x="32" y="32" width="686" height="1562" rx="7" fill="none" stroke="#b06a33" stroke-width="1.6" opacity=".55"/>
+<path d="M22 78 H728 M22 1548 H728" stroke="#b06a33" stroke-width="2" opacity=".35"/>
+<path d="M60 60 L92 60 L60 92 Z M690 60 L658 60 L690 92 Z M60 1566 L92 1566 L60 1534 Z M690 1566 L658 1566 L690 1534 Z" fill="#b06a33" opacity=".35"/>
+</svg>

@@ -1,0 +1,402 @@
+{
+  "gameId": "habitat_core",
+  "brand": {
+    "tagline": "采集地形、拼出栖息地、记录物种见闻",
+    "preview": {
+      "cover": "preview/habitat-cover.svg"
+    }
+  },
+  "vocabulary": {
+    "gameTitle": "林语秘境",
+    "scoreUnit": "见闻",
+    "terms": {
+      "token": "地形片",
+      "zone": "采集区",
+      "board": "观察版图",
+      "cell": "格位",
+      "card": "物种卡",
+      "cube": "标本针",
+      "hand": "记录栏",
+      "bag": "采集袋",
+      "take": "采集",
+      "place": "铺设",
+      "habitat": "栖息地",
+      "river": "河流",
+      "island": "岛屿"
+    },
+    "terrains": {
+      "terr_grey": {
+        "label": "岩峰",
+        "short": "岩"
+      },
+      "terr_blue": {
+        "label": "河流",
+        "short": "河"
+      },
+      "terr_brown": {
+        "label": "树干",
+        "short": "干"
+      },
+      "terr_green": {
+        "label": "树冠",
+        "short": "冠"
+      },
+      "terr_yellow": {
+        "label": "草甸",
+        "short": "草"
+      },
+      "terr_red": {
+        "label": "屋舍",
+        "short": "屋"
+      }
+    },
+    "cardNames": {
+      "card_01": "岩羊",
+      "card_02": "翠鸟",
+      "card_03": "蜂虎",
+      "card_04": "河獭",
+      "card_05": "鼹鼠",
+      "card_06": "赤狐",
+      "card_07": "猞猁",
+      "card_08": "獾",
+      "card_09": "梅花鹿",
+      "card_10": "斑鸠",
+      "card_11": "棕熊",
+      "card_12": "赤狐",
+      "card_13": "盘羊",
+      "card_14": "灰雁",
+      "card_15": "猕猴",
+      "card_16": "松鼠",
+      "card_17": "林蛙",
+      "card_18": "雉鸡",
+      "card_19": "江豚",
+      "card_20": "水獭",
+      "card_21": "驼鹿",
+      "card_22": "山雀",
+      "card_23": "石貂",
+      "card_24": "狍子",
+      "card_25": "猪獾",
+      "card_26": "雪兔",
+      "card_27": "黄鹂",
+      "card_28": "荒漠猫",
+      "card_29": "田鼠",
+      "card_30": "貉",
+      "card_31": "虹雉",
+      "card_32": "沙狐"
+    },
+    "ui": {
+      "lobby.meta": "{n} 人 · 约 30～45 分钟",
+      "lobby.section": "荒野图谱",
+      "room.waiting": "候同行者入座…",
+      "top.round": "第 {round} 轮",
+      "top.yourTurn": "轮到你",
+      "top.waiting": "{player} 考察中",
+      "top.bagLeft": "采集袋余 {n}",
+      "top.settling": "整理见闻",
+      "phase.take": "采集一区地形",
+      "phase.place": "铺设地形 · 可撤回",
+      "phase.confirm": "确认铺设",
+      "phase.turnEnd": "可选行动 / 结束考察",
+      "phase.gameOver": "结算",
+      "game.zoneTake": "点下方一区采集",
+      "game.pending": "待铺地形",
+      "game.placeHint": "选顶部一枚 · 点绿格铺设（可撤回）",
+      "game.stackOn": "此格不可叠放",
+      "game.cubePlace": "放置标本针（寻找栖息地）",
+      "game.handFull": "记录栏已满",
+      "game.bagLeft": "采集袋余量",
+      "game.undo": "撤回",
+      "game.confirm": "确认铺设",
+      "game.endTurn": "结束考察",
+      "game.sideRiver": "河流",
+      "game.sideIsland": "岛屿",
+      "game.takeCard": "收录此物种卡",
+      "game.tryCube": "放置标本针",
+      "game.waitConfirm": "先确认铺设地形，再放置标本针",
+      "game.rules.title": "考察速览 · 林语秘境",
+      "game.rules.body": "采集 → 铺设 → 确认 → 记录物种",
+      "game.log.title": "考察记录",
+      "game.exit.title": "离开图谱？",
+      "game.exit.body": "进度会保留",
+      "market.title": "版图上方 · 待收录",
+      "market.canTake": "可收录",
+      "hand.title": "记录栏",
+      "hand.empty": "收录的物种卡会放在这里",
+      "hand.done": "已完成",
+      "opp.title": "{player} 的观察版图",
+      "opp.back": "返回我的版图",
+      "opp.stats": "已置标本 / 当前见闻",
+      "sheet.habitat": "需拼出 {n} 格相邻图案",
+      "sheet.home": "物种落在爪印格",
+      "sheet.points": "见闻（未放 → 全满）",
+      "sheet.paws": "需要标本针",
+      "result.title": "考察结束",
+      "result.sub": "{title} · {n} 人局 · {round} 轮",
+      "result.again": "再考一局",
+      "result.back": "返回大厅",
+      "result.score": "{n} {unit}",
+      "score.tree": "树",
+      "score.mountain": "岩",
+      "score.field": "田",
+      "score.building": "屋",
+      "score.water": "水",
+      "score.animal": "物种",
+      "err.STAGED_PENDING": "先确认铺设地形",
+      "err.NO_HABITAT": "栖息地尚未成形",
+      "err.BAD_STACK": "此格不可叠放",
+      "err.NOT_ALL_STAGED": "3 枚都铺好才能确认",
+      "sheet.title": "物种卡 · 栖息条件",
+      "sheet.chip": "{terr} {h}层",
+      "sheet.chipN": "{terr} {h}层 ×{n}",
+      "sheet.redTop": "屋舍（顶层）",
+      "sheet.homeHint": "图中带爪印的那格",
+      "sheet.homeCell": "{terr} {h}层（爪印格）",
+      "sheet.buildingNote": "{terr} = 红片叠在 1 枚红/棕/灰片上（恰好 2 层、红在顶）；",
+      "sheet.note": "图案可旋转 6 个方向（不可翻面），爪印格随图案一起转；每格叠层高度须与角标一致。",
+      "sheet.homeRow": "物种落在哪格",
+      "sheet.pawLeft": "还差 {n} 枚",
+      "sheet.pawDone": "已放满",
+      "sheet.pawNeed": "{n} 枚",
+      "game.selToken": "选择{terr}",
+      "game.stagedTip": "已暂铺（点版图里的暂铺格可撤回）",
+      "game.stillLeft": "还剩 {n} 枚 · 点绿格暂铺",
+      "game.zoneAria": "第 {n} 区：{list}",
+      "game.zoomReset": "复位",
+      "game.exit.stay": "继续考察",
+      "game.exit.auto": "托管本局",
+      "game.exit.leave": "离开房间",
+      "game.rules.p1": "1. 每回合必做：从下方 5 区中取一区（恰好 3 枚），把 3 枚依次暂铺到版图格位上（可随时撤回重摆）；3 枚都铺好后点「确认铺设」才固定。可放空位，或叠放成：树冠（绿片叠在 1–2 枚树干上，树干可叠树干至 2 层）、岩峰（灰片叠灰至 3 层）、屋舍（红片叠在恰好 1 枚红/棕/灰片上，2 层、红在顶；单放 1 枚红只是红片、不算屋舍）。河流与草甸不可叠。",
+      "game.rules.p2": "2. 可选：每回合收录 1 张物种卡（记录栏上限 4 张）；确认铺设后可把标本针放上已成形的栖息地。卡面图案带爪印的那一格就是物种落点——图案拼成后标本针落在那一格（图案可旋转 6 向、爪印格随之旋转；树/岩高度须与卡示一致，屋舍须为 2 层红顶；落点不能已有标本针，其余格可与其他栖息地共用）。",
+      "game.rules.p3": "3. 标本针落下后不撤回；一枚地形片可同属多个栖息地；地形确认铺设后不可再挪动。",
+      "game.rules.p4": "4. 结算：树/岩高 1/2/3 = 1/3/7 分（孤岩 0 分）；每片 ≥2 连草甸 5 分；屋舍被 ≥3 种顶层色包围每座 5 分（单放红片不计）；最长河流 2/3/4/5/6 = 2/5/8/11/15（之后每枚 +4）；每张物种卡按最顶端空格计分。",
+      "game.rules.p5": "5. 终局：采集袋空或有人版图剩 ≤2 空格，本轮走完结算。",
+      "game.log.empty": "还没有记录",
+      "auto.banner": "托管中 · 系统会代你行动",
+      "auto.return": "接管回来",
+      "opp.bot": "托管中",
+      "opp.meta": "第 {round} 轮 · 已放标本针 {n}",
+      "opp.handEmpty": "记录栏是空的",
+      "opp.doneEmpty": "还没有完成物种卡",
+      "zone.1": "第 1 区",
+      "zone.2": "第 2 区",
+      "zone.3": "第 3 区",
+      "zone.4": "第 4 区",
+      "zone.5": "第 5 区",
+      "reason.pouch_empty": "采集袋空了",
+      "reason.board_full": "有人的版图快满了",
+      "result.you": "我",
+      "err.NOT_YOUR_TURN": "还没轮到你",
+      "err.WRONG_PHASE": "此刻不可行动",
+      "err.HAND_FULL": "记录栏已满",
+      "err.CARD_NOT_ON_MARKET": "这张卡已被收录",
+      "err.NO_CUBE": "这张卡没有可用的标本针了",
+      "err.PENDING_LEFT": "还有地形片未确认铺设",
+      "err.DEFAULT": "操作未成功，请重试"
+    }
+  },
+  "logTemplates": {
+    "ROUND_START": "—— 第 {round} 轮 ——",
+    "TOKENS_TAKEN": "{player} 从{zone}采集了{tokens}",
+    "TOKEN_PLACED": "{player} 把{token}铺在版图上",
+    "PLACEMENT_CONFIRMED": "{player} 固定了 {count} 枚地形片",
+    "CARD_TAKEN": "{player} 收录了{cardName}",
+    "CUBE_PLACED": "{player} 为{cardName}落下标本针",
+    "CARD_COMPLETED": "{player} 的{cardName}记录完成",
+    "TURN_ENDED": "{player} 结束考察",
+    "ENDGAME_TRIGGERED": "{reason}，本轮结束后结算！",
+    "GAME_OVER": "考察结束，正在整理见闻…"
+  },
+  "tokens": {
+    "color": {
+      "terrain": {
+        "terr_grey": {
+          "main": "#6a5140",
+          "soft": "#d9cbb5"
+        },
+        "terr_blue": {
+          "main": "#3b4852",
+          "soft": "#c8d2d8"
+        },
+        "terr_brown": {
+          "main": "#7c5a44",
+          "soft": "#e2d0ba"
+        },
+        "terr_green": {
+          "main": "#4d8a4f",
+          "soft": "#d5e5cd"
+        },
+        "terr_yellow": {
+          "main": "#c49a2c",
+          "soft": "#f0e2b8"
+        },
+        "terr_red": {
+          "main": "#b8483a",
+          "soft": "#eed2c9"
+        }
+      },
+      "player": [
+        "#a93c2c",
+        "#3d7a66",
+        "#c9983a",
+        "#5b6e8c"
+      ],
+      "playerSoft": [
+        "#eed2c9",
+        "#d3e4dc",
+        "#f0e2b8",
+        "#d8dee8"
+      ]
+    }
+  },
+  "assets": {
+    "logo": "assets/habitat_core/bitmaps/terrain/badges/terr_green.png",
+    "background": "assets/habitat_core/bg/table.svg",
+    "decor": {
+      "emptySlot": "assets/habitat_core/decor/empty-slot.svg"
+    },
+    "habitat": {
+      "terrainHexes": {
+        "terr_grey": "assets/habitat_core/bitmaps/terrain/hexes/terr_grey.png",
+        "terr_blue": "assets/habitat_core/bitmaps/terrain/hexes/terr_blue.png",
+        "terr_brown": "assets/habitat_core/bitmaps/terrain/hexes/terr_brown.png",
+        "terr_green": "assets/habitat_core/bitmaps/terrain/hexes/terr_green.png",
+        "terr_yellow": "assets/habitat_core/bitmaps/terrain/hexes/terr_yellow.png",
+        "terr_red": "assets/habitat_core/bitmaps/terrain/hexes/terr_red.png"
+      },
+      "terrainIcons": {
+        "terr_grey": "assets/habitat_core/bitmaps/terrain/badges/terr_grey.png",
+        "terr_blue": "assets/habitat_core/bitmaps/terrain/badges/terr_blue.png",
+        "terr_brown": "assets/habitat_core/bitmaps/terrain/badges/terr_brown.png",
+        "terr_green": "assets/habitat_core/bitmaps/terrain/badges/terr_green.png",
+        "terr_yellow": "assets/habitat_core/bitmaps/terrain/badges/terr_yellow.png",
+        "terr_red": "assets/habitat_core/bitmaps/terrain/badges/terr_red.png"
+      },
+      "terrainChips": {
+        "terr_grey": "assets/habitat_core/bitmaps/terrain/badges/terr_grey.png",
+        "terr_blue": "assets/habitat_core/bitmaps/terrain/badges/terr_blue.png",
+        "terr_brown": "assets/habitat_core/bitmaps/terrain/badges/terr_brown.png",
+        "terr_green": "assets/habitat_core/bitmaps/terrain/badges/terr_green.png",
+        "terr_yellow": "assets/habitat_core/bitmaps/terrain/badges/terr_yellow.png",
+        "terr_red": "assets/habitat_core/bitmaps/terrain/badges/terr_red.png"
+      },
+      "cardArtPool": {
+        "bear": "assets/habitat_core/bitmaps/cards/art/bear.png",
+        "bunny": "assets/habitat_core/bitmaps/cards/art/bunny.png",
+        "cat": "assets/habitat_core/bitmaps/cards/art/cat.png",
+        "duck": "assets/habitat_core/bitmaps/cards/art/duck.png",
+        "fox": "assets/habitat_core/bitmaps/cards/art/fox.png",
+        "hedgehog": "assets/habitat_core/bitmaps/cards/art/hedgehog.png",
+        "rabbit": "assets/habitat_core/bitmaps/cards/art/rabbit.png",
+        "squirrel": "assets/habitat_core/bitmaps/cards/art/squirrel.png"
+      },
+      "cardArtByHint": {
+        "terr_grey": "assets/habitat_core/bitmaps/cards/art/cat.png",
+        "terr_blue": "assets/habitat_core/bitmaps/cards/art/duck.png",
+        "terr_brown": "assets/habitat_core/bitmaps/cards/art/squirrel.png",
+        "terr_green": "assets/habitat_core/bitmaps/cards/art/hedgehog.png",
+        "terr_yellow": "assets/habitat_core/bitmaps/cards/art/bear.png",
+        "terr_red": "assets/habitat_core/bitmaps/cards/art/fox.png"
+      },
+      "pawIcons": {
+        "blue": "assets/habitat_core/bitmaps/paws/paw_blue.png",
+        "cream": "assets/habitat_core/bitmaps/paws/paw_cream.png",
+        "green": "assets/habitat_core/bitmaps/paws/paw_green.png",
+        "pink": "assets/habitat_core/bitmaps/paws/paw_pink.png",
+        "purple": "assets/habitat_core/bitmaps/paws/paw_purple.png",
+        "yellow": "assets/habitat_core/bitmaps/paws/paw_yellow.png"
+      },
+      "paper": {
+        "laceTop": "assets/habitat_core/bitmaps/decor/lace-top.png",
+        "tape": "assets/habitat_core/bitmaps/decor/tape-pink.png",
+        "tapeMint": "assets/habitat_core/bitmaps/decor/tape-mint.png",
+        "ribbon": "assets/habitat_core/bitmaps/decor/ribbon.png",
+        "flower": "assets/habitat_core/bitmaps/decor/flower-sprig.png",
+        "hexGarden": "assets/habitat_core/bitmaps/decor/hex-garden.png",
+        "avatar": "assets/habitat_core/bitmaps/brand/avatar-cat.png",
+        "pouch": "assets/habitat_core/bitmaps/brand/pouch.png"
+      },
+      "boardHex": "assets/habitat_core/board/boardHex.svg",
+      "cardFrame": "assets/habitat_core/cards/frame.svg",
+      "cardBack": "assets/habitat_core/cards/back.svg",
+      "cubeIcon": "assets/habitat_core/bitmaps/paws/paw_pink.png",
+      "cellNodes": {
+        "cell_A1": {
+          "x": 100.13,
+          "y": 41
+        },
+        "cell_A2": {
+          "x": 164.21,
+          "y": 41
+        },
+        "cell_A3": {
+          "x": 228.3,
+          "y": 41
+        },
+        "cell_B1": {
+          "x": 68.09,
+          "y": 96.5
+        },
+        "cell_B2": {
+          "x": 132.17,
+          "y": 96.5
+        },
+        "cell_B3": {
+          "x": 196.26,
+          "y": 96.5
+        },
+        "cell_B4": {
+          "x": 260.34,
+          "y": 96.5
+        },
+        "cell_C1": {
+          "x": 36.04,
+          "y": 152
+        },
+        "cell_C2": {
+          "x": 100.13,
+          "y": 152
+        },
+        "cell_C3": {
+          "x": 164.21,
+          "y": 152
+        },
+        "cell_C4": {
+          "x": 228.3,
+          "y": 152
+        },
+        "cell_C5": {
+          "x": 292.39,
+          "y": 152
+        },
+        "cell_D1": {
+          "x": 68.09,
+          "y": 207.5
+        },
+        "cell_D2": {
+          "x": 132.17,
+          "y": 207.5
+        },
+        "cell_D3": {
+          "x": 196.26,
+          "y": 207.5
+        },
+        "cell_D4": {
+          "x": 260.34,
+          "y": 207.5
+        },
+        "cell_E1": {
+          "x": 100.13,
+          "y": 263
+        },
+        "cell_E2": {
+          "x": 164.21,
+          "y": 263
+        },
+        "cell_E3": {
+          "x": 228.3,
+          "y": 263
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,2114 @@
+/* ==========================================================================
+   玩法界面样式（gems_core）
+   仅使用主题 CSS 变量（--g-*）与 color-mix / transparent，不出现任何字面色值
+   ========================================================================== */
+
+.gems-screen .g-ico {
+  display: inline-block;
+  vertical-align: -0.14em;
+  flex: none;
+}
+.gems-screen .res-ico {
+  width: 1em;
+  height: 1em;
+  display: inline-block;
+  vertical-align: -0.12em;
+  flex: none;
+  object-fit: contain;
+  user-select: none;
+}
+.gems-screen .inl-res {
+  width: 1.42em;
+  height: 1.42em;
+  display: inline-block;
+  vertical-align: -0.24em;
+  object-fit: contain;
+  margin: 0 1px;
+}
+.gems-screen .res-soft-res_1 {
+  background: var(--g-res-res_1-soft);
+}
+.gems-screen .res-soft-res_2 {
+  background: var(--g-res-res_2-soft);
+}
+.gems-screen .res-soft-res_3 {
+  background: var(--g-res-res_3-soft);
+}
+.gems-screen .res-soft-res_4 {
+  background: var(--g-res-res_4-soft);
+}
+.gems-screen .res-soft-res_5 {
+  background: var(--g-res-res_5-soft);
+}
+.gems-screen .res-soft-wild {
+  background: var(--g-res-wild-soft);
+}
+
+/* ---------- 通用按钮（玩法界面内） ---------- */
+.gems-screen .g-btn-primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--g-primary) 78%, white), var(--g-primary));
+  color: var(--g-on-primary);
+  font-weight: 800;
+  border-radius: var(--g-radius-pill);
+  padding: 11px 16px;
+  font-size: 13.5px;
+  letter-spacing: 0.3px;
+  box-shadow:
+    0 4px 0 color-mix(in srgb, var(--g-primary) 72%, black),
+    0 8px 16px color-mix(in srgb, var(--g-primary) 28%, transparent);
+  transition:
+    transform 0.08s,
+    box-shadow 0.08s;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.gems-screen .g-btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--g-primary) 72%, black);
+}
+.gems-screen .g-btn-primary:disabled {
+  background: color-mix(in srgb, var(--g-text-muted) 16%, var(--g-surface));
+  color: var(--g-text-muted);
+  box-shadow: none;
+}
+.gems-screen .g-btn-ghost {
+  background: var(--g-surface);
+  color: var(--g-text);
+  font-weight: 700;
+  border-radius: var(--g-radius-pill);
+  padding: 10px 14px;
+  font-size: 12.5px;
+  border: 2px solid color-mix(in srgb, var(--g-text-muted) 26%, var(--g-surface));
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--g-text-muted) 20%, transparent);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.gems-screen .g-btn-ghost:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.gems-screen .g-btn-ghost:disabled {
+  opacity: 0.5;
+}
+.gems-screen .g-btn-primary.sm,
+.gems-screen .g-btn-ghost.sm {
+  padding: 8px 14px;
+  font-size: 12.5px;
+}
+.gems-screen .g-btn-primary.xs,
+.gems-screen .g-btn-ghost.xs {
+  padding: 6px 12px;
+  font-size: 11.5px;
+}
+.gems-screen .g-btn-ghost.xs {
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--g-text-muted) 20%, transparent);
+}
+.gems-screen .g-btn-primary.wide,
+.gems-screen .g-btn-ghost.wide {
+  width: 100%;
+}
+
+/* ---------- 头像 ---------- */
+.gems-screen .g-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  flex: none;
+  color: var(--g-text);
+  background: color-mix(in srgb, var(--g-primary) 20%, var(--g-surface));
+  border: 2px solid var(--g-surface);
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--g-text) 16%, transparent);
+  user-select: none;
+  overflow: hidden;
+}
+.gems-screen .g-avatar.pic {
+  background: var(--g-surface);
+  padding: 0;
+}
+.gems-screen .g-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+.gems-screen .g-avatar.lg {
+  width: 46px;
+  height: 46px;
+  font-size: 18px;
+}
+.gems-screen .g-avatar.bot {
+  background: color-mix(in srgb, var(--g-accent) 28%, var(--g-surface));
+}
+.gems-screen .g-tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  font-style: normal;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--g-primary) 16%, var(--g-surface));
+  color: color-mix(in srgb, var(--g-primary) 80%, black);
+  vertical-align: middle;
+}
+
+/* ==========================================================================
+   对局主界面骨架
+   ========================================================================== */
+.gems-screen.screen-game {
+  gap: 4px;
+}
+.gems-screen .game-loading {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gems-screen .game-loading-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--g-primary) 22%, transparent);
+  border-top-color: var(--g-primary);
+  animation: g-spin 0.8s linear infinite;
+}
+@keyframes g-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.gems-screen .g-topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 2px;
+  flex: none;
+  min-height: 42px;
+}
+.gems-screen .g-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--g-surface);
+  border: 2px solid color-mix(in srgb, var(--g-text-muted) 26%, var(--g-surface));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--g-text);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--g-text-muted) 20%, transparent);
+  flex: none;
+  font-size: 17px;
+}
+.gems-screen .g-icon-btn:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+.gems-screen .tb-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.3;
+}
+.gems-screen .tb-line {
+  font-size: 13.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.gems-screen .tb-round {
+  color: var(--g-text-muted);
+}
+.gems-screen .tb-dot {
+  margin: 0 4px;
+  color: var(--g-text-muted);
+  opacity: 0.6;
+}
+.gems-screen .tb-turn {
+  color: var(--g-text);
+}
+.gems-screen .tb-sub {
+  height: 18px;
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+}
+.gems-screen .tb-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.gems-screen .timer-pill {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--g-primary) 16%, var(--g-surface));
+  color: color-mix(in srgb, var(--g-primary) 78%, black);
+  letter-spacing: 0.4px;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gems-screen .timer-pill.thinking {
+  background: color-mix(in srgb, var(--g-accent) 26%, var(--g-surface));
+  color: color-mix(in srgb, var(--g-accent) 62%, black);
+}
+.gems-screen .timer-pill.prompt {
+  background: color-mix(in srgb, var(--g-primary) 14%, var(--g-surface));
+  color: var(--g-text);
+}
+.gems-screen .timer-pill.urgent {
+  background: color-mix(in srgb, var(--g-danger) 22%, var(--g-surface));
+  color: color-mix(in srgb, var(--g-danger) 76%, black);
+  animation: g-pulse 1s infinite;
+}
+@keyframes g-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+/* 托管提示条 */
+.gems-screen .auto-bar {
+  margin: 0 10px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--g-accent) 24%, var(--g-surface));
+  border: 1.5px solid color-mix(in srgb, var(--g-accent) 46%, var(--g-surface));
+}
+.gems-screen .auto-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: color-mix(in srgb, var(--g-accent) 58%, black);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gems-screen .auto-btn {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--g-primary);
+  color: var(--g-on-primary);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--g-primary) 72%, black);
+}
+.gems-screen .auto-btn:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+/* 终局横幅 */
+.gems-screen .final-banner {
+  margin: 0 10px;
+  flex: none;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: color-mix(in srgb, var(--g-accent) 52%, black);
+  background: color-mix(in srgb, var(--g-accent) 32%, var(--g-surface));
+  border: 1.5px solid color-mix(in srgb, var(--g-accent) 62%, var(--g-surface));
+  border-radius: 999px;
+  padding: 4px 8px;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--g-accent) 40%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  line-height: 1.35;
+}
+
+/* 对手条 */
+.gems-screen .opp-strip {
+  display: flex;
+  gap: 6px;
+  padding: 0 10px;
+  flex: none;
+}
+.gems-screen .opp-card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  background: color-mix(in srgb, var(--g-surface) 92%, transparent);
+  border: 2px solid color-mix(in srgb, var(--g-text-muted) 20%, var(--g-surface));
+  border-radius: 15px;
+  padding: 4px 8px 4px 6px;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--g-text-muted) 14%, transparent);
+}
+.gems-screen .opp-card:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+.gems-screen .opp-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+.gems-screen .opp-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gems-screen .opp-stats {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.gems-screen .opp-stats .res-ico {
+  width: 14px;
+  height: 14px;
+}
+.gems-screen .opp-stats b {
+  color: color-mix(in srgb, var(--g-accent) 58%, black);
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+.gems-screen .opp-stats em {
+  font-style: normal;
+  color: var(--g-text-muted);
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+/* patron 横条 */
+.gems-screen .patron-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  flex: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-height: 44px;
+}
+.gems-screen .patron-strip::-webkit-scrollbar {
+  display: none;
+}
+.gems-screen .strip-label {
+  flex: none;
+  font-size: 11px;
+  font-weight: 900;
+  color: color-mix(in srgb, var(--g-accent) 56%, black);
+  background: color-mix(in srgb, var(--g-accent) 26%, var(--g-surface));
+  border: 1.5px solid color-mix(in srgb, var(--g-accent) 40%, var(--g-surface));
+  border-radius: 999px;
+  padding: 4px 7px;
+  line-height: 1.2;
+}
+.gems-screen .patron-none {
+  font-size: 11.5px;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+}
+.gems-screen .patron-card {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: color-mix(in srgb, var(--g-surface) 94%, transparent);
+  border: 2px solid color-mix(in srgb, var(--g-text-muted) 20%, var(--g-surface));
+  border-radius: 14px;
+  padding: 3px 6px 3px 3px;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--g-text-muted) 14%, transparent);
+}
+.gems-screen .patron-card.near {
+  border-color: color-mix(in srgb, var(--g-accent) 72%, var(--g-surface));
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--g-accent) 30%, transparent),
+    0 2px 0 color-mix(in srgb, var(--g-accent) 34%, transparent);
+}
+.gems-screen .patron-face {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  overflow: hidden;
+  border: 1.5px solid var(--g-surface);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--g-text) 20%, transparent);
+  background: var(--g-surface-alt);
+}
+.gems-screen .patron-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.gems-screen .patron-face.lg {
+  width: 44px;
+  height: 44px;
+}
+.gems-screen .patron-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+  gap: 1px;
+}
+.gems-screen .patron-meta b {
+  font-size: 11.5px;
+  color: color-mix(in srgb, var(--g-accent) 58%, black);
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+.gems-screen .patron-reqs {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+}
+.gems-screen .preq {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+.gems-screen .preq .res-ico {
+  width: 12px;
+  height: 12px;
+}
+.gems-screen .preq.done {
+  color: color-mix(in srgb, var(--g-success) 74%, black);
+}
+
+/* ---------- 卡牌市场 ----------
+   高度自适应：每行均分 .board 的可用高度（上限 132px），屏幕变矮时卡牌与牌堆等比收缩，
+   文字字号保持不变，避免固定高度把下方播报条 / 上方猫咪贵族挤出并被覆盖；
+   高屏上多余高度由 space-evenly 均分到行间距，不留下单侧大块空白 */
+.gems-screen .board {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 6px;
+  padding: 0 4px;
+}
+.gems-screen .tier-row {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 132px;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+.gems-screen .tier-label {
+  width: 22px;
+  flex: none;
+  align-self: stretch;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  line-height: 1.1;
+}
+.gems-screen .tier-label b {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--g-text-muted);
+  flex: none;
+}
+.gems-screen .tier-label span {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--g-text-muted);
+  writing-mode: vertical-rl;
+  letter-spacing: 0.5px;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+}
+.gems-screen .g-deck {
+  width: 34px;
+  flex: none;
+  border-radius: 12px;
+  border: 2px solid color-mix(in srgb, var(--g-text-muted) 34%, var(--g-surface));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 0 5px;
+  gap: 2px;
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    0 3px 0 color-mix(in srgb, var(--g-text-muted) 26%, transparent),
+    inset -3px 0 0 color-mix(in srgb, var(--g-text) 8%, transparent);
+}
+.gems-screen .g-deck.tier-1 {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--g-res-res_3-soft) 86%, var(--g-surface)),
+    color-mix(in srgb, var(--g-res-res_3-main) 52%, var(--g-surface))
+  );
+  border-color: color-mix(in srgb, var(--g-res-res_3-main) 62%, var(--g-surface));
+}
+.gems-screen .g-deck.tier-2 {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--g-res-res_4-soft) 86%, var(--g-surface)),
+    color-mix(in srgb, var(--g-res-res_4-main) 48%, var(--g-surface))
+  );
+  border-color: color-mix(in srgb, var(--g-res-res_4-main) 56%, var(--g-surface));
+}
+.gems-screen .g-deck.tier-3 {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--g-res-wild-soft) 86%, var(--g-surface)),
+    color-mix(in srgb, var(--g-res-wild-main) 54%, var(--g-surface))
+  );
+  border-color: color-mix(in srgb, var(--g-res-wild-main) 66%, var(--g-surface));
+}
+.gems-screen .g-deck:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+.gems-screen .g-deck:disabled {
+  opacity: 0.45;
+  filter: grayscale(0.4);
+}
+.gems-screen .g-deck-art {
+  width: 28px;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: block;
+}
+.gems-screen .g-deck-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.gems-screen .g-deck-count {
+  font-size: 10px;
+  font-weight: 900;
+  color: var(--g-text);
+  background: color-mix(in srgb, var(--g-surface) 86%, transparent);
+  padding: 0 3px;
+  border-radius: 999px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.gems-screen .g-card {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 13px;
+  background: linear-gradient(180deg, var(--g-surface), var(--g-surface-alt));
+  border: 2px solid color-mix(in srgb, var(--g-text-muted) 26%, var(--g-surface));
+  padding: 3px 3px 3px;
+  display: flex;
+  flex-direction: column;
+  box-shadow:
+    0 2px 0 color-mix(in srgb, var(--g-text-muted) 22%, transparent),
+    0 4px 8px color-mix(in srgb, var(--g-text) 8%, transparent);
+  text-align: left;
+  overflow: hidden;
+  transition: transform 0.1s;
+  color: var(--g-text);
+}
+.gems-screen .g-card.tier-1 {
+  border-color: color-mix(in srgb, var(--g-res-res_3-main) 58%, var(--g-surface));
+}
+.gems-screen .g-card.tier-2 {
+  border-color: color-mix(in srgb, var(--g-res-res_4-main) 52%, var(--g-surface));
+}
+.gems-screen .g-card.tier-3 {
+  border-color: color-mix(in srgb, var(--g-res-wild-main) 68%, var(--g-surface));
+}
+.gems-screen .g-card:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+.gems-screen .g-card.afford-free {
+  border-color: var(--g-success);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--g-success) 30%, transparent),
+    0 2px 0 color-mix(in srgb, var(--g-success) 40%, transparent);
+}
+.gems-screen .g-card.afford-gold {
+  border-color: color-mix(in srgb, var(--g-accent) 78%, var(--g-surface));
+  border-style: dashed;
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--g-accent) 26%, transparent),
+    0 2px 0 color-mix(in srgb, var(--g-accent) 34%, transparent);
+}
+.gems-screen .g-card.empty {
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--g-text-muted) 28%, var(--g-surface));
+  background: color-mix(in srgb, var(--g-surface) 45%, transparent);
+  color: var(--g-text-muted);
+  box-shadow: none;
+}
+.gems-screen .g-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 21px;
+  padding: 0 1px;
+  flex: none;
+}
+.gems-screen .pts {
+  font-size: 12px;
+  font-weight: 900;
+  color: color-mix(in srgb, var(--g-accent) 52%, black);
+  background: color-mix(in srgb, var(--g-accent) 30%, var(--g-surface));
+  border-radius: 7px;
+  padding: 1px 5px;
+  line-height: 1.2;
+  min-height: 17px;
+  display: inline-flex;
+  align-items: center;
+  gap: 1.5px;
+}
+.gems-screen .pts:empty {
+  visibility: hidden;
+}
+.gems-screen .bonus-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  border: 2px solid var(--g-surface);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--g-text) 22%, transparent);
+}
+.gems-screen .g-card-art {
+  flex: 1;
+  margin: 1px 0;
+  border-radius: 8px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, var(--g-surface), var(--g-surface-alt));
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--g-surface) 80%, transparent),
+    inset 0 -3px 6px color-mix(in srgb, var(--g-text) 6%, transparent);
+}
+.gems-screen .g-card.tier-1 .g-card-art {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--g-res-res_3-soft) 72%, var(--g-surface)),
+    color-mix(in srgb, var(--g-res-res_3-soft) 96%, var(--g-surface))
+  );
+}
+.gems-screen .g-card.tier-2 .g-card-art {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--g-res-res_4-soft) 72%, var(--g-surface)),
+    color-mix(in srgb, var(--g-res-res_4-soft) 96%, var(--g-surface))
+  );
+}
+.gems-screen .g-card.tier-3 .g-card-art {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--g-res-wild-soft) 72%, var(--g-surface)),
+    color-mix(in srgb, var(--g-res-wild-soft) 96%, var(--g-surface))
+  );
+}
+.gems-screen .g-card-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.gems-screen .g-card-cost {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-end;
+  gap: 0 1px;
+  min-height: 16px;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--g-text);
+  line-height: 1.2;
+  flex: none;
+}
+/* 4 种费用：2×2 整齐排列，避免 3+1 折行 */
+.gems-screen .g-card-cost.n4 {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: center;
+  justify-items: start;
+  column-gap: 5px;
+  row-gap: 0;
+  align-content: end;
+}
+.gems-screen .cost-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  white-space: nowrap;
+}
+.gems-screen .cost-item .res-ico {
+  width: 13px;
+  height: 13px;
+}
+
+/* ---------- 播报条 ---------- */
+.gems-screen .ticker {
+  margin: 0 10px;
+  flex: none;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: color-mix(in srgb, var(--g-surface) 88%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--g-text-muted) 22%, var(--g-surface));
+  border-radius: 999px;
+  padding: 0 12px 0 5px;
+  overflow: hidden;
+  text-align: left;
+  width: auto;
+}
+.gems-screen .ticker-tag {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--g-on-primary);
+  background: color-mix(in srgb, var(--g-primary) 82%, var(--g-surface));
+  border-radius: 999px;
+  padding: 2px 7px;
+  letter-spacing: 0.4px;
+}
+.gems-screen .ticker-text {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--g-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+/* ---------- 浮动确认条 ---------- */
+.gems-screen .confirm-bar {
+  margin: 0 10px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--g-surface);
+  border: 2px solid color-mix(in srgb, var(--g-primary) 34%, var(--g-surface));
+  border-radius: 16px;
+  padding: 6px 8px 6px 11px;
+  box-shadow:
+    0 3px 0 color-mix(in srgb, var(--g-primary) 34%, transparent),
+    0 6px 14px color-mix(in srgb, var(--g-primary) 20%, transparent);
+  animation: g-rise 0.16s ease-out;
+}
+@keyframes g-rise {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.gems-screen .confirm-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+}
+.gems-screen .ci-label {
+  font-size: 11px;
+  font-weight: 900;
+  color: color-mix(in srgb, var(--g-accent) 54%, black);
+}
+.gems-screen .sel-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: var(--g-text);
+  white-space: nowrap;
+}
+.gems-screen .sc-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+.gems-screen .ci-hint {
+  font-size: 11px;
+  color: var(--g-text-muted);
+  font-weight: 700;
+  flex-basis: 100%;
+}
+.gems-screen .confirm-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+
+/* ---------- 资源区 ---------- */
+.gems-screen .bank {
+  margin: 0 10px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: color-mix(in srgb, var(--g-surface) 94%, transparent);
+  border: 2px solid color-mix(in srgb, var(--g-text-muted) 20%, var(--g-surface));
+  border-radius: 18px;
+  padding: 4px 5px;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--g-text-muted) 14%, transparent);
+}
+.gems-screen .bank-chip {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+}
+.gems-screen .chip-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--g-surface-alt);
+  border: 2px solid color-mix(in srgb, var(--g-text-muted) 34%, var(--g-surface));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 23px;
+  box-shadow:
+    inset 0 -3px 0 color-mix(in srgb, var(--g-text) 8%, transparent),
+    inset 0 2px 0 color-mix(in srgb, var(--g-surface) 70%, transparent),
+    0 2px 4px color-mix(in srgb, var(--g-text) 16%, transparent);
+  transition:
+    transform 0.1s,
+    box-shadow 0.1s;
+  overflow: hidden;
+}
+.gems-screen .chip-ico img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  display: block;
+}
+.gems-screen .chip-ico.res-res_1 {
+  background: var(--g-res-res_1-soft);
+  border-color: color-mix(in srgb, var(--g-res-res_1-main) 70%, var(--g-surface));
+}
+.gems-screen .chip-ico.res-res_2 {
+  background: var(--g-res-res_2-soft);
+  border-color: color-mix(in srgb, var(--g-res-res_2-main) 70%, var(--g-surface));
+}
+.gems-screen .chip-ico.res-res_3 {
+  background: var(--g-res-res_3-soft);
+  border-color: color-mix(in srgb, var(--g-res-res_3-main) 70%, var(--g-surface));
+}
+.gems-screen .chip-ico.res-res_4 {
+  background: var(--g-res-res_4-soft);
+  border-color: color-mix(in srgb, var(--g-res-res_4-main) 70%, var(--g-surface));
+}
+.gems-screen .chip-ico.res-res_5 {
+  background: var(--g-res-res_5-soft);
+  border-color: color-mix(in srgb, var(--g-res-res_5-main) 70%, var(--g-surface));
+}
+.gems-screen .chip-ico.res-wild {
+  background: var(--g-res-wild-soft);
+  border-color: color-mix(in srgb, var(--g-res-wild-main) 78%, var(--g-surface));
+}
+.gems-screen .bank-chip:active:not(.disabled) .chip-ico {
+  transform: scale(0.93);
+}
+.gems-screen .bank-chip.selected .chip-ico {
+  transform: translateY(-3px);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--g-primary) 46%, transparent),
+    0 4px 8px color-mix(in srgb, var(--g-primary) 34%, transparent);
+}
+.gems-screen .bank-chip.disabled .chip-ico {
+  opacity: 0.38;
+  filter: grayscale(0.45);
+}
+.gems-screen .bank-chip.disabled:active .chip-ico {
+  transform: none;
+}
+.gems-screen .chip-count {
+  position: absolute;
+  right: 1px;
+  bottom: -1px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--g-text);
+  color: var(--g-surface);
+  font-size: 11px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--g-surface);
+  line-height: 1;
+}
+.gems-screen .chip-sel {
+  position: absolute;
+  left: 0;
+  top: -2px;
+  background: var(--g-primary);
+  color: var(--g-on-primary);
+  font-size: 11px;
+  font-weight: 900;
+  border-radius: 999px;
+  padding: 1px 5px;
+  border: 1.5px solid var(--g-surface);
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--g-primary) 40%, transparent);
+}
+
+/* ---------- 我的资产区 ---------- */
+.gems-screen .assets {
+  margin: 0 10px calc(6px + env(safe-area-inset-bottom, 0px));
+  flex: none;
+  background: var(--g-surface);
+  border: 2px solid color-mix(in srgb, var(--g-text-muted) 20%, var(--g-surface));
+  border-radius: 20px;
+  padding: 6px 8px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow:
+    0 -2px 10px color-mix(in srgb, var(--g-text) 6%, transparent),
+    0 3px 0 color-mix(in srgb, var(--g-text-muted) 16%, transparent);
+}
+.gems-screen .assets-row1 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gems-screen .me-score {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--g-text);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.gems-screen .me-score .g-ico {
+  color: var(--g-accent);
+}
+.gems-screen .me-score small {
+  font-size: 11px;
+  color: var(--g-text-muted);
+  font-weight: 800;
+}
+.gems-screen .me-total {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--g-text);
+  background: var(--g-surface-alt);
+  border: 1.5px solid color-mix(in srgb, var(--g-text-muted) 20%, var(--g-surface-alt));
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+.gems-screen .me-total.over {
+  background: color-mix(in srgb, var(--g-danger) 18%, var(--g-surface));
+  color: color-mix(in srgb, var(--g-danger) 76%, black);
+  border-color: color-mix(in srgb, var(--g-danger) 40%, var(--g-surface));
+}
+.gems-screen .assets-bonus {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+.gems-screen .assets-label {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: color-mix(in srgb, var(--g-accent) 52%, black);
+  flex: none;
+  white-space: nowrap;
+}
+.gems-screen .assets-row2 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.gems-screen .mini-res {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--g-text);
+  white-space: nowrap;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--g-surface) 70%, transparent);
+}
+.gems-screen .mini-res .res-ico {
+  width: 17px;
+  height: 17px;
+}
+.gems-screen .mini-res b {
+  font-size: 13.5px;
+  font-weight: 900;
+}
+.gems-screen .mini-res.zero {
+  opacity: 0.72;
+}
+.gems-screen .assets-row3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+}
+.gems-screen .bonus-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--g-text);
+  border-radius: 999px;
+  padding: 1px 7px 1px 4px;
+  white-space: nowrap;
+}
+.gems-screen .bonus-chip .res-ico {
+  width: 13px;
+  height: 13px;
+}
+.gems-screen .bonus-none {
+  font-size: 11.5px;
+  color: var(--g-text-muted);
+}
+.gems-screen .reserved-row {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+}
+.gems-screen .reserved-slot {
+  position: relative;
+  width: 42px;
+  height: 48px;
+  border-radius: 10px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.gems-screen .reserved-slot.empty {
+  border: 1.5px dashed color-mix(in srgb, var(--g-text-muted) 34%, var(--g-surface));
+  background: color-mix(in srgb, var(--g-surface-alt) 60%, transparent);
+  color: var(--g-text-muted);
+}
+.gems-screen .reserved-slot.filled {
+  border: 2px solid color-mix(in srgb, var(--g-text-muted) 30%, var(--g-surface));
+  overflow: hidden;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--g-text-muted) 22%, transparent);
+  background: var(--g-surface-alt);
+}
+.gems-screen .reserved-slot.filled.tier-1 {
+  border-color: color-mix(in srgb, var(--g-res-res_3-main) 58%, var(--g-surface));
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--g-res-res_3-soft) 84%, var(--g-surface)),
+    var(--g-surface)
+  );
+}
+.gems-screen .reserved-slot.filled.tier-2 {
+  border-color: color-mix(in srgb, var(--g-res-res_4-main) 52%, var(--g-surface));
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--g-res-res_4-soft) 84%, var(--g-surface)),
+    var(--g-surface)
+  );
+}
+.gems-screen .reserved-slot.filled.tier-3 {
+  border-color: color-mix(in srgb, var(--g-res-wild-main) 66%, var(--g-surface));
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--g-res-wild-soft) 84%, var(--g-surface)),
+    var(--g-surface)
+  );
+}
+.gems-screen .reserved-slot:active {
+  transform: translateY(1px);
+}
+.gems-screen .rs-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.gems-screen .rs-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.gems-screen .rs-pts {
+  position: absolute;
+  left: 3px;
+  top: 2px;
+  z-index: 2;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: color-mix(in srgb, var(--g-accent) 52%, black);
+  background: color-mix(in srgb, var(--g-surface) 82%, transparent);
+  border-radius: 5px;
+  padding: 0 2px;
+  line-height: 1.35;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+.gems-screen .rs-bonus {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  border: 1.5px solid var(--g-surface);
+}
+.gems-screen .rs-bonus .res-ico {
+  width: 12px;
+  height: 12px;
+}
+
+/* ==========================================================================
+   遮罩 / 抽屉 / 弹窗
+   ========================================================================== */
+.gems-screen .g-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: color-mix(in srgb, var(--g-text) 42%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: g-fade 0.14s ease-out;
+}
+.gems-screen .g-overlay.sheet-overlay {
+  align-items: flex-end;
+  padding: 0;
+}
+@keyframes g-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.gems-screen .g-sheet {
+  position: relative;
+  width: 100%;
+  max-height: 82%;
+  overflow-y: auto;
+  background: var(--g-surface);
+  color: var(--g-text);
+  border-radius: 26px 26px 0 0;
+  border-top: 3px solid color-mix(in srgb, var(--g-primary) 26%, var(--g-surface));
+  padding: 8px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -12px 40px color-mix(in srgb, var(--g-text) 26%, transparent);
+  animation: g-slide-up 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  scrollbar-width: none;
+}
+.gems-screen .g-sheet::-webkit-scrollbar {
+  display: none;
+}
+@keyframes g-slide-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0.4;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.gems-screen .sheet-handle {
+  width: 38px;
+  height: 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--g-text-muted) 34%, var(--g-surface));
+  margin: 0 auto 10px;
+}
+.gems-screen .sheet-close {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--g-surface-alt);
+  color: var(--g-text-muted);
+  font-size: 13px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gems-screen .g-dialog {
+  width: 300px;
+  max-width: 100%;
+  max-height: 86%;
+  overflow-y: auto;
+  background: var(--g-surface);
+  color: var(--g-text);
+  border-radius: 24px;
+  border: 2px solid color-mix(in srgb, var(--g-primary) 22%, var(--g-surface));
+  padding: 18px 16px 16px;
+  box-shadow: 0 18px 46px color-mix(in srgb, var(--g-text) 30%, transparent);
+  animation: g-pop 0.18s ease-out;
+  scrollbar-width: none;
+}
+.gems-screen .g-dialog::-webkit-scrollbar {
+  display: none;
+}
+@keyframes g-pop {
+  from {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.gems-screen .dlg-title {
+  font-family: var(--g-font-display, inherit);
+  font-size: 16px;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.gems-screen .dlg-title .g-ico {
+  color: var(--g-accent);
+}
+.gems-screen .dlg-sub {
+  font-size: 11.5px;
+  color: var(--g-text-muted);
+  text-align: center;
+  margin-top: 5px;
+  line-height: 1.5;
+}
+.gems-screen .dlg-note {
+  font-size: 11px;
+  color: var(--g-text-muted);
+  text-align: center;
+  margin-top: 8px;
+}
+.gems-screen .dlg-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.gems-screen .dlg-actions > * {
+  flex: 1;
+}
+
+/* ---------- 卡牌详情抽屉 ---------- */
+.gems-screen .card-sheet {
+  padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+}
+.gems-screen .cs-art {
+  position: relative;
+  height: 128px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  overflow: hidden;
+}
+.gems-screen .cs-tier {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  font-size: 10px;
+  font-weight: 900;
+  color: color-mix(in srgb, var(--g-accent) 52%, black);
+  background: color-mix(in srgb, var(--g-surface) 86%, transparent);
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--g-accent) 34%, var(--g-surface));
+}
+.gems-screen .cs-art-img {
+  width: 176px;
+  height: 120px;
+  display: block;
+}
+.gems-screen .cs-art-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.gems-screen .cs-res-emoji {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+  border: 2px solid var(--g-surface);
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--g-text) 22%, transparent);
+}
+.gems-screen .cs-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+.gems-screen .cs-title h3 {
+  font-family: var(--g-font-display, inherit);
+  font-size: 18px;
+  letter-spacing: 0.4px;
+}
+.gems-screen .cs-bonus {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--g-text);
+  padding: 4px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.gems-screen .cs-origin {
+  font-size: 10px;
+  color: var(--g-text-muted);
+  margin-top: 2px;
+}
+.gems-screen .cs-cost {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-top: 10px;
+  background: var(--g-surface-alt);
+  border: 1.5px solid color-mix(in srgb, var(--g-text-muted) 16%, var(--g-surface-alt));
+  border-radius: 14px;
+  padding: 7px 10px;
+}
+.gems-screen .cs-label {
+  font-size: 10px;
+  font-weight: 900;
+  color: color-mix(in srgb, var(--g-accent) 52%, black);
+  white-space: nowrap;
+  flex-basis: 100%;
+}
+.gems-screen .cs-cost .cost-item {
+  font-size: 12px;
+  gap: 3px;
+}
+.gems-screen .cs-pay {
+  margin-top: 8px;
+  background: var(--g-surface-alt);
+  border: 1.5px solid color-mix(in srgb, var(--g-text-muted) 16%, var(--g-surface-alt));
+  border-radius: 14px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gems-screen .pay-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+.gems-screen .pay-res {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 800;
+  color: var(--g-text);
+  width: 66px;
+  flex: none;
+}
+.gems-screen .pay-ico {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  flex: none;
+}
+.gems-screen .pay-formula {
+  flex: 1;
+  min-width: 0;
+  color: var(--g-text-muted);
+  font-weight: 700;
+  line-height: 1.35;
+}
+.gems-screen .pay-formula b {
+  color: var(--g-text);
+}
+.gems-screen .pay-have {
+  font-size: 10px;
+  font-weight: 800;
+  color: color-mix(in srgb, var(--g-success) 70%, black);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.gems-screen .pay-row.short .pay-have {
+  color: color-mix(in srgb, var(--g-danger) 76%, black);
+}
+.gems-screen .pay-gold {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: color-mix(in srgb, var(--g-accent) 50%, black);
+  background: color-mix(in srgb, var(--g-accent) 22%, var(--g-surface));
+  border-radius: 10px;
+  padding: 5px 8px;
+  line-height: 1.45;
+}
+.gems-screen .pay-gold.ok {
+  color: color-mix(in srgb, var(--g-success) 68%, black);
+  background: color-mix(in srgb, var(--g-success) 16%, var(--g-surface));
+}
+.gems-screen .pay-gold.bad {
+  color: color-mix(in srgb, var(--g-danger) 76%, black);
+  background: color-mix(in srgb, var(--g-danger) 16%, var(--g-surface));
+}
+.gems-screen .cs-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.gems-screen .cs-actions > * {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.3;
+  padding: 9px 8px;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* ---------- 归还弹窗 ---------- */
+.gems-screen .discard-dialog {
+  width: 312px;
+}
+.gems-screen .disc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 12px;
+}
+.gems-screen .disc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--g-surface-alt);
+  border: 1.5px solid color-mix(in srgb, var(--g-text-muted) 16%, var(--g-surface-alt));
+  border-radius: 14px;
+  padding: 4px 8px;
+}
+.gems-screen .disc-ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex: none;
+}
+.gems-screen .disc-name {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.gems-screen .disc-name small {
+  font-size: 9.5px;
+  color: var(--g-text-muted);
+  font-weight: 700;
+}
+.gems-screen .stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gems-screen .stepper b {
+  width: 16px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 900;
+}
+.gems-screen .step-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--g-surface);
+  border: 1.5px solid color-mix(in srgb, var(--g-text-muted) 28%, var(--g-surface));
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--g-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.gems-screen .step-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.gems-screen .step-btn:disabled {
+  opacity: 0.35;
+}
+.gems-screen .disc-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--g-text-muted);
+  margin: 10px 0 8px;
+}
+.gems-screen .disc-progress.ok {
+  color: color-mix(in srgb, var(--g-success) 70%, black);
+}
+
+/* ---------- 选择弹窗 ---------- */
+.gems-screen .choose-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+}
+.gems-screen .choose-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--g-surface-alt);
+  border: 2px solid color-mix(in srgb, var(--g-text-muted) 16%, var(--g-surface-alt));
+  border-radius: 16px;
+  padding: 7px 9px;
+  text-align: left;
+}
+.gems-screen .choose-item.selected {
+  border-color: var(--g-primary);
+  background: color-mix(in srgb, var(--g-primary) 10%, var(--g-surface));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--g-primary) 24%, transparent);
+}
+.gems-screen .choose-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.gems-screen .choose-main b {
+  font-size: 12.5px;
+}
+.gems-screen .choose-pts {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: color-mix(in srgb, var(--g-accent) 54%, black);
+  background: color-mix(in srgb, var(--g-accent) 24%, var(--g-surface));
+  border-radius: 999px;
+  padding: 3px 7px;
+  white-space: nowrap;
+}
+
+/* ---------- 盲抽弹窗 ---------- */
+.gems-screen .blind-art {
+  position: relative;
+  width: 84px;
+  height: 104px;
+  margin: 12px auto 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gems-screen .blind-art img {
+  width: 78px;
+  height: 104px;
+  object-fit: contain;
+  display: block;
+}
+.gems-screen .blind-art span {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--g-text-muted);
+}
+.gems-screen .blind-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 2px;
+}
+.gems-screen .blind-list li {
+  font-size: 11.5px;
+  color: var(--g-text);
+  line-height: 1.5;
+  padding-left: 14px;
+  position: relative;
+}
+.gems-screen .blind-list li::before {
+  content: "•";
+  position: absolute;
+  left: 2px;
+  color: var(--g-primary);
+  font-weight: 900;
+}
+
+/* ---------- 详情 / 记录 ---------- */
+.gems-screen .detail-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gems-screen .detail-head b {
+  font-size: 15px;
+  display: block;
+}
+.gems-screen .detail-head small {
+  font-size: 10.5px;
+  color: var(--g-text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.gems-screen .detail-head small .g-ico {
+  color: var(--g-accent);
+}
+.gems-screen .detail-section {
+  margin-top: 10px;
+  background: var(--g-surface-alt);
+  border: 1.5px solid color-mix(in srgb, var(--g-text-muted) 16%, var(--g-surface-alt));
+  border-radius: 14px;
+  padding: 8px 10px;
+}
+.gems-screen .detail-section h4 {
+  font-size: 10px;
+  color: color-mix(in srgb, var(--g-accent) 52%, black);
+  margin-bottom: 5px;
+  letter-spacing: 0.4px;
+}
+.gems-screen .detail-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.gems-screen .req-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--g-surface);
+  border: 1.5px solid color-mix(in srgb, var(--g-text-muted) 24%, var(--g-surface));
+  color: var(--g-text-muted);
+  white-space: nowrap;
+}
+.gems-screen .req-item.done {
+  background: color-mix(in srgb, var(--g-success) 16%, var(--g-surface));
+  border-color: color-mix(in srgb, var(--g-success) 36%, var(--g-surface));
+  color: color-mix(in srgb, var(--g-success) 70%, black);
+}
+.gems-screen .req-item.miss {
+  background: color-mix(in srgb, var(--g-danger) 12%, var(--g-surface));
+  border-color: color-mix(in srgb, var(--g-danger) 32%, var(--g-surface));
+  color: color-mix(in srgb, var(--g-danger) 76%, black);
+}
+.gems-screen .sheet-title {
+  font-family: var(--g-font-display, inherit);
+  font-size: 18px;
+  letter-spacing: 0.4px;
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gems-screen .sheet-title .g-ico {
+  color: var(--g-primary);
+}
+.gems-screen .log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 10px 0 4px;
+}
+.gems-screen .log-row {
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--g-text);
+  background: var(--g-surface-alt);
+  border-radius: 12px;
+  padding: 6px 9px;
+}
+.gems-screen .log-idx {
+  flex: none;
+  font-size: 9.5px;
+  font-weight: 900;
+  color: var(--g-text-muted);
+  width: 24px;
+}
+.gems-screen .log-text {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1px;
+}
+.gems-screen .log-empty {
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--g-text-muted);
+  padding: 18px 0;
+  line-height: 1.6;
+}
+
+/* ---------- 提示条 ---------- */
+.gems-screen .g-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 160px;
+  transform: translateX(-50%);
+  z-index: 95;
+  max-width: 300px;
+  text-align: center;
+  background: color-mix(in srgb, var(--g-text) 92%, transparent);
+  color: var(--g-surface);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  padding: 8px 15px;
+  border-radius: 999px;
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--g-text) 30%, transparent);
+  animation: g-toast-in 0.18s ease-out;
+  pointer-events: none;
+}
+@keyframes g-toast-in {
+  from {
+    transform: translate(-50%, 8px);
+    opacity: 0;
+  }
+  to {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   结算页
+   ========================================================================== */
+.gems-screen.screen-result {
+  padding: 8px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  gap: 10px;
+  overflow-y: auto;
+}
+.gems-screen .result-hero {
+  text-align: center;
+  padding: 4px 0 2px;
+  position: relative;
+  flex: none;
+}
+.gems-screen .victory-art {
+  width: 280px;
+  height: 108px;
+  margin: 0 auto 2px;
+}
+.gems-screen .victory-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.gems-screen .result-hero h1 {
+  font-family: var(--g-font-display, inherit);
+  font-size: 27px;
+  letter-spacing: 2px;
+}
+.gems-screen .result-hero p {
+  font-size: 12px;
+  color: var(--g-text-muted);
+  margin-top: 3px;
+}
+.gems-screen .rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+}
+.gems-screen .rank-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--g-surface);
+  border: 2px solid color-mix(in srgb, var(--g-text-muted) 20%, var(--g-surface));
+  border-radius: 18px;
+  padding: 8px 10px;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--g-text-muted) 14%, transparent);
+}
+.gems-screen .rank-row.me {
+  border-color: color-mix(in srgb, var(--g-primary) 56%, var(--g-surface));
+  background: color-mix(in srgb, var(--g-primary) 8%, var(--g-surface));
+}
+.gems-screen .rank-row .g-avatar {
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
+}
+.gems-screen .rank-no {
+  width: 28px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--g-text-muted);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+.gems-screen .rank-no.gold {
+  color: color-mix(in srgb, var(--g-accent) 54%, black);
+}
+.gems-screen .rank-no.gold .g-ico {
+  color: var(--g-accent);
+}
+.gems-screen .rank-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gems-screen .rank-score {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--g-text);
+  white-space: nowrap;
+}
+.gems-screen .rank-score small {
+  font-size: 9px;
+  color: var(--g-text-muted);
+  font-weight: 800;
+}
+.gems-screen .rank-delta {
+  width: 42px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 900;
+  color: color-mix(in srgb, var(--g-success) 72%, black);
+  white-space: nowrap;
+  flex: none;
+}
+.gems-screen .rank-delta.muted {
+  color: var(--g-text-muted);
+}
+.gems-screen .result-stats {
+  background: var(--g-surface);
+  border: 2px solid color-mix(in srgb, var(--g-text-muted) 20%, var(--g-surface));
+  border-radius: 20px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: none;
+}
+.gems-screen .rs-title {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--g-text);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.gems-screen .rs-title .g-ico {
+  color: color-mix(in srgb, var(--g-accent) 60%, black);
+}
+.gems-screen .rs-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--g-text);
+  line-height: 1.55;
+}
+.gems-screen .rs-line .g-ico {
+  color: color-mix(in srgb, var(--g-accent) 60%, black);
+  flex: none;
+  margin-top: 3px;
+}
+.gems-screen .result-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: auto;
+  padding-top: 4px;
+  flex: none;
+}
+
+/* 极矮视口（横屏 / 小窗口）：卡牌行不再被无限压扁，整屏改为可纵向滚动 */
+@media (max-height: 660px) {
+  .gems-screen.screen-game {
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .gems-screen.screen-game::-webkit-scrollbar {
+    display: none;
+  }
+  .gems-screen .board {
+    min-height: 264px;
+  }
+}
+
+/* 窄屏微调（375 及以下） */
+@media (max-width: 380px) {
+  .gems-screen .g-card-cost {
+    font-size: 11px;
+    gap: 1px;
+  }
+  .gems-screen .cost-item .res-ico {
+    width: 12px;
+    height: 12px;
+  }
+  .gems-screen .tier-label {
+    width: 20px;
+  }
+  .gems-screen .g-deck {
+    width: 32px;
+  }
+  .gems-screen .bank-chip {
+    width: 43px;
+  }
+  .gems-screen .chip-ico {
+    width: 36px;
+    height: 36px;
+  }
+  .gems-screen .chip-ico img {
+    width: 27px;
+    height: 27px;
+  }
+  .gems-screen .mini-res {
+    gap: 2px;
+  }
+  .gems-screen .mini-res .res-ico {
+    width: 15px;
+    height: 15px;
+  }
+}

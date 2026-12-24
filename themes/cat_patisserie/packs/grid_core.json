@@ -1,0 +1,1228 @@
+{
+  "gameId": "grid_core",
+  "vocabulary": {
+    "gameTitle": "糖果工坊",
+    "scoreUnit": "镇",
+    "terms": {
+      "plant": "烤炉",
+      "fuel": "糖料",
+      "city": "甜品镇",
+      "region": "口味区",
+      "power": "供电",
+      "auction": "竞拍",
+      "bid": "出价",
+      "pass": "放弃",
+      "build": "开店",
+      "step": "阶段",
+      "round": "回合",
+      "market": "市场",
+      "currentMarket": "当前市场",
+      "futureMarket": "未来市场",
+      "deck": "牌堆",
+      "income": "收入",
+      "capacity": "可供小镇",
+      "storage": "储存上限",
+      "house": "糖果屋",
+      "connection": "糖管",
+      "obsolete": "淘汰",
+      "discard": "弃置",
+      "eco": "阳光",
+      "hybrid": "双拼",
+      "money": "糖果币"
+    },
+    "fuels": {
+      "fuel_1": {
+        "label": "糖块",
+        "short": "糖块",
+        "emoji": "🍬"
+      },
+      "fuel_2": {
+        "label": "糖浆",
+        "short": "糖浆",
+        "emoji": "🍯"
+      },
+      "fuel_3": {
+        "label": "糖纸",
+        "short": "糖纸",
+        "emoji": "🍥"
+      },
+      "fuel_4": {
+        "label": "跳跳糖",
+        "short": "跳跳",
+        "emoji": "✨"
+      }
+    },
+    "regions": {
+      "region_1": "奶油区",
+      "region_2": "果酱区",
+      "region_3": "焦糖区",
+      "region_4": "可可区",
+      "region_5": "薄荷区",
+      "region_6": "汽水区"
+    },
+    "cities": {
+      "city_01": "棉花糖港",
+      "city_02": "太妃湾",
+      "city_03": "巧克力丘",
+      "city_04": "蜂蜜堡",
+      "city_05": "奶糖镇",
+      "city_06": "麦芽村",
+      "city_07": "布丁城",
+      "city_08": "曲奇湾",
+      "city_09": "软糖滩",
+      "city_10": "奶油岬",
+      "city_11": "焦糖谷",
+      "city_12": "果冻城",
+      "city_13": "可可港",
+      "city_14": "香草镇",
+      "city_15": "薄荷堡",
+      "city_16": "柠檬丘",
+      "city_17": "汽水镇",
+      "city_18": "泡泡城",
+      "city_19": "苏打湾",
+      "city_20": "糖霜港",
+      "city_21": "蜜桃镇",
+      "city_22": "莓果城",
+      "city_23": "樱桃湾",
+      "city_24": "芒果堡",
+      "city_25": "荔枝镇",
+      "city_26": "椰糖港",
+      "city_27": "香橙城",
+      "city_28": "蓝莓丘",
+      "city_29": "柠檬塔",
+      "city_30": "柚子镇",
+      "city_31": "山楂湾",
+      "city_32": "葡萄堡",
+      "city_33": "蜜瓜城",
+      "city_34": "石榴港",
+      "city_35": "杏子镇",
+      "city_36": "甘蔗城",
+      "city_37": "枫糖湾",
+      "city_38": "麦芽堡",
+      "city_39": "米花镇",
+      "city_40": "芝麻港",
+      "city_41": "核桃城",
+      "city_42": "杏仁湾"
+    },
+    "ui": {
+      "lobby.meta": "2-4 人 · 约 60 分钟 · 甜蜜经营策略",
+      "lobby.section": "今天想开哪一局？",
+      "room.waiting": "等小伙伴入座，一起点亮糖果镇～",
+      "room.regionTitle": "营业片区",
+      "room.regionAuto": "随机",
+      "room.regionManual": "自选",
+      "room.regionAutoNote": "开局时随机抽取相连的片区",
+      "room.regionHint": "点选 {need} 个相连的片区（已选 {have}）",
+      "room.regionConnect": "所选片区需要彼此相连",
+      "room.regionOk": "已选好：{list}",
+      "room.regionInvalid": "请先选好片区再开局",
+      "phase.auction": "竞拍烤炉",
+      "phase.auctionDiscard": "弃置烤炉",
+      "phase.buyFuel": "采购糖料",
+      "phase.discardFuel": "退回糖料",
+      "phase.build": "开设分店",
+      "phase.bureaucracy": "供电结算",
+      "phase.gameOver": "对局结束",
+      "step.1": "阶段一",
+      "step.2": "阶段二",
+      "step.3": "阶段三",
+      "top.round": "第 {round} 回合",
+      "top.players": "{n} 人局",
+      "top.yourTurn": "轮到你",
+      "top.waiting": "轮到 {player}",
+      "top.autoSuffix": "（托管）",
+      "top.settling": "结算中",
+      "top.hint.nominate": "提名烤炉或放弃",
+      "top.hint.auction": "竞拍 {plant} · 最高 {bid}",
+      "top.hint.discardPlant": "选择弃置的烤炉",
+      "top.hint.discardFuel": "退回糖料到供应堆",
+      "top.hint.buyFuel": "从最便宜端买糖料",
+      "top.hint.build": "点击甜品镇开分店",
+      "top.hint.power": "选择要运行的烤炉",
+      "top.hint.gameOver": "对局结束",
+      "top.waitingAction": "等待 {player} · {phase}",
+      "top.waitingBot": "等待 {player} 托管行动…",
+      "timer.turn": "行动倒计时",
+      "auto.banner": "托管中",
+      "auto.return": "点我回来",
+      "auto.on": "开启托管",
+      "auto.off": "取消托管",
+      "tab.plants": "烤炉",
+      "tab.fuel": "糖料",
+      "tab.map": "地图",
+      "tab.company": "工坊",
+      "plants.currentMarket": "当前市场",
+      "plants.singleRow": "（阶段三 · 全部可拍）",
+      "plants.singleRowSub": "单排 {n} 座",
+      "plants.baseNote": "编号 = 底价",
+      "plants.futureMarket": "未来市场",
+      "plants.futureNote": "本回合不可拍",
+      "plants.myPlants": "我的烤炉",
+      "plants.opponents": "对手",
+      "plants.publicInfo": "信息全公开",
+      "plants.noPlants": "还没有烤炉",
+      "plants.count": "{n}/{max}",
+      "plants.oppSummary": "{plants} 台 · 产能 {capacity}",
+      "plants.step3Card": "阶段三标记",
+      "plants.deckLeft": "牌堆余 {n}",
+      "plants.bidBar": "竞拍 {plant}",
+      "plants.bidHigh": "最高 {bid}（{player}）",
+      "plants.storageCap": "糖料上限 {n}",
+      "plants.capacityUnit": "可供 {n} 镇",
+      "plants.basePrice": "底价 {n}",
+      "plants.clickToNominate": "点击当前市场的烤炉提名",
+      "plants.wonNote": "本回合已买到烤炉",
+      "plant.namePattern": "{number} 号烤炉",
+      "kind.fuel_1": "糖块烤炉",
+      "kind.fuel_2": "糖浆汽水机",
+      "kind.fuel_3": "糖纸焚化炉",
+      "kind.fuel_4": "跳跳糖反应堆",
+      "kind.hybrid": "双拼烤炉",
+      "kind.eco": "阳光风车",
+      "fuel.free": "免糖料",
+      "auction.nominateTitle": "提名烤炉",
+      "auction.bidTitle": "出价",
+      "auction.nominate": "提名并开价",
+      "auction.bid": "加价",
+      "auction.bidPass": "放弃出价",
+      "auction.pass": "放弃提名",
+      "auction.youWon": "成交！",
+      "auction.noOneBought": "本轮无人买烤炉，淘汰最低价烤炉",
+      "auction.nominateNote": "选一台当前市场的烤炉并开价（≥ 底价、≤ 现金）。若你是最后一位有资格的玩家，可按开价直接成交。",
+      "auction.bidNote": "放弃后本场竞拍不能再出价，但仍可参加后面的竞拍（除非已放弃本轮提名）。",
+      "auction.firstRoundNoPass": "首回合必须买一台烤炉，不能放弃提名",
+      "auction.bidLabel": "开价",
+      "auction.myBid": "我的出价",
+      "auction.currentHigh": "当前最高 {bid} 糖果币",
+      "auction.leading": "领先：{player}",
+      "auction.basePrice": "底价 {n}",
+      "auction.cash": "现金 {n}",
+      "auction.minBid": "≥ {n}",
+      "auction.bidBtn": "出价 {n}",
+      "auction.noAffordable": "现金不足，无法提名任何烤炉",
+      "auction.ringTitle": "竞拍顺序",
+      "auction.leader": "领先",
+      "auction.waitingOthers": "等待 {player} 出价…",
+      "auction.lastNominator": "最后一位提名的玩家可按开价直接成交",
+      "discard.plantTitle": "烤炉已满，选择弃置一台",
+      "discard.fuelTitle": "糖料超出储存上限，请退回供应堆",
+      "discard.plantNote": "你已拥有上限 {max} 台烤炉，新买的 {plant} 必须保留，请从原有烤炉中弃置一台（被弃置的烤炉移出游戏）。",
+      "discard.newPlant": "新购 · 不可弃",
+      "discard.oldPlant": "原有",
+      "discard.plantConfirm": "确认弃置",
+      "discard.fuelNote": "弃置烤炉后，你的糖料超出了剩余烤炉的储存上限。请退回多余糖料到供应堆（不是市场），剩余糖料满足上限后即可确认。",
+      "discard.fuelConfirm": "确认退回（{n} 份）",
+      "discard.fuelOk": "当前剩余糖料已满足储存上限",
+      "discard.fuelNotOk": "当前剩余糖料仍超出上限，继续退回",
+      "discard.fuelHold": "持有 {n}",
+      "discard.plantBtn": "选择弃置的烤炉",
+      "discard.fuelBtn": "退回糖料",
+      "build.title": "选择要开分店的甜品镇",
+      "build.startNetwork": "建立起点网络（10 糖果币）",
+      "build.linkCost": "糖管费用",
+      "build.houseCost": "店铺位费用",
+      "build.total": "合计",
+      "build.end": "结束开店",
+      "build.confirm": "确认开店",
+      "build.cancel": "取消",
+      "build.close": "关闭",
+      "build.slotRow": "店铺位（第 {n} 间）",
+      "build.pathLabel": "最短糖管：{path}，费用 {cost}",
+      "build.pathArrow": " → ",
+      "build.pathStep": "{a} ──({cost})── {b}",
+      "build.cashAfter": "现金 {cash} → {after}",
+      "build.cannot": "不能开店：{reasons}",
+      "build.reason.notInPlay": "该口味区不在本局游戏中",
+      "build.reason.owned": "你已经在这里开了分店",
+      "build.reason.full": "本阶段此镇店铺位已满",
+      "build.reason.unreachable": "无法用糖管连到你的网络",
+      "build.reason.poor": "现金不足",
+      "build.readonlyOk": "若轮到你开店，需 {total} 糖果币",
+      "build.readonlyNo": "当前不可开店：{reasons}",
+      "build.hintBuild": "点击绿色虚线圈的甜品镇开店",
+      "build.hintWait": "等待 {player} 开店…",
+      "build.hintView": "点击甜品镇查看详情",
+      "build.slotNote": "{step}可开 {n} 间",
+      "build.zoomReset": "复位",
+      "build.zoomHint": "{zoom}% · 可拖动地图 · {hint}",
+      "build.legendMine": "我的分店",
+      "build.legendEmpty": "空镇",
+      "build.legendOpp": "对手分店",
+      "build.legendBuildable": "可开店",
+      "build.legendLink": "糖管",
+      "build.legendCost": "糖管费用",
+      "build.regionInPlay": "在玩口味区",
+      "build.cityFull": "已满",
+      "build.slotEmpty": "空位",
+      "build.pathNone": "尚无分店，可建立起点网络",
+      "build.cityDetailTitle": "{city} · {region}",
+      "fuel.title": "采购糖料（本回合从你开始倒序）",
+      "fuel.marketTitle": "糖料市场",
+      "fuel.marketNote": "从最便宜端购买 · 越买越贵",
+      "fuel.buy": "购买",
+      "fuel.end": "结束采购",
+      "fuel.unitPrice": "单价 {n}",
+      "fuel.outOfStock": "缺货",
+      "fuel.stock": "存量 {n}",
+      "fuel.supply": "供应堆 {n}",
+      "fuel.buyTitle": "购买{fuel}",
+      "fuel.count": "{n} 份",
+      "fuel.cost": "= {n} 糖果币",
+      "fuel.confirm": "确认购买",
+      "fuel.cancel": "取消",
+      "fuel.maxHint": "买不下：现金或储存上限不足",
+      "fuel.afterPrice": "买后单价 {n}",
+      "fuel.myPool": "我的糖料池",
+      "fuel.capCoalOil": "糖块+糖浆",
+      "fuel.capGarbage": "糖纸",
+      "fuel.capUranium": "跳跳糖",
+      "fuel.capNote": "上限：糖块+糖浆 {coalOil} · 糖纸 {garbage} · 跳跳糖 {uranium}（每台烤炉可存 2×糖料需求）",
+      "fuel.opponents": "对手糖料",
+      "fuel.noFuel": "无糖料",
+      "fuel.buyNotEnough": "当前没有可购买的糖料",
+      "power.title": "选择运行的烤炉",
+      "power.note": "勾选要运行的烤炉（自动按现有糖料给出最优配比）。供电后糖料退回供应堆；收入按可供电小镇数查表。",
+      "power.auto": "自动最优方案",
+      "power.preview": "可供 {powered} 镇 · 收入 {income}",
+      "power.confirm": "确认供电",
+      "power.confirmBtn": "确认供电（供 {powered} 镇，+{income}）",
+      "power.skip": "不供电（拿 10 糖果币）",
+      "power.supply": "可供",
+      "power.cities": "拥有小镇",
+      "power.actual": "实际供电",
+      "power.income": "收入",
+      "power.citiesUnit": "{n} 镇",
+      "power.noPlants": "没有烤炉",
+      "power.needFuel": "需要 {need}",
+      "power.hold": "存 {list}",
+      "power.none": "—",
+      "power.selected": "已选 {n} 台",
+      "power.row": "{need} → {capacity} 镇",
+      "power.insufficient": "糖料不足",
+      "power.freeNote": "阳光风车无需糖料",
+      "company.title": "我的工坊",
+      "company.cash": "现金",
+      "company.cities": "小镇",
+      "company.plants": "烤炉",
+      "company.powerable": "可供电",
+      "company.powerableUnit": "{n} 镇",
+      "company.myPlants": "我的烤炉与糖料",
+      "company.myCities": "我的小镇（{n}）",
+      "company.noCities": "还没有小镇，去地图页签开分店",
+      "company.opponents": "对手",
+      "company.plantRow": "{plant}（{kind}→{capacity}）",
+      "company.cityRow": "小镇：{cities}",
+      "company.fuelRow": "糖料：{fuel}",
+      "company.none": "无",
+      "company.expand": "展开",
+      "company.collapse": "收起",
+      "company.incomePreview": "若供电 {n} 镇 → 收入 {income}",
+      "company.storageNote": "储存上限 {coalOil} 糖块糖浆 / {garbage} 糖纸 / {uranium} 跳跳糖",
+      "step2Banner": "阶段二开始：可开第二间分店（15 糖果币）",
+      "step3Banner": "阶段三开始：市场仅剩 6 台烤炉（20 糖果币）",
+      "final.triggered": "终局触发！按可供电小镇数结算",
+      "final.powered": "可供电小镇",
+      "final.cities": "拥有小镇",
+      "final.money": "剩余现金",
+      "banner.noPurchase": "本轮无人买烤炉，最低价烤炉被淘汰",
+      "log.title": "对局记录",
+      "log.empty": "暂无记录",
+      "log.rulesTitle": "规则速览 & 对局记录",
+      "rules.phasesTitle": "每回合 5 个阶段",
+      "rules.phases": "1. 确定顺序：小镇多者先；并列比最高编号烤炉（首回合随机）。\n2. 竞拍烤炉：提名并开价 ≥ 编号；按顺序加价；每人每回合最多买 1 台（首回合必须买）。\n3. 采购糖料（逆序）：从最便宜端买，越买越贵；受「2×糖料需求」储存上限约束。\n4. 开设分店（逆序）：店铺位 10/15/20 + 到己方小镇的最短糖管费用；可穿镇不可穿越未入选口味区。\n5. 供电结算：选运行的烤炉 → 按供电小镇数查表拿钱；随后补充糖料、更新烤炉市场。",
+      "rules.stepsTitle": "三个阶段（Step）",
+      "rules.steps": "阶段一：每镇 1 间分店（10）。阶段二：有人达到 {step2} 镇后开启，每镇 2 间（第 2 间 15）。阶段三：抽到阶段三标记卡后开启，市场只剩 6 台全部可拍，每镇 3 间（第 3 间 20）。",
+      "rules.payTitle": "收入表（供电小镇 → 糖果币）",
+      "rules.endTitle": "淘汰与终局",
+      "rules.end": "当前市场出现编号 ≤ 场上最高小镇数的烤炉时立即淘汰补牌。有人达到终局小镇数（2 人 21 / 3 人 17 / 4 人 17）后，阶段四结束即终局；按可供电小镇数 → 现金 → 小镇数排名。",
+      "rules.logTitle": "对局记录",
+      "rules.btn": "规则",
+      "rules.close": "知道啦",
+      "game.rules.title": "玩法速览 · {title}",
+      "game.rules.body": "1. 每回合按顺序经历 5 个阶段：竞拍烤炉、采购糖料、开设分店、供电结算。\n2. 竞拍烤炉：提名并开价 ≥ 编号，其他玩家轮流加价；每人每回合最多买 1 台，首回合必须买。\n3. 采购糖料（逆序）：从最便宜端买，越买越贵；糖料存量受烤炉「2×糖料需求」储存上限约束。\n4. 开设分店（逆序）：店铺位 10/15/20 糖果币 + 到己方小镇的最短糖管费用；可穿镇但不可穿越未入选口味区。\n5. 供电结算：选择运行的烤炉，按可供电小镇数查表拿收入；随后补充糖料并更新烤炉市场。",
+      "result.title": "对局结束",
+      "result.sub": "按「可供电小镇数」结算 · 第 {round} 回合",
+      "result.note": "终局不消耗糖料、不发收入；可供电小镇数由当前烤炉与糖料池计算。",
+      "result.again": "再来一局",
+      "result.back": "返回大厅",
+      "result.you": "你",
+      "result.rankDetail": "小镇 {cities} · 现金 {money} · 烤炉 {plants}",
+      "result.score": "{n} 镇",
+      "game.exit.title": "要离开对局吗？",
+      "game.exit.body": "离开后本局仍会继续，由系统帮你托管",
+      "game.exit.stay": "继续玩",
+      "game.exit.auto": "托管并离开",
+      "game.exit.leave": "离开",
+      "you": "你",
+      "list.sep": "、",
+      "fuel.listItem": "{fuel}×{n}",
+      "fuel.restockItem": "{fuel}+{n}",
+      "city.fallbackPattern": "甜品镇 {n}",
+      "reason.no_purchase": "无人买烤炉",
+      "reason.step2": "阶段二",
+      "reason.obsolete": "淘汰",
+      "reason.step3": "阶段三",
+      "reason.end_of_step3_round": "阶段三回合末",
+      "toast.notYourTurn": "还没轮到你哦",
+      "toast.notNow": "先把眼前这一步完成吧",
+      "toast.selectFirst": "先选一台烤炉吧",
+      "err.NOT_YOUR_TURN": "还没轮到你",
+      "err.VERSION_CONFLICT": "状态已更新，请重试",
+      "err.DUPLICATE_ACTION": "操作重复，请稍候",
+      "err.GAME_ALREADY_ENDED": "对局已结束",
+      "err.INVALID_ACTION": "操作无效",
+      "err.NETWORK": "网络异常，请检查连接",
+      "err.DEFAULT": "操作未成功，请重试"
+    }
+  },
+  "logTemplates": {
+    "ROUND_START": "第 {round} 回合 · {stepLabel} 开始",
+    "AUCTION_PASS": "{player} 放弃本轮提名",
+    "AUCTION_START": "{player} 提名 {plant}（底价 {number}），开价 {bid}",
+    "BID": "{player} 出价 {amount}",
+    "BID_PASS": "{player} 退出本次竞拍",
+    "PLANT_WON": "{player} 以 {price} 糖果币拍得 {plant}",
+    "PLANT_DISCARDED": "{player} 弃置了 {plant}",
+    "FUEL_DISCARDED": "{player} 退回 {fuelList} 到供应堆",
+    "PLANT_REMOVED": "{plant} 被移出游戏（{reasonLabel}）",
+    "PLANT_ADDED": "{plant} 进入市场",
+    "STEP3_CARD_DRAWN": "抽到阶段三标记卡！",
+    "STEP_CHANGED": "进入 {stepLabel}",
+    "FUEL_BOUGHT": "{player} 买入 {count} 份{fuel}，花费 {cost}",
+    "CITY_BUILT": "{player} 在 {city} 开了分店（店铺 {houseCost} + 糖管 {linkCost} = {totalCost}）",
+    "PLANTS_POWERED": "{player} 供电 {powered} 镇，收入 {income}",
+    "MARKET_RESTOCKED": "糖料市场补充：{fuelList}",
+    "GAME_OVER": "对局结束！"
+  },
+  "tokens": {
+    "color": {
+      "fuel": {
+        "fuel_1": {
+          "main": "#f2a6c0",
+          "soft": "#fde3ec"
+        },
+        "fuel_2": {
+          "main": "#d98a3c",
+          "soft": "#f8e4c8"
+        },
+        "fuel_3": {
+          "main": "#8b8fc7",
+          "soft": "#e5e7f7"
+        },
+        "fuel_4": {
+          "main": "#e2557f",
+          "soft": "#fbd9e2"
+        }
+      },
+      "region": {
+        "region_1": "#c77fb0",
+        "region_2": "#6fb98a",
+        "region_3": "#e0a64b",
+        "region_4": "#d9776b",
+        "region_5": "#8f7fd0",
+        "region_6": "#5fb3c9"
+      },
+      "regionSoft": {
+        "region_1": "#f3dcec",
+        "region_2": "#d9efe2",
+        "region_3": "#fbe9cb",
+        "region_4": "#f6dcd6",
+        "region_5": "#e4dff5",
+        "region_6": "#d6ecf3"
+      },
+      "player": [
+        "#e2557f",
+        "#4f8fd6",
+        "#5aa86b",
+        "#e9a93a"
+      ],
+      "playerSoft": [
+        "#fbd9e2",
+        "#d9e7f8",
+        "#d9eedf",
+        "#fbeccb"
+      ]
+    }
+  },
+  "assets": {
+    "logo": "assets/grid_core/brand/logo.svg",
+    "background": "assets/grid_core/bg/table.svg",
+    "boardMap": "assets/grid_core/board/usa.svg",
+    "fuelIcons": {
+      "fuel_1": "assets/grid_core/fuels/fuel_1.svg",
+      "fuel_2": "assets/grid_core/fuels/fuel_2.svg",
+      "fuel_3": "assets/grid_core/fuels/fuel_3.svg",
+      "fuel_4": "assets/grid_core/fuels/fuel_4.svg"
+    },
+    "fuelTokens": {
+      "fuel_1": "assets/grid_core/fuels/token_1.svg",
+      "fuel_2": "assets/grid_core/fuels/token_2.svg",
+      "fuel_3": "assets/grid_core/fuels/token_3.svg",
+      "fuel_4": "assets/grid_core/fuels/token_4.svg"
+    },
+    "plantFrame": "assets/grid_core/plants/frame.svg",
+    "plantBack": "assets/grid_core/plants/back.svg",
+    "plantArtByKind": {
+      "fuel_1": "assets/grid_core/plants/art_fuel_1.svg",
+      "fuel_2": "assets/grid_core/plants/art_fuel_2.svg",
+      "fuel_3": "assets/grid_core/plants/art_fuel_3.svg",
+      "fuel_4": "assets/grid_core/plants/art_fuel_4.svg",
+      "hybrid": "assets/grid_core/plants/art_hybrid.svg",
+      "eco": "assets/grid_core/plants/art_eco.svg"
+    },
+    "houseTokens": [
+      "assets/grid_core/houses/house_1.svg",
+      "assets/grid_core/houses/house_2.svg",
+      "assets/grid_core/houses/house_3.svg",
+      "assets/grid_core/houses/house_4.svg"
+    ],
+    "step3Card": "assets/grid_core/plants/step3.svg",
+    "decor": {
+      "emptySlot": "assets/grid_core/decor/empty-slot.svg",
+      "coin": "assets/grid_core/decor/coin.svg",
+      "bolt": "assets/grid_core/decor/bolt.svg",
+      "trophy": "assets/grid_core/decor/trophy.svg"
+    },
+    "cityNodes": {
+      "city_01": {
+        "x": 105.8,
+        "y": 142.8,
+        "lx": 105.8,
+        "ly": 114.8,
+        "anchor": "middle"
+      },
+      "city_02": {
+        "x": 99.2,
+        "y": 194.3,
+        "lx": 99.2,
+        "ly": 238.3,
+        "anchor": "middle"
+      },
+      "city_03": {
+        "x": 197,
+        "y": 233.9,
+        "lx": 197,
+        "ly": 277.9,
+        "anchor": "middle"
+      },
+      "city_04": {
+        "x": 312.5,
+        "y": 185.1,
+        "lx": 312.5,
+        "ly": 229.1,
+        "anchor": "middle"
+      },
+      "city_05": {
+        "x": 369,
+        "y": 278.8,
+        "lx": 387,
+        "ly": 285.8,
+        "anchor": "start"
+      },
+      "city_06": {
+        "x": 500,
+        "y": 284.8,
+        "lx": 518,
+        "ly": 291.8,
+        "anchor": "start"
+      },
+      "city_07": {
+        "x": 364,
+        "y": 330.6,
+        "lx": 382,
+        "ly": 337.6,
+        "anchor": "start"
+      },
+      "city_08": {
+        "x": 104,
+        "y": 362.3,
+        "lx": 104,
+        "ly": 334.3,
+        "anchor": "middle"
+      },
+      "city_09": {
+        "x": 162.5,
+        "y": 437.7,
+        "lx": 144.5,
+        "ly": 444.7,
+        "anchor": "end"
+      },
+      "city_10": {
+        "x": 186.5,
+        "y": 483.9,
+        "lx": 186.5,
+        "ly": 527.9,
+        "anchor": "middle"
+      },
+      "city_11": {
+        "x": 213.5,
+        "y": 397.7,
+        "lx": 213.5,
+        "ly": 369.7,
+        "anchor": "middle"
+      },
+      "city_12": {
+        "x": 258.5,
+        "y": 459.7,
+        "lx": 258.5,
+        "ly": 503.7,
+        "anchor": "middle"
+      },
+      "city_13": {
+        "x": 351.5,
+        "y": 408.8,
+        "lx": 351.5,
+        "ly": 452.8,
+        "anchor": "middle"
+      },
+      "city_14": {
+        "x": 261.5,
+        "y": 295.9,
+        "lx": 261.5,
+        "ly": 339.9,
+        "anchor": "middle"
+      },
+      "city_15": {
+        "x": 488,
+        "y": 160.8,
+        "lx": 488,
+        "ly": 132.8,
+        "anchor": "middle"
+      },
+      "city_16": {
+        "x": 560.2,
+        "y": 159.3,
+        "lx": 560.2,
+        "ly": 131.3,
+        "anchor": "middle"
+      },
+      "city_17": {
+        "x": 538.8,
+        "y": 206.6,
+        "lx": 556.8,
+        "ly": 213.6,
+        "anchor": "start"
+      },
+      "city_18": {
+        "x": 626,
+        "y": 271.5,
+        "lx": 626,
+        "ly": 243.5,
+        "anchor": "middle"
+      },
+      "city_19": {
+        "x": 587,
+        "y": 344.6,
+        "lx": 605,
+        "ly": 351.6,
+        "anchor": "start"
+      },
+      "city_20": {
+        "x": 672.5,
+        "y": 333.5,
+        "lx": 672.5,
+        "ly": 377.5,
+        "anchor": "middle"
+      },
+      "city_21": {
+        "x": 681.7,
+        "y": 401.6,
+        "lx": 699.7,
+        "ly": 408.6,
+        "anchor": "start"
+      },
+      "city_22": {
+        "x": 521,
+        "y": 333.5,
+        "lx": 504,
+        "ly": 367.5,
+        "anchor": "end"
+      },
+      "city_23": {
+        "x": 477.5,
+        "y": 413.2,
+        "lx": 459.5,
+        "ly": 420.2,
+        "anchor": "end"
+      },
+      "city_24": {
+        "x": 488,
+        "y": 473,
+        "lx": 506,
+        "ly": 480,
+        "anchor": "start"
+      },
+      "city_25": {
+        "x": 509,
+        "y": 539.4,
+        "lx": 509,
+        "ly": 583.4,
+        "anchor": "middle"
+      },
+      "city_26": {
+        "x": 590,
+        "y": 422.1,
+        "lx": 572,
+        "ly": 429.1,
+        "anchor": "end"
+      },
+      "city_27": {
+        "x": 588.5,
+        "y": 535,
+        "lx": 588.5,
+        "ly": 579,
+        "anchor": "middle"
+      },
+      "city_28": {
+        "x": 629.9,
+        "y": 458.4,
+        "lx": 607.9,
+        "ly": 506.4,
+        "anchor": "end"
+      },
+      "city_29": {
+        "x": 695,
+        "y": 262.6,
+        "lx": 695,
+        "ly": 188.6,
+        "anchor": "middle"
+      },
+      "city_30": {
+        "x": 756.5,
+        "y": 249.4,
+        "lx": 756.5,
+        "ly": 221.4,
+        "anchor": "middle"
+      },
+      "city_31": {
+        "x": 738.9,
+        "y": 303.3,
+        "lx": 721.9,
+        "ly": 281.3,
+        "anchor": "end"
+      },
+      "city_32": {
+        "x": 883.8,
+        "y": 252,
+        "lx": 883.8,
+        "ly": 224,
+        "anchor": "middle"
+      },
+      "city_33": {
+        "x": 842.5,
+        "y": 283.6,
+        "lx": 859.5,
+        "ly": 317.6,
+        "anchor": "start"
+      },
+      "city_34": {
+        "x": 809.2,
+        "y": 323.6,
+        "lx": 839.2,
+        "ly": 343.6,
+        "anchor": "start"
+      },
+      "city_35": {
+        "x": 763.8,
+        "y": 349,
+        "lx": 807.8,
+        "ly": 389,
+        "anchor": "start"
+      },
+      "city_36": {
+        "x": 681.6,
+        "y": 453.6,
+        "lx": 698.6,
+        "ly": 487.6,
+        "anchor": "start"
+      },
+      "city_37": {
+        "x": 802.4,
+        "y": 384.9,
+        "lx": 819.4,
+        "ly": 418.9,
+        "anchor": "start"
+      },
+      "city_38": {
+        "x": 756.4,
+        "y": 409.3,
+        "lx": 800.4,
+        "ly": 449.3,
+        "anchor": "start"
+      },
+      "city_39": {
+        "x": 725.3,
+        "y": 481.8,
+        "lx": 708.3,
+        "ly": 515.8,
+        "anchor": "end"
+      },
+      "city_40": {
+        "x": 713.6,
+        "y": 532.5,
+        "lx": 731.6,
+        "ly": 539.5,
+        "anchor": "start"
+      },
+      "city_41": {
+        "x": 701.9,
+        "y": 583.2,
+        "lx": 683.9,
+        "ly": 590.2,
+        "anchor": "end"
+      },
+      "city_42": {
+        "x": 737,
+        "y": 628,
+        "lx": 737,
+        "ly": 672,
+        "anchor": "middle"
+      }
+    },
+    "regionShapes": {
+      "region_1": "M46.6 118.1 L56 145.8 L56 152.8 L57.9 162.8 L163.4 176.4 L217.7 121.9 L221.4 104.2 L151.6 104.2 L76.3 104.2 L68.5 115.8 Z M122.3 277.7 L163.4 176.4 L57.9 162.8 L59.1 169 L57.5 185.2 L56 206 L51.3 236.1 L54.4 266.2 L54.4 273.1 L54.7 279.6 Z M163.4 176.4 L122.3 277.7 L178.1 318.1 L263.2 229.6 L217.7 121.9 Z M217.7 121.9 L263.2 229.6 L309.4 250.8 L403.2 194.3 L390.7 104.2 L277 104.2 L221.4 104.2 Z M436.9 228.3 L403.2 194.3 L309.4 250.8 L317.3 299.9 L433.2 311.1 Z M436.9 228.3 L433.2 311.1 L442.4 338.5 L562.8 286.6 L563.7 285.2 L561.8 266.7 L476.6 224.5 Z M442.3 342.3 L442.4 338.5 L433.2 311.1 L317.3 299.9 L296.9 360 L415.6 379 Z",
+      "region_2": "M178.1 318.1 L122.3 277.7 L54.7 279.6 L56 303.2 L62.2 328.7 L73.2 358.8 L81.1 363.4 L82.6 377.3 L90.5 391.2 L106.1 418.9 L106.6 420.7 L158.7 380.3 L178.5 319 Z M158.7 380.3 L106.6 420.7 L112.4 439.8 L132.8 449 L148.5 458.3 L156.5 470.1 L208.1 443.3 Z M213.5 445 L208.1 443.3 L156.5 470.1 L165.7 483.7 L203.3 481.4 L231.1 497.4 Z M285.2 369.3 L178.5 319 L158.7 380.3 L208.1 443.3 L213.5 445 L283.2 394.4 Z M283.2 394.4 L213.5 445 L231.1 497.4 L259.7 513.8 L305.2 513.8 L331.9 502.2 L356.9 530 L358.5 532 Z M413 455.4 L415.6 379 L296.9 360 L285.2 369.3 L283.2 394.4 L358.5 532 L370.1 546.4 Z M178.5 319 L285.2 369.3 L296.9 360 L317.3 299.9 L309.4 250.8 L263.2 229.6 L178.1 318.1 Z",
+      "region_3": "M403.2 194.3 L436.9 228.3 L476.6 224.5 L524.3 171.6 L523 109.2 L515.2 106.5 L509 104.2 L433.7 104.2 L390.7 104.2 Z M524.3 171.6 L605.3 208.2 L649.6 182.3 L666.5 160.1 L661 157.4 L645.4 159.7 L614 152.8 L584.2 157.4 L557.6 155.1 L554.4 127.3 L535.6 113.4 L523 109.2 Z M476.6 224.5 L561.8 266.7 L605.3 208.2 L524.3 171.6 Z M605.3 208.2 L561.8 266.7 L563.7 285.2 L627.2 319.1 L663.7 291.7 L649.6 182.3 Z M634.2 373.3 L627.2 319.1 L563.7 285.2 L562.8 286.6 L546.3 385 L629.1 381.8 Z M627.2 319.1 L634.2 373.3 L714.5 362.5 L717.6 344.5 L698.6 302.8 L663.7 291.7 Z M722.2 374.5 L714.5 362.5 L634.2 373.3 L629.1 381.8 L635.8 411.8 L653.1 427.5 L716.8 427.7 Z",
+      "region_4": "M442.3 342.3 L535.7 393.2 L546.3 385 L562.8 286.6 L442.4 338.5 Z M535.7 393.2 L442.3 342.3 L415.6 379 L413 455.4 L532.4 434.4 Z M554.2 478.1 L532.4 434.4 L413 455.4 L370.1 546.4 L370.4 546.7 L546.2 491.1 Z M546.2 491.1 L370.4 546.7 L386.7 567 L411.8 548.5 L429 574 L441.6 601.8 L474.5 638.8 L477.6 594.8 L490.2 580.9 L515.2 560.1 L530.9 550.8 L549.6 552.4 Z M629.1 381.8 L546.3 385 L535.7 393.2 L532.4 434.4 L554.2 478.1 L575.3 478.4 L635.8 411.8 Z M650.8 519.2 L575.3 478.4 L554.2 478.1 L546.2 491.1 L549.6 552.4 L559.1 553.2 L570.1 560.1 L587.4 564.7 L603 564.7 L598.3 539.3 L621.8 539.3 L634.4 537 L651.2 540.3 Z M635.8 411.8 L575.3 478.4 L650.8 519.2 L660.6 508.1 L653.1 427.5 Z",
+      "region_5": "M649.6 182.3 L663.7 291.7 L698.6 302.8 L728.8 270.2 L727.2 262.9 L708.1 268.5 L698.6 270.8 L698.6 259.2 L703.3 243 L708.1 224.5 L709.6 219.9 L695.5 201.4 L686.1 187.5 L672 178.2 L675.1 164.4 L666.5 160.1 Z M728.8 270.2 L781.6 287.4 L795 277.9 L820.9 212.6 L821.2 201.3 L820.9 201.4 L802.1 215.3 L786.4 229.2 L762.9 236.1 L761.3 240.7 L764.5 245.4 L750.4 254.6 L731.6 261.6 L727.2 262.9 Z M698.6 302.8 L717.6 344.5 L773.9 313.8 L781.6 287.4 L728.8 270.2 Z M820.9 212.6 L875.1 283.5 L882 280.1 L893 277.8 L904 273.1 L894.6 266.2 L888.3 259.2 L894.6 245.4 L900.9 229.2 L919.7 219.9 L922.8 213 L943.2 206 L951 199.1 L938.5 148.2 L930.6 141.2 L916.5 141.2 L904 157.4 L899.3 175.9 L893 187.5 L880.5 196.8 L864.8 196.8 L830.3 196.8 L821.2 201.3 Z M795 277.9 L840.4 315.7 L841.3 312.5 L842.9 298.6 L864.8 291.6 L872.6 284.7 L875.1 283.5 L820.9 212.6 Z M781.6 287.4 L773.9 313.8 L795.9 353.2 L820.1 355.8 L824 340.2 L838.2 324 L840.4 315.7 L795 277.9 Z M717.6 344.5 L714.5 362.5 L722.2 374.5 L770.6 380.4 L795.9 353.2 L773.9 313.8 Z",
+      "region_6": "M683.4 498.8 L722.8 437.8 L716.8 427.7 L653.1 427.5 L660.6 508.1 Z M795.9 353.2 L770.6 380.4 L801.1 438.1 L802.1 437.4 L817.8 423.6 L811.5 386.5 L809.9 375 L819.3 358.8 L820.1 355.8 Z M722.2 374.5 L716.8 427.7 L722.8 437.8 L769.9 458 L780.2 453.6 L801.1 438.1 L770.6 380.4 Z M722.8 437.8 L683.4 498.8 L731.4 509.9 L731.6 509.2 L733.1 497.6 L748.8 479.1 L769.2 458.3 L769.9 458 Z M683.4 498.8 L660.6 508.1 L650.8 519.2 L651.2 540.3 L657.9 541.6 L667.3 548.5 L673.7 550 L689.2 546.2 L694.4 554.8 L733.2 563.7 L725.3 534.6 L731.4 509.9 Z M651.3 544.8 L651.3 544.8 L667.3 548.5 L670.4 550.8 L673.7 550 L694.4 554.8 L703.3 569.4 L704.9 597.1 L710.5 612.6 L739.7 589.7 L737.8 580.9 L733.2 563.7 Z M710.5 612.6 L717.5 631.8 L731.6 668.9 L745.7 645.7 L745.7 618 L739.7 589.7 Z"
+    },
+    "linkLabels": {
+      "city_01|city_02": {
+        "x": 136.2,
+        "y": 172.9,
+        "w": 18
+      },
+      "city_01|city_04": {
+        "x": 209.2,
+        "y": 164,
+        "w": 18
+      },
+      "city_01|city_03": {
+        "x": 144.3,
+        "y": 195.4,
+        "w": 23
+      },
+      "city_02|city_03": {
+        "x": 148.1,
+        "y": 214.1,
+        "w": 23
+      },
+      "city_03|city_04": {
+        "x": 254.8,
+        "y": 209.5,
+        "w": 23
+      },
+      "city_03|city_05": {
+        "x": 283,
+        "y": 256.4,
+        "w": 23
+      },
+      "city_04|city_05": {
+        "x": 356.2,
+        "y": 222.7,
+        "w": 18
+      },
+      "city_05|city_06": {
+        "x": 433.7,
+        "y": 299.8,
+        "w": 23
+      },
+      "city_05|city_07": {
+        "x": 400.3,
+        "y": 308,
+        "w": 18
+      },
+      "city_02|city_08": {
+        "x": 101.6,
+        "y": 278.3,
+        "w": 23
+      },
+      "city_03|city_08": {
+        "x": 150.5,
+        "y": 298.1,
+        "w": 23
+      },
+      "city_03|city_14": {
+        "x": 241.7,
+        "y": 251.9,
+        "w": 18
+      },
+      "city_07|city_14": {
+        "x": 312.8,
+        "y": 313.3,
+        "w": 23
+      },
+      "city_08|city_14": {
+        "x": 182.8,
+        "y": 329.1,
+        "w": 23
+      },
+      "city_08|city_11": {
+        "x": 155.7,
+        "y": 389.5,
+        "w": 23
+      },
+      "city_08|city_09": {
+        "x": 125.3,
+        "y": 406.1,
+        "w": 18
+      },
+      "city_09|city_11": {
+        "x": 199.1,
+        "y": 431.9,
+        "w": 18
+      },
+      "city_09|city_10": {
+        "x": 151.4,
+        "y": 472.8,
+        "w": 18
+      },
+      "city_10|city_11": {
+        "x": 217.6,
+        "y": 417.9,
+        "w": 18
+      },
+      "city_10|city_12": {
+        "x": 222.5,
+        "y": 471.8,
+        "w": 23
+      },
+      "city_11|city_12": {
+        "x": 221.4,
+        "y": 439.3,
+        "w": 23
+      },
+      "city_11|city_14": {
+        "x": 214,
+        "y": 335.7,
+        "w": 23
+      },
+      "city_11|city_13": {
+        "x": 282.5,
+        "y": 403.3,
+        "w": 23
+      },
+      "city_12|city_13": {
+        "x": 305,
+        "y": 434.3,
+        "w": 23
+      },
+      "city_14|city_13": {
+        "x": 298.7,
+        "y": 358.6,
+        "w": 23
+      },
+      "city_07|city_13": {
+        "x": 357.8,
+        "y": 369.7,
+        "w": 23
+      },
+      "city_04|city_15": {
+        "x": 400.3,
+        "y": 173,
+        "w": 23
+      },
+      "city_04|city_17": {
+        "x": 425.7,
+        "y": 195.9,
+        "w": 23
+      },
+      "city_05|city_17": {
+        "x": 453.9,
+        "y": 242.7,
+        "w": 23
+      },
+      "city_06|city_17": {
+        "x": 519.4,
+        "y": 245.7,
+        "w": 18
+      },
+      "city_06|city_18": {
+        "x": 559.4,
+        "y": 244.3,
+        "w": 23
+      },
+      "city_15|city_16": {
+        "x": 523.7,
+        "y": 142.1,
+        "w": 18
+      },
+      "city_15|city_17": {
+        "x": 506.7,
+        "y": 191.1,
+        "w": 18
+      },
+      "city_16|city_17": {
+        "x": 521.1,
+        "y": 163.3,
+        "w": 18
+      },
+      "city_16|city_18": {
+        "x": 614.5,
+        "y": 184.7,
+        "w": 23
+      },
+      "city_17|city_18": {
+        "x": 582.4,
+        "y": 239.1,
+        "w": 18
+      },
+      "city_18|city_19": {
+        "x": 597.7,
+        "y": 303.3,
+        "w": 23
+      },
+      "city_18|city_20": {
+        "x": 634.9,
+        "y": 313.3,
+        "w": 18
+      },
+      "city_19|city_20": {
+        "x": 617.7,
+        "y": 366.8,
+        "w": 23
+      },
+      "city_20|city_21": {
+        "x": 709.1,
+        "y": 350.7,
+        "w": 18
+      },
+      "city_13|city_25": {
+        "x": 430.3,
+        "y": 474.1,
+        "w": 23
+      },
+      "city_13|city_24": {
+        "x": 419.8,
+        "y": 440.9,
+        "w": 23
+      },
+      "city_13|city_23": {
+        "x": 415.1,
+        "y": 393,
+        "w": 23
+      },
+      "city_13|city_22": {
+        "x": 408.6,
+        "y": 363.7,
+        "w": 23
+      },
+      "city_07|city_22": {
+        "x": 442.5,
+        "y": 332.1,
+        "w": 23
+      },
+      "city_06|city_22": {
+        "x": 486.6,
+        "y": 319.4,
+        "w": 18
+      },
+      "city_18|city_22": {
+        "x": 575.1,
+        "y": 262.1,
+        "w": 18
+      },
+      "city_19|city_22": {
+        "x": 554,
+        "y": 339.1,
+        "w": 18
+      },
+      "city_19|city_26": {
+        "x": 598.5,
+        "y": 383,
+        "w": 18
+      },
+      "city_22|city_23": {
+        "x": 515,
+        "y": 382,
+        "w": 18
+      },
+      "city_23|city_24": {
+        "x": 449.3,
+        "y": 449,
+        "w": 18
+      },
+      "city_24|city_25": {
+        "x": 473.7,
+        "y": 514,
+        "w": 18
+      },
+      "city_22|city_26": {
+        "x": 555.5,
+        "y": 377.8,
+        "w": 23
+      },
+      "city_23|city_26": {
+        "x": 535.2,
+        "y": 399.7,
+        "w": 23
+      },
+      "city_24|city_26": {
+        "x": 539,
+        "y": 447.6,
+        "w": 23
+      },
+      "city_24|city_27": {
+        "x": 532.2,
+        "y": 500.3,
+        "w": 23
+      },
+      "city_25|city_27": {
+        "x": 548.8,
+        "y": 537.2,
+        "w": 18
+      },
+      "city_26|city_27": {
+        "x": 589.3,
+        "y": 478.6,
+        "w": 18
+      },
+      "city_26|city_28": {
+        "x": 597.8,
+        "y": 453.6,
+        "w": 18
+      },
+      "city_27|city_28": {
+        "x": 625,
+        "y": 505.3,
+        "w": 23
+      },
+      "city_16|city_29": {
+        "x": 648.3,
+        "y": 184,
+        "w": 23
+      },
+      "city_18|city_29": {
+        "x": 639,
+        "y": 296,
+        "w": 18
+      },
+      "city_20|city_29": {
+        "x": 666.6,
+        "y": 292.6,
+        "w": 18
+      },
+      "city_20|city_31": {
+        "x": 705.7,
+        "y": 318.4,
+        "w": 18
+      },
+      "city_29|city_30": {
+        "x": 718.6,
+        "y": 222.8,
+        "w": 18
+      },
+      "city_29|city_31": {
+        "x": 704.7,
+        "y": 296.1,
+        "w": 18
+      },
+      "city_30|city_33": {
+        "x": 803.2,
+        "y": 257.2,
+        "w": 18
+      },
+      "city_30|city_31": {
+        "x": 772.4,
+        "y": 284.4,
+        "w": 18
+      },
+      "city_31|city_35": {
+        "x": 728.5,
+        "y": 338.6,
+        "w": 18
+      },
+      "city_32|city_33": {
+        "x": 878.9,
+        "y": 288.4,
+        "w": 18
+      },
+      "city_33|city_34": {
+        "x": 799.7,
+        "y": 281.8,
+        "w": 18
+      },
+      "city_34|city_35": {
+        "x": 772.6,
+        "y": 305.1,
+        "w": 18
+      },
+      "city_27|city_40": {
+        "x": 651.4,
+        "y": 551.7,
+        "w": 23
+      },
+      "city_28|city_40": {
+        "x": 659.3,
+        "y": 529.8,
+        "w": 18
+      },
+      "city_28|city_36": {
+        "x": 658.2,
+        "y": 481.9,
+        "w": 18
+      },
+      "city_19|city_36": {
+        "x": 634.3,
+        "y": 399.1,
+        "w": 23
+      },
+      "city_21|city_36": {
+        "x": 715.6,
+        "y": 427.7,
+        "w": 18
+      },
+      "city_20|city_38": {
+        "x": 717.5,
+        "y": 398.4,
+        "w": 23
+      },
+      "city_31|city_38": {
+        "x": 729.9,
+        "y": 359.2,
+        "w": 18
+      },
+      "city_35|city_37": {
+        "x": 798.5,
+        "y": 345.8,
+        "w": 18
+      },
+      "city_37|city_38": {
+        "x": 757.9,
+        "y": 370,
+        "w": 18
+      },
+      "city_36|city_38": {
+        "x": 742,
+        "y": 429.4,
+        "w": 18
+      },
+      "city_36|city_39": {
+        "x": 684.1,
+        "y": 486.2,
+        "w": 18
+      },
+      "city_38|city_39": {
+        "x": 766.7,
+        "y": 430.9,
+        "w": 18
+      },
+      "city_39|city_40": {
+        "x": 753.3,
+        "y": 511.8,
+        "w": 18
+      },
+      "city_40|city_41": {
+        "x": 740.9,
+        "y": 565.5,
+        "w": 18
+      },
+      "city_41|city_42": {
+        "x": 699,
+        "y": 621.6,
+        "w": 18
+      }
+    }
+  }
+}

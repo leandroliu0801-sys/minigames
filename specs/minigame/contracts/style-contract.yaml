@@ -1,0 +1,210 @@
+schema_version: 1
+project_id: minigame
+status: approved
+# 状态说明：draft（本次输出，待用户/S2 评审）→ 2026-12-23 S2 通过（用户「S2 结论：通过」）后评审转 approved。
+# 本契约不另立主题色板：两套主题的色值真源是 themes/<themeId>/manifest.json 的 tokens。
+# 下文 colors.* 是 cat_patisserie（默认主题）的展开值；classic_grid 的对应值见 colors.classic_grid。
+# 运行时（S2 theme/ 运行时）从 tokens 读取并用与 CSS color-mix(in srgb, A p%, B) 相同的语义派生所有中间色。
+
+platform:
+  target: wechat-minigame-canvas
+  orientation: portrait
+  aspect_ratio: "9:16"
+  # 逻辑像素基准（wx.getWindowInfo 的 windowWidth × windowHeight），dpr 2~3，Canvas 按 dpr 放大绘制
+  reference_size: [375, 812]
+  adaptation_sizes:
+    - [375, 812]
+    - [390, 844]
+    - [393, 852]
+    - [430, 932]
+  safe_area:
+    # iPhone X 基准；运行时必须用 wx.getWindowInfo().safeArea 动态计算 safeTop / safeBottom
+    top: 44
+    right: 14
+    bottom: 34
+    left: 14
+  constraints:
+    - 无 DOM / CSS / WXML / web-view，全部用 Canvas 2D 绘制
+    - 主包 ≤ 4MB，总包 ≤ 30MB；每款玩法一个分包（S5 起）
+    - 联机与用户走微信云开发（wx.cloud 无需备案域名）
+  layout_regions:
+    top_status_reserved: "safeTop（避让胶囊/刘海）"
+    content: "自上而下单列；大厅与加载页一屏放下不滚动；玩法胶囊可横向滑动（S4 起）"
+    bottom_home_reserved: "safeBottom（避让 Home 条）"
+    floating: ["theme-fab 左下（bottom = availBottom - 10）", "me-fab 右下（bottom = availBottom - 10）"]
+
+visual:
+  theme: "喵喵甜品屋（软萌烘焙手绘，默认）/ 经典主题（复古奇幻印刷）"
+  keywords:
+    - 奶油渐变底
+    - 点阵纹理（主色 5% 透明度，20px 间距，半径 1.4px）
+    - 圆角胶囊
+    - 硬边贴地投影 + 大模糊柔光（双层阴影）
+    - 手绘水彩小动物
+    - 糖果色点缀
+    - 高对比主按钮
+  mood: "温暖、治愈、轻松，像翻开一本烘焙手账；经典主题转为复古、雅致、印刷感"
+  complexity: medium
+  materials:
+    - 奶油纸面（surface #FFFDF9）
+    - 糖果亮面按钮（主色渐变）
+    - 白描边贴纸（头像/小封面，2px surface 描边）
+    - 奶油橘小猫水彩（加载页插画）
+  lighting:
+    direction: top-left
+    softness: medium
+    shadow_language: "0 Ypx 0 硬边贴地影（color-mix(textMuted 16~22%, transparent)）+ 0 8~12px 16~24px 柔光（color-mix(text 10%, transparent)）"
+
+colors:
+  # ★ cat_patisserie 展开值
+  primary: "#FF8FA3"
+  secondary: "#FFE9D6"
+  accent: "#FFC857"
+  background: "#FFF4E8"
+  surface: "#FFFDF9"
+  surface_alt: "#FFF1E3"
+  text: "#5B4636"
+  text_muted: "#9C8878"
+  on_primary: "#FFFFFF"
+  success: "#7BC47F"
+  warning: "#F6B26B"
+  danger: "#F28B82"
+  reward: "#FFC857"
+  disabled: "color-mix(textMuted 16%, surface) ≈ #EBE3DA"
+  border_card: "color-mix(textMuted 20%, surface) ≈ #EDE0D6"
+  border_input: "color-mix(textMuted 24%, surface) ≈ #E9DBD1"
+  # ★ classic_grid 展开值（S2 起由主题运行时切换）
+  classic_grid:
+    primary: "#a93c2c"
+    secondary: "#b06a33"
+    accent: "#b06a33"
+    background: "#f1e3c4"
+    surface: "#fbf3df"
+    surface_alt: "#ecdcb9"
+    text: "#33261a"
+    text_muted: "#8f7a5e"
+    on_primary: "#fff2d8"
+    success: "#3f7d4f"
+    warning: "#c9983a"
+    danger: "#b0402f"
+  contrast_rules:
+    - "正文 text 叠 surface ≥ 7:1；次要文案 textMuted 叠 surface ≥ 3.5:1 且字号 ≥ 10.5 粗体"
+    - "主按钮 onPrimary 叠 primary 由底部硬影 color-mix(primary 72%, black) 加深轮廓，保证可点感"
+  gradient:
+    cat_patisserie_bg: "linear-gradient(160deg, #FFF7EC 0%, #FFE6EE 55%, #FFE9D6 100%)"
+    classic_grid_bg: "linear-gradient(172deg, #f6ead0 0%, #f0e1c0 48%, #e7d4ad 100%)"
+
+typography:
+  language: zh-CN
+  families:
+    display_cat_patisserie: '"YouYuan", "Yuanti SC", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif'
+    body_cat_patisserie: '"PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei", sans-serif'
+    display_classic_grid: '"KaiTi", "STKaiti", "Kaiti SC", "Noto Serif SC", serif'
+    body_classic_grid: '"Noto Serif SC", "Songti SC", "STSong", "SimSun", serif'
+  title: {size: 34, weight: 800}        # 加载页主标题
+  card_title: {size: 20, weight: 800}   # 主卡片标题（网页窄屏 19，小游戏统一 20）
+  section: {size: 16, weight: 800}      # 分区标题「今天想开哪一局？」
+  body_strong: {size: 14.5, weight: 700}
+  body: {size: 13, weight: 400}
+  caption: {size: 10.5, weight: 700}
+  micro: {size: 9.5, weight: 800}       # 徽标 / 角标 / 风格 tag
+  number: {size: 12, weight: 800}       # 房号 / 百分比
+  button: {size: 14, weight: 800}
+  min_readable: 9
+  rules:
+    - "所有文本单行超宽用省略号截断；胶囊副标题仅 1 行"
+    - "文字不直接压在插画细节上；复杂背景先垫 surface 胶囊/卡片"
+    - "数字（房号、分数、百分比）统一 800 字重，避免细体在彩色底上发虚"
+
+geometry:
+  radius:
+    small: 12
+    medium: 18
+    large: 26
+    card: 32
+    mini_card: 20
+    chip: 16
+    pill: 999
+  stroke:
+    hairline: 1
+    thin: 1.5
+    regular: 2
+    strong: 2.5
+  button_height:
+    small: 34
+    primary: 38
+    ghost: 38
+    fab: 42
+  icon_size:
+    inline: 12
+    control: 14
+    section: 16
+    hero: 17
+  hit_target_min: 44          # 触控热区：视觉 34~42 的控件，可点区域扩到 ≥44×44，相邻间距 ≥8
+  spacing_scale: [4, 6, 8, 10, 12, 14, 16, 20]
+  page_padding_x: 14
+
+effects:
+  shadow: "硬影 0 2~4px 0 color-mix(textMuted 16~22%, transparent) + 柔光 0 8~12px 16~24px color-mix(text 10%, transparent)；浮标用 0 6px 18px color-mix(text 24%, transparent)"
+  highlight: "主按钮 background: linear-gradient(180deg, color-mix(primary 78%, #fff), primary)；文字 onPrimary"
+  selected: "描边 primary 2px + 底色 color-mix(primary 10%, surface) + 硬影 rgba(primary, 0.45)（玩法胶囊选中态）"
+  disabled: "底色 color-mix(textMuted 16%, surface) + 文字 textMuted + 无投影"
+  pressed: "整体下移 2px 并去掉硬影（模拟按下去）"
+  toast: "底部居中胶囊 toast，scrim 不遮全屏；1.8s 自动消失"
+
+tokens:
+  color:
+    action-primary: "#FF8FA3"
+    action-primary-top: "color-mix(primary 78%, #ffffff)"
+    action-primary-shadow: "color-mix(primary 72%, #000000)"
+    action-ghost-bg: "#FFFDF9"
+    action-ghost-border: "color-mix(textMuted 26%, surface)"
+    action-danger: "#F28B82"
+    surface-panel: "#FFFDF9"
+    surface-alt: "#FFF1E3"
+    text-primary: "#5B4636"
+    text-muted: "#9C8878"
+    text-on-primary: "#FFFFFF"
+    border-hairline: "color-mix(textMuted 22%, surface)"
+    border-card: "color-mix(textMuted 20%, surface)"
+    chip-selected-bg: "color-mix(primary 10%, surface)"
+    tag-primary-bg: "color-mix(primary 16%, surface)"
+    tag-primary-text: "color-mix(primary 82%, #000000)"
+    overlay-scrim: "rgba(91, 70, 54, 0.45)"
+    accent-soft: "color-mix(accent 70%, text)"
+  spacing:
+    xs: 4
+    sm: 6
+    md: 10
+    lg: 14
+    xl: 20
+  motion:
+    fast-ms: 120
+    normal-ms: 220
+    loading-tick-ms: 16
+    toast-ms: 1800
+    sheet-in-ms: 220
+    fab-press-scale: 0.95
+  z:
+    content: 1
+    fab: 30
+    sheet-scrim: 50
+    sheet: 51
+    toast: 80
+  loading_stage_copy:
+    dressing: "小厨师正在系围裙…"
+    recipe: "喵喵厨师正在挑选食谱…"
+    cooking: "喵喵厨师正在烹饪美味…"
+    plating: "正在摆盘装饰…"
+    serving: "马上就好，热腾腾上桌啦…"
+
+consistency_rules:
+  - "所有组件颜色 / 圆角 / 描边 / 阴影只能由主题 tokens 派生（mix() / alpha() 语义与 CSS color-mix 一致）；禁止在组件里写死主题外色值。"
+  - "插画专属调色板（猫橘 #F8A85E、猫橘暗 #E28A44、奶油 #FFEBD6、耳内粉 #FFC4D0、墨棕 #5B3A29）是加载页插画的固定配方，S2 起随主题替换为经典主题插画色。"
+  - "网页版已有界面（大厅 / 房间 / 对局 / 结算）按 apps/web/src/platform/platform.css 数值复刻；小游戏新增界面（加载页等）复用同一套胶囊 / 圆角 / 双层投影语言。"
+  - "一个页面只有一个主操作：主色实心渐变 + 硬影；次操作为白底描边 ghost；并排时主操作宽 ≥ 次操作 × 1.25（开一局 : 玩法速览 = 1.25 : 1）。"
+  - "触控热区 ≥ 44×44，相邻可点元素间距 ≥ 8；视觉小于 44 的控件必须外扩热区。"
+  - "切换主题必须一次性重绘全部可见界面（加载页 / 大厅 / 房间 / 对局 / 结算）；任何页面不得缓存写死主题色。"
+  - "所有可见平台文案取自 apps/web/src/platform/i18n.ts 同一套 key；玩法文案取自主题 pack 的 vocabulary / brand，不新造硬编码文案。"
+  - "不使用外部 IP 角色、受保护商标、未授权字体图片；插画为原创 Canvas 矢量或自家 themes/ 资产。"
+  - "页面批准后若修改本契约，依赖的页面与组件标记为 stale，不得静默覆盖。"

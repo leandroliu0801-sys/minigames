@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>经典电网 · 可点击高保真 UI 原型（设计稿）</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="mobile-bar"><span>经典电网 · 高保真原型</span><button type="button" onclick="document.body.classList.toggle('show-guide')">导览</button></div>
+<div class="stage">
+  <aside class="guide">
+    <div class="guide-top">
+      <span class="guide-badge">高保真 UI 原型 · 纯设计稿</span>
+      <button class="guide-focus" type="button" onclick="document.body.classList.toggle('focus')">专注看原型</button>
+    </div>
+    <h1><span class="guide-logo" id="guide-logo"></span>经典电网</h1>
+    <p class="guide-sub">grid_core 玩法内核 · 首发主题《经典电网》<br>2～4 人 · 原版规则 · 375×812 竖屏<br>无后端 · 本地演示引擎（其余座位托管代打）</p>
+    <div class="guide-swatches" aria-label="主题色板">
+      <i style="background:#1d383a" title="深青绿机身 #1d383a"></i>
+      <i style="background:#f1e3c4" title="羊皮纸 #f1e3c4"></i>
+      <i style="background:#b06a33" title="铜 #b06a33"></i>
+      <i style="background:#c9983a" title="黄铜 #c9983a"></i>
+      <i style="background:#a93c2c" title="蜡封红 #a93c2c"></i>
+      <i style="background:#3d7a66" title="铜绿 #3d7a66"></i>
+    </div>
+
+    <div class="guide-actions">
+      <button type="button" onclick="Proto.newGame(3)">① 3 人局（你 + 2 托管）</button>
+      <button type="button" onclick="Proto.newGame(2)">② 2 人局（你 + 1 托管）</button>
+      <button type="button" onclick="Proto.newGame(4)">③ 4 人局（你 + 3 托管）</button>
+      <div class="ga-sep"></div>
+      <button type="button" onclick="Proto.demoResult(3)">④ 预览结算页（3 人全托管）</button>
+      <button type="button" onclick="Proto.demoNominate()">⑤ 弹窗：提名电厂</button>
+      <button type="button" onclick="Proto.demoBid()">⑥ 弹窗：出价</button>
+      <button type="button" onclick="Proto.demoDiscardPlant()">⑦ 弹窗：弃置电厂</button>
+      <button type="button" onclick="Proto.demoDiscardFuel()">⑧ 弹窗：退回燃料</button>
+      <button type="button" onclick="Proto.demoCity()">⑨ 弹窗：城市建造</button>
+      <button type="button" onclick="Proto.demoPower()">⑩ 弹窗：发电结算</button>
+      <button type="button" onclick="Proto.demoRules()">⑪ 规则速览与对局记录</button>
+    </div>
+
+    <div class="guide-tips">
+      <h3>建议体验路径</h3>
+      <ol>
+        <li>点「① 3 人局」：轮到你时底部弹出「提名并开价」，选电厂 → 加减开价 → 确认。</li>
+        <li>对手托管加价；轮到你时底部变成「出价 / 放弃出价」。</li>
+        <li>采购燃料：在「燃料」页签点某种燃料右侧「买」，用 − / + 调数量，看价格阶梯与储存条。</li>
+        <li>铺设城市：自动切到「地图」，点绿色虚线圈城市 → 看建筑位 + 最短路连接费 → 确认建造（可连续建）。</li>
+        <li>发电结算：自动切到「公司」，勾选要运行的电厂，看「可供 / 实际供电 / 收入」后确认。</li>
+        <li>顶栏「规则」随时看规则速览与对局记录；地图可用 − / + 缩放（100%～300%），放大后按住拖动（或滚动）浏览全图。</li>
+        <li>任何阶段都可以先收起底部抽屉、切到「地图」看区域与管道费用算钱，底部按钮或切回对应页签可继续刚才的决定。</li>
+        <li>想直接看结局：点「④ 预览结算页」。</li>
+      </ol>
+    </div>
+
+    <p class="guide-note">* 手绘水彩桌游风（羊皮纸 + 铜/黄铜框 + 深青绿机身 + 蜡封红主按钮），对齐概念图。仅确认视觉与交互，不是产品代码；无 emoji，插画与图标均为内联 SVG。规则见 docs/games/grid-core/，主题见 docs/design/theme-grid-classic.md。</p>
+  </aside>
+
+  <div class="phone" id="phone" aria-label="经典电网原型"></div>
+</div>
+
+<button class="guide-fab" type="button" onclick="(function(b){ if (matchMedia('(max-width: 980px)').matches) b.classList.toggle('show-guide'); else b.classList.toggle('focus'); })(document.body)">导览</button>
+
+<script src="data.js"></script>
+<script src="art.js"></script>
+<script>document.addEventListener('DOMContentLoaded', function () { var el = document.getElementById('guide-logo'); if (el) el.innerHTML = Art.logo(); });</script>
+<script src="app.js"></script>
+</body>
+</html>

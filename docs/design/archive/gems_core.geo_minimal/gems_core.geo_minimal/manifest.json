@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "skinId": "gems_core.geo_minimal",
+  "gameId": "gems_core",
+  "version": "1.0.0",
+  "name": "几何小星球",
+  "tagline": "用简单形状，搭建你的小宇宙",
+  "styleTag": "flat-cute",
+  "rarity": "standard",
+  "price": {
+    "type": "free"
+  },
+  "preview": {
+    "cover": "preview/cover.svg",
+    "screenshots": [
+      "preview/cover.svg"
+    ]
+  },
+  "vocabulary": {
+    "gameTitle": "几何小星球",
+    "scoreUnit": "能量星",
+    "tiers": [
+      "小行星",
+      "卫星",
+      "主星"
+    ],
+    "patronTitle": "星际观察员",
+    "terms": {
+      "card": "星球卡",
+      "bonus": "引力加成",
+      "bank": "星港",
+      "deck": "星云",
+      "reservedArea": "轨道",
+      "patron": "观察员",
+      "take": "采集",
+      "buy": "建造",
+      "reserve": "锁定",
+      "discard": "归还"
+    },
+    "resources": {
+      "res_1": {
+        "label": "云朵",
+        "short": "云"
+      },
+      "res_2": {
+        "label": "水滴",
+        "short": "水"
+      },
+      "res_3": {
+        "label": "嫩芽",
+        "short": "芽"
+      },
+      "res_4": {
+        "label": "火花",
+        "short": "火"
+      },
+      "res_5": {
+        "label": "岩晶",
+        "short": "岩"
+      },
+      "wild": {
+        "label": "星核",
+        "short": "核"
+      }
+    },
+    "cardNamePattern": "{tier}·{resource}",
+    "phrases": {
+      "goldGained": "，还获得 1 枚{resource}"
+    },
+    "ui": {
+      "lobby.meta": "2-4 位星舰长 · 约 25 分钟 · 轻策略",
+      "lobby.section": "今天想探索哪一局？",
+      "room.waiting": "等伙伴登舰，一起点亮小宇宙～",
+      "game.turnMe": "轮到你啦，要采集点什么？",
+      "game.turnOther": "{player} 的回合",
+      "game.turnDiscard": "资源太多啦，请归还 {count} 份",
+      "game.turnPatron": "有 {count} 位观察员同时发来认可，选择 1 位吧",
+      "game.finalBanner": "终局倒计时：{player} 已收集 {score} {scoreUnit}，本轮结束后结算！",
+      "game.autoPill": "自动驾驶已接管～",
+      "game.autoReturn": "点我回来",
+      "game.selectedPrefix": "已选：",
+      "game.btnTake": "采集！",
+      "game.btnReserve": "锁定到轨道",
+      "game.btnBuy": "建造它！",
+      "game.cannotAfford": "资源还差 {n} 份，再去采集一点吧",
+      "game.reservedFull": "轨道已满（3/3）",
+      "game.slotEmpty": "空",
+      "game.deck": "星云",
+      "game.deckLeft": "余 {n}",
+      "game.deckEmpty": "空",
+      "game.strip.patron": "观察员",
+      "game.assets.score": "能量星",
+      "game.assets.hand": "资源",
+      "game.assets.bonus": "引力",
+      "game.assets.none": "暂无",
+      "game.assets.reserved": "轨道",
+      "game.opp.cards": "星球 {n}",
+      "game.opp.reserved": "锁定 {n}",
+      "game.sheet.cost": "原价资源",
+      "game.sheet.pay": "你的引力加成",
+      "game.sheet.need": "需要 {need} = 实付 {pay}",
+      "game.sheet.have": "你有 {have}，缺 {need}",
+      "game.sheet.enough": "资源充足",
+      "game.sheet.insufficient": "资源不足（还差 {n} 份）",
+      "game.sheet.reserved": "已在你的轨道",
+      "game.sheet.bonusFrom": "引力 {resource} +1",
+      "game.sheet.originBoard": "星港明牌",
+      "game.sheet.originReserved": "来自轨道",
+      "game.sheet.originDeck": "星云抽出",
+      "game.discard.title": "资源太多啦（{have}/10），请归还 {n} 份",
+      "game.discard.confirm": "归还这些",
+      "game.discard.left": "还需归还 {n} 份",
+      "game.patron.title": "有 {count} 位观察员同时发来认可！",
+      "game.patron.sub": "先回应哪一位？（本回合只能选 1 位）",
+      "game.patron.claim": "回应这位",
+      "game.blind.title": "从「{tier}」星云里锁定 1 张神秘星球卡？",
+      "game.blind.desc": "只有你能看到它的卡面；其他人只知道你锁定了一张",
+      "game.blind.ok": "抽取并锁定",
+      "game.log.title": "探索记录",
+      "game.rules.title": "玩法速览 · {title}",
+      "game.rules.body": "1. 轮到你时四选一：采集 3 种不同资源；同一种拿 2 个（星港至少 4 个）；锁定 1 张星球卡并附赠 1 枚星核；或建造一张资源够的星球卡。\n2. 建造星球卡会永久提供 1 份引力加成，之后建造同类卡可抵扣 1 份；星核可 1:1 抵任何缺的资源。\n3. 手头资源（含星核）超过 10 份时，要归还多余的再结束回合。\n4. 引力加成满足观察员的要求时，会自动获得 1 位观察员的认可；同时满足多位时只能选 1 位。\n5. 任意玩家达到目标能量星后触发终局倒计时，本轮所有人走完后结算：星多者胜，同星时星球卡更少者胜。",
+      "game.exit.title": "要离开星港吗？",
+      "game.exit.body": "离开后本局仍会继续，由自动驾驶帮你操作",
+      "game.exit.leave": "离开",
+      "game.patron.req": "需要 {resources}",
+      "game.patron.points": "+{points} {scoreUnit}",
+      "game.result.title": "探索完成！",
+      "game.result.sub": "本局能量星结算",
+      "game.result.again": "再来一局",
+      "game.result.back": "返回大厅",
+      "game.result.cards": "星球卡 {cards} 张",
+      "game.result.patrons": "观察员 {patrons} 位",
+      "game.turnTimer": "思考中…",
+      "game.round": "第 {round} 轮",
+      "game.ruleHint": "点星港资源采集，或点卡牌查看详情",
+      "game.patron.none": "还没有观察员回应",
+      "game.you": "你"
+    }
+  },
+  "logTemplates": {
+    "TAKE_RESOURCES": "{player} 采集了 {resources}",
+    "RESERVE_CARD.board": "{player} 把「{cardName}」锁定到了轨道{goldNote}",
+    "RESERVE_CARD.deck": "{player} 从{tier}星云里锁定了一张神秘星球卡{goldNote}",
+    "BUY_CARD": "{player} 建造了「{cardName}」{pointsNote}",
+    "DISCARD_RESOURCES": "{player} 把 {resources} 归还到了星港",
+    "CLAIM_PATRON": "{player} 获得了{patronName}的认可！{pointsNote}",
+    "FINAL_ROUND": "终局倒计时：{player} 已收集 {score} 能量星，本轮结束后结算",
+    "GAME_OVER": "探索完成！正在结算能量星…",
+    "PROMPT_DISCARD": "资源太多啦，请归还 {count} 份",
+    "PROMPT_PATRON": "有 {count} 位观察员同时发来认可，选择 1 位吧"
+  },
+  "tokens": {
+    "color": {
+      "bg": "#F4F7FB",
+      "bgGradient": "linear-gradient(160deg, #F8FAFF 0%, #EEF3FF 60%, #E9F7F4 100%)",
+      "surface": "#FFFFFF",
+      "surfaceAlt": "#F1F5FB",
+      "text": "#2F3B52",
+      "textMuted": "#7C8AA0",
+      "primary": "#6C8CFF",
+      "onPrimary": "#FFFFFF",
+      "accent": "#FFC94D",
+      "success": "#4CC38A",
+      "warning": "#F5A623",
+      "danger": "#E5645B",
+      "resource": {
+        "res_1": {
+          "main": "#E8EEF7",
+          "soft": "#F4F7FC"
+        },
+        "res_2": {
+          "main": "#5B8DEF",
+          "soft": "#E8F0FF"
+        },
+        "res_3": {
+          "main": "#5FC98D",
+          "soft": "#E6F7EE"
+        },
+        "res_4": {
+          "main": "#FF7A6B",
+          "soft": "#FFECE9"
+        },
+        "res_5": {
+          "main": "#6B7280",
+          "soft": "#EEF0F4"
+        },
+        "wild": {
+          "main": "#FFC94D",
+          "soft": "#FFF6DF"
+        }
+      }
+    },
+    "font": {
+      "display": "\"HarmonyOS Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+      "body": "\"HarmonyOS Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+    },
+    "radius": {
+      "sm": "8px",
+      "md": "12px",
+      "lg": "16px",
+      "pill": "999px"
+    },
+    "shadow": {
+      "card": "0 1px 2px rgba(47, 59, 82, .08)",
+      "float": "0 6px 18px rgba(108, 140, 255, .18)",
+      "pop": "0 10px 28px rgba(47, 59, 82, .16)"
+    },
+    "border": {
+      "card": "1.5px solid #D9E1EE",
+      "cardAffordable": "2px solid #4CC38A",
+      "cardGold": "2px dashed #F0B43C"
+    },
+    "motion": {
+      "fast": "100ms linear",
+      "normal": "180ms ease-out"
+    }
+  },
+  "assets": {
+    "logo": "assets/brand/logo.svg",
+    "background": "assets/bg/table.svg",
+    "resourceIcons": {
+      "res_1": "assets/resources/res_1.svg",
+      "res_2": "assets/resources/res_2.svg",
+      "res_3": "assets/resources/res_3.svg",
+      "res_4": "assets/resources/res_4.svg",
+      "res_5": "assets/resources/res_5.svg",
+      "wild": "assets/resources/wild.svg"
+    },
+    "resourceChips": {
+      "res_1": "assets/chips/res_1.svg",
+      "res_2": "assets/chips/res_2.svg",
+      "res_3": "assets/chips/res_3.svg",
+      "res_4": "assets/chips/res_4.svg",
+      "res_5": "assets/chips/res_5.svg",
+      "wild": "assets/chips/wild.svg"
+    },
+    "cardFrames": {
+      "tier_1": "assets/cards/frames/tier_1.svg",
+      "tier_2": "assets/cards/frames/tier_2.svg",
+      "tier_3": "assets/cards/frames/tier_3.svg"
+    },
+    "cardBacks": {
+      "tier_1": "assets/cards/backs/tier_1.svg",
+      "tier_2": "assets/cards/backs/tier_2.svg",
+      "tier_3": "assets/cards/backs/tier_3.svg"
+    },
+    "cardArtByTier": {
+      "tier_1": "assets/cards/art/tier_1.svg",
+      "tier_2": "assets/cards/art/tier_2.svg",
+      "tier_3": "assets/cards/art/tier_3.svg"
+    },
+    "patronPortrait": "assets/patrons/default.svg",
+    "decor": {
+      "emptySlot": "assets/decor/empty-slot.svg",
+      "star": "assets/decor/star.svg",
+      "victory": "assets/decor/victory.svg"
+    }
+  }
+}

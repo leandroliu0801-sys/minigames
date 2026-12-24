@@ -1,0 +1,38 @@
+{
+  "name": "boardgame-hub",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "移动端策略桌游平台（主题优先架构）",
+  "workspaces": [
+    "packages/*",
+    "packages/games/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.json --noEmit --pretty false",
+    "dev:server": "npm run dev -w @boardgame/server",
+    "dev:web": "npm run dev -w @boardgame/web",
+    "build": "npm run build -w @boardgame/web",
+    "start": "npm run start -w @boardgame/server",
+    "start:public": "node tools/start-public.mjs",
+    "gen:themes": "node tools/gen-theme-assets.mjs",
+    "gen:avatars": "node tools/gen-avatars.mjs",
+    "theme:check": "tsx tools/theme-check.ts",
+    "vocab:check": "tsx tools/vocab-check.ts",
+    "e2e:server": "tsx tools/e2e-server.ts",
+    "e2e:grid": "tsx tools/e2e-grid.ts",
+    "e2e:habitat": "tsx tools/e2e-habitat.ts",
+    "e2e:island": "tsx tools/e2e-island.ts",
+    "build:minigame": "npm run build -w @boardgame/minigame",
+    "check:minigame": "npm run check -w @boardgame/minigame"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="360" viewBox="0 0 720 360"><rect x="6" y="6" width="708" height="348" rx="30" fill="#f1e3c4" stroke="#1d383a" stroke-width="10"/>
+     <rect x="22" y="22" width="676" height="316" rx="22" fill="none" stroke="#b06a33" stroke-width="3" opacity=".7"/>
+     <g transform="translate(46 92) scale(2.75)"><circle cx="32" cy="32" r="29" fill="#c9983a" stroke="#33261a" stroke-width="3"/>
+    <circle cx="32" cy="32" r="25.5" fill="none" stroke="#fbf3df" stroke-width="1.6" opacity=".8"/>
+    <circle cx="32" cy="32" r="22" fill="#fbf3df" stroke="#33261a" stroke-width="2.2"/>
+    <path d="M25.29 47.07 A16.5 16.5 0 0 1 15.59 30.28" fill="none" stroke="#a93c2c" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="M15.99 28.01 A16.5 16.5 0 0 1 30.85 15.54" fill="none" stroke="#e3b23c" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="M33.15 15.54 A16.5 16.5 0 0 1 48.01 28.01" fill="none" stroke="#3f7d4f" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="M48.41 30.28 A16.5 16.5 0 0 1 38.71 47.07" fill="none" stroke="#b06a33" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="M32 33 L46.5 17.5" stroke="#33261a" stroke-width="4.4" stroke-linecap="round"/>
+    <path d="M32 33 L46.5 17.5" stroke="#c45a43" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="32" cy="33" r="5" fill="#c9983a" stroke="#33261a" stroke-width="2.2"/>
+    <circle cx="30.4" cy="31.4" r="1.3" fill="#fbf3df"/></g>
+     <text x="252" y="168" font-family="'KaiTi', 'STKaiti', 'Kaiti SC', 'Noto Serif SC', serif" font-size="84" font-weight="700" fill="#33261a">电力公司</text>
+     <text x="256" y="226" font-family="'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif" font-size="25" fill="#33261a" opacity=".72">竞拍电厂、囤积燃料、点亮整张版图</text>
+     <path d="M256 252 H650" stroke="#b06a33" stroke-width="2.5" opacity=".55"/>
+     <g fill="#c9983a" stroke="#33261a" stroke-width="1.4">
+       <circle cx="46" cy="46" r="5"/><circle cx="674" cy="46" r="5"/><circle cx="46" cy="314" r="5"/><circle cx="674" cy="314" r="5"/>
+     </g></svg>

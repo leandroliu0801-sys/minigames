@@ -1,0 +1,397 @@
+{
+  "isDefault": true,
+  "gameId": "habitat_core",
+  "vocabulary": {
+    "gameTitle": "喵喵林间",
+    "scoreUnit": "绒球",
+    "terms": {
+      "token": "地形点心",
+      "zone": "点心篮",
+      "board": "花园",
+      "cell": "格子",
+      "card": "动物卡",
+      "cube": "猫咪标记",
+      "hand": "待客栏",
+      "bag": "布袋",
+      "take": "取一篮",
+      "place": "摆放",
+      "habitat": "小窝",
+      "river": "奶油河",
+      "island": "布丁岛"
+    },
+    "terrains": {
+      "terr_grey": {
+        "label": "奶油山丘",
+        "short": "山"
+      },
+      "terr_blue": {
+        "label": "蓝莓溪流",
+        "short": "溪"
+      },
+      "terr_brown": {
+        "label": "饼干树干",
+        "short": "干"
+      },
+      "terr_green": {
+        "label": "抹茶树冠",
+        "short": "冠"
+      },
+      "terr_yellow": {
+        "label": "蛋糕田野",
+        "short": "田"
+      },
+      "terr_red": {
+        "label": "草莓小屋",
+        "short": "屋"
+      }
+    },
+    "cardNames": {
+      "card_01": "布丁鼠",
+      "card_02": "奶盖兔",
+      "card_03": "抹茶雀",
+      "card_04": "蓝莓獭",
+      "card_05": "曲奇鼹",
+      "card_06": "草莓狸",
+      "card_07": "焦糖猫",
+      "card_08": "松饼獾",
+      "card_09": "慕斯鹿",
+      "card_10": "蜜桃鸽",
+      "card_11": "可可熊",
+      "card_12": "芝士狐",
+      "card_13": "糖霜羊",
+      "card_14": "棉花鹅",
+      "card_15": "玛德琳猴",
+      "card_16": "栗子松鼠",
+      "card_17": "开心果蛙",
+      "card_18": "桂花雉",
+      "card_19": "薄荷鲸",
+      "card_20": "蜂蜜獭",
+      "card_21": "奶油驼",
+      "card_22": "泡芙雀",
+      "card_23": "樱桃貂",
+      "card_24": "杏仁鹿",
+      "card_25": "燕麦獾",
+      "card_26": "星糖兔",
+      "card_27": "柠檬莺",
+      "card_28": "云雾猫",
+      "card_29": "榛果鼠",
+      "card_30": "琥珀貉",
+      "card_31": "彩糖雉",
+      "card_32": "月桂狐"
+    },
+    "ui": {
+      "lobby.meta": "{n} 人 · 约 30～45 分钟",
+      "lobby.section": "今日花园",
+      "room.waiting": "等猫猫入座…",
+      "top.round": "第 {round} 轮",
+      "top.yourTurn": "轮到你",
+      "top.waiting": "{player} 行动中",
+      "top.bagLeft": "布袋余 {n}",
+      "top.settling": "打烊结算中",
+      "phase.take": "拿取一篮地形",
+      "phase.place": "摆放地形 · 可撤回",
+      "phase.confirm": "确认放置",
+      "phase.turnEnd": "可选行动 / 结束回合",
+      "phase.gameOver": "结算",
+      "game.zoneTake": "点下方一篮拿取",
+      "game.pending": "暂存区",
+      "game.placeHint": "选顶部一枚 · 点绿格暂放（可撤回）",
+      "game.stackOn": "这里不能放哦（检查叠放规则）",
+      "game.cubePlace": "尝试放动物（找栖息地）",
+      "game.handFull": "待客栏满啦",
+      "game.bagLeft": "布袋余量",
+      "game.undo": "撤回",
+      "game.confirm": "确认放置",
+      "game.endTurn": "结束回合",
+      "game.sideRiver": "奶油河",
+      "game.sideIsland": "布丁岛",
+      "game.takeCard": "领取这张卡",
+      "game.tryCube": "尝试放动物",
+      "game.waitConfirm": "先确认放置地形，再放动物",
+      "game.rules.title": "玩法速览 · 喵喵林间",
+      "game.rules.body": "取一篮 → 暂放 → 确认 → 招待猫猫",
+      "game.log.title": "对局记录",
+      "game.exit.title": "离开花园？",
+      "game.exit.body": "进度会保留",
+      "market.title": "花园上方 · 可领养",
+      "market.canTake": "可领",
+      "hand.title": "待客栏",
+      "hand.empty": "领取的动物卡会放在这里",
+      "hand.done": "已完成",
+      "opp.title": "{player} 的花园",
+      "opp.back": "返回我的花园",
+      "opp.stats": "已放动物 / 当前得分",
+      "sheet.habitat": "需要拼出 {n} 格相邻图案",
+      "sheet.home": "动物住在爪印格",
+      "sheet.points": "分值（未放 → 全满）",
+      "sheet.paws": "需要动物方块",
+      "result.title": "打烊啦！",
+      "result.sub": "{title} · {n} 人局 · {round} 轮",
+      "result.again": "再来一局",
+      "result.back": "返回大厅",
+      "result.score": "{n} {unit}",
+      "score.tree": "树",
+      "score.mountain": "山",
+      "score.field": "田",
+      "score.building": "屋",
+      "score.water": "水",
+      "score.animal": "动物",
+      "err.STAGED_PENDING": "先确认放置地形",
+      "err.NO_HABITAT": "栖息地还没拼好",
+      "err.BAD_STACK": "这里不能叠放",
+      "err.NOT_ALL_STAGED": "3 枚都放好才能确认",
+      "sheet.title": "动物卡 · 居住条件",
+      "sheet.chip": "{terr} {h}层",
+      "sheet.chipN": "{terr} {h}层 ×{n}",
+      "sheet.redTop": "草莓小屋（顶层）",
+      "sheet.homeHint": "图中带爪印的那格",
+      "sheet.homeCell": "{terr} {h}层（爪印格）",
+      "sheet.buildingNote": "{terr} = 红片叠在 1 枚红/棕/灰片上（恰好 2 层、红在顶）；",
+      "sheet.note": "图案可旋转 6 个方向（不可翻面），爪印格随图案一起转；每格叠层高度须与角标一致。",
+      "sheet.homeRow": "动物住在哪格",
+      "sheet.pawLeft": "还差 {n} 只",
+      "sheet.pawDone": "已满员",
+      "sheet.pawNeed": "{n} 只",
+      "game.selToken": "选择{terr}",
+      "game.stagedTip": "已暂放（点花园里的暂放格可撤回）",
+      "game.stillLeft": "还剩 {n} 枚 · 点绿格暂放",
+      "game.zoneAria": "第 {n} 篮：{list}",
+      "game.zoomReset": "复位",
+      "game.exit.stay": "继续对局",
+      "game.exit.auto": "托管本局",
+      "game.exit.leave": "离开房间",
+      "game.rules.p1": "1. 每回合必做：从下方 5 篮中取一篮（恰好 3 枚），把 3 枚依次暂放到花园格上（可随时撤回重摆）；3 枚都放好后点「确认放置」才固定。可放空位，或叠放成：抹茶树冠（绿片叠在 1–2 枚饼干树干上，树干可叠树干至 2 层）、奶油山丘（灰片叠灰至 3 层）、草莓小屋（红片叠在恰好 1 枚红/棕/灰片上，2 层、红在顶；单放 1 枚红只是红片、不算小屋）。蓝莓溪流与蛋糕田野不可叠。",
+      "game.rules.p2": "2. 可选：每回合领 1 张动物卡（待客栏上限 4 张）；确认放置后可把猫咪标记放上已拼出的栖息地。卡面图案带爪印的那一格就是动物居住格——图案拼成后标记落在那一格（图案可旋转 6 向、爪印格随之旋转；树/山高度须与卡示一致，小屋须为 2 层红顶；居住格不能已有标记，其余格可与别的栖息地共用）。",
+      "game.rules.p3": "3. 标记放上后不撤回；一枚地形点心可同属多个栖息地；地形确认放置后不可再挪动。",
+      "game.rules.p4": "4. 结算：树/山高 1/2/3 = 1/3/7 分（孤山 0 分）；每片 ≥2 连蛋糕田野 5 分；草莓小屋被 ≥3 种顶层色包围每座 5 分（单放红片不计）；最长蓝莓溪流 2/3/4/5/6 = 2/5/8/11/15（之后每枚 +4）；每张动物卡按最顶端空格计分。",
+      "game.rules.p5": "5. 终局：布袋空或有人花园剩 ≤2 空格，本轮走完结算。",
+      "game.log.empty": "还没有记录",
+      "auto.banner": "托管中 · 系统会帮你行动",
+      "auto.return": "接管回来",
+      "opp.bot": "托管中",
+      "opp.meta": "第 {round} 轮 · 已放动物 {n}",
+      "opp.handEmpty": "待客栏是空的",
+      "opp.doneEmpty": "还没有完成动物卡",
+      "zone.1": "第 1 篮",
+      "zone.2": "第 2 篮",
+      "zone.3": "第 3 篮",
+      "zone.4": "第 4 篮",
+      "zone.5": "第 5 篮",
+      "reason.pouch_empty": "布袋空了",
+      "reason.board_full": "有人的花园快满啦",
+      "result.you": "我",
+      "err.NOT_YOUR_TURN": "还没轮到你哦",
+      "err.WRONG_PHASE": "现在不能这么做",
+      "err.HAND_FULL": "待客栏满啦",
+      "err.CARD_NOT_ON_MARKET": "这张卡已经被领走啦",
+      "err.NO_CUBE": "这张卡没有待放的猫咪标记了",
+      "err.PENDING_LEFT": "还有地形没确认放置",
+      "err.DEFAULT": "操作没成功，再试一次"
+    }
+  },
+  "logTemplates": {
+    "ROUND_START": "—— 第 {round} 轮 ——",
+    "TOKENS_TAKEN": "{player} 从{zone}端走了一篮{tokens}",
+    "TOKEN_PLACED": "{player} 把{token}摆在了花园里",
+    "PLACEMENT_CONFIRMED": "{player} 摆好了 {count} 枚点心",
+    "CARD_TAKEN": "{player} 接待了{cardName}",
+    "CUBE_PLACED": "{player} 的{cardName}住进了小窝",
+    "CARD_COMPLETED": "{player} 的{cardName}满员啦！",
+    "TURN_ENDED": "{player} 结束回合",
+    "ENDGAME_TRIGGERED": "{reason}，本轮结束后结算！",
+    "GAME_OVER": "打烊啦！正在结算绒球…"
+  },
+  "tokens": {
+    "color": {
+      "terrain": {
+        "terr_grey": {
+          "main": "#E3B778",
+          "soft": "#F7E9CF"
+        },
+        "terr_blue": {
+          "main": "#8E9BFF",
+          "soft": "#E4E7FF"
+        },
+        "terr_brown": {
+          "main": "#9C6B4E",
+          "soft": "#EBD9C9"
+        },
+        "terr_green": {
+          "main": "#9BD48A",
+          "soft": "#E2F1D9"
+        },
+        "terr_yellow": {
+          "main": "#FFE08A",
+          "soft": "#FFF4D2"
+        },
+        "terr_red": {
+          "main": "#FF7A93",
+          "soft": "#FFE1E7"
+        }
+      },
+      "player": [
+        "#F2AFC0",
+        "#F4B49B",
+        "#9CC3DD",
+        "#A6CE9B"
+      ],
+      "playerSoft": [
+        "#FDE9EE",
+        "#FDE6DD",
+        "#E3F0F8",
+        "#E4F1DF"
+      ]
+    }
+  },
+  "assets": {
+    "logo": "assets/habitat_core/bitmaps/terrain/badges/terr_green.png",
+    "background": "assets/habitat_core/bg/table.svg",
+    "decor": {
+      "emptySlot": "assets/habitat_core/decor/empty-slot.svg"
+    },
+    "habitat": {
+      "terrainHexes": {
+        "terr_grey": "assets/habitat_core/bitmaps/terrain/hexes/terr_grey.png",
+        "terr_blue": "assets/habitat_core/bitmaps/terrain/hexes/terr_blue.png",
+        "terr_brown": "assets/habitat_core/bitmaps/terrain/hexes/terr_brown.png",
+        "terr_green": "assets/habitat_core/bitmaps/terrain/hexes/terr_green.png",
+        "terr_yellow": "assets/habitat_core/bitmaps/terrain/hexes/terr_yellow.png",
+        "terr_red": "assets/habitat_core/bitmaps/terrain/hexes/terr_red.png"
+      },
+      "terrainIcons": {
+        "terr_grey": "assets/habitat_core/bitmaps/terrain/badges/terr_grey.png",
+        "terr_blue": "assets/habitat_core/bitmaps/terrain/badges/terr_blue.png",
+        "terr_brown": "assets/habitat_core/bitmaps/terrain/badges/terr_brown.png",
+        "terr_green": "assets/habitat_core/bitmaps/terrain/badges/terr_green.png",
+        "terr_yellow": "assets/habitat_core/bitmaps/terrain/badges/terr_yellow.png",
+        "terr_red": "assets/habitat_core/bitmaps/terrain/badges/terr_red.png"
+      },
+      "terrainChips": {
+        "terr_grey": "assets/habitat_core/bitmaps/terrain/badges/terr_grey.png",
+        "terr_blue": "assets/habitat_core/bitmaps/terrain/badges/terr_blue.png",
+        "terr_brown": "assets/habitat_core/bitmaps/terrain/badges/terr_brown.png",
+        "terr_green": "assets/habitat_core/bitmaps/terrain/badges/terr_green.png",
+        "terr_yellow": "assets/habitat_core/bitmaps/terrain/badges/terr_yellow.png",
+        "terr_red": "assets/habitat_core/bitmaps/terrain/badges/terr_red.png"
+      },
+      "cardArtPool": {
+        "bear": "assets/habitat_core/bitmaps/cards/art/bear.png",
+        "bunny": "assets/habitat_core/bitmaps/cards/art/bunny.png",
+        "cat": "assets/habitat_core/bitmaps/cards/art/cat.png",
+        "duck": "assets/habitat_core/bitmaps/cards/art/duck.png",
+        "fox": "assets/habitat_core/bitmaps/cards/art/fox.png",
+        "hedgehog": "assets/habitat_core/bitmaps/cards/art/hedgehog.png",
+        "rabbit": "assets/habitat_core/bitmaps/cards/art/rabbit.png",
+        "squirrel": "assets/habitat_core/bitmaps/cards/art/squirrel.png"
+      },
+      "cardArtByHint": {
+        "terr_grey": "assets/habitat_core/bitmaps/cards/art/cat.png",
+        "terr_blue": "assets/habitat_core/bitmaps/cards/art/duck.png",
+        "terr_brown": "assets/habitat_core/bitmaps/cards/art/squirrel.png",
+        "terr_green": "assets/habitat_core/bitmaps/cards/art/hedgehog.png",
+        "terr_yellow": "assets/habitat_core/bitmaps/cards/art/bear.png",
+        "terr_red": "assets/habitat_core/bitmaps/cards/art/fox.png"
+      },
+      "pawIcons": {
+        "blue": "assets/habitat_core/bitmaps/paws/paw_blue.png",
+        "cream": "assets/habitat_core/bitmaps/paws/paw_cream.png",
+        "green": "assets/habitat_core/bitmaps/paws/paw_green.png",
+        "pink": "assets/habitat_core/bitmaps/paws/paw_pink.png",
+        "purple": "assets/habitat_core/bitmaps/paws/paw_purple.png",
+        "yellow": "assets/habitat_core/bitmaps/paws/paw_yellow.png"
+      },
+      "paper": {
+        "laceTop": "assets/habitat_core/bitmaps/decor/lace-top.png",
+        "tape": "assets/habitat_core/bitmaps/decor/tape-pink.png",
+        "tapeMint": "assets/habitat_core/bitmaps/decor/tape-mint.png",
+        "ribbon": "assets/habitat_core/bitmaps/decor/ribbon.png",
+        "flower": "assets/habitat_core/bitmaps/decor/flower-sprig.png",
+        "hexGarden": "assets/habitat_core/bitmaps/decor/hex-garden.png",
+        "avatar": "assets/habitat_core/bitmaps/brand/avatar-cat.png",
+        "pouch": "assets/habitat_core/bitmaps/brand/pouch.png"
+      },
+      "boardHex": "assets/habitat_core/board/boardHex.svg",
+      "cardFrame": "assets/habitat_core/cards/frame.svg",
+      "cardBack": "assets/habitat_core/cards/back.svg",
+      "cubeIcon": "assets/habitat_core/bitmaps/paws/paw_pink.png",
+      "cellNodes": {
+        "cell_A1": {
+          "x": 100.13,
+          "y": 41
+        },
+        "cell_A2": {
+          "x": 164.21,
+          "y": 41
+        },
+        "cell_A3": {
+          "x": 228.3,
+          "y": 41
+        },
+        "cell_B1": {
+          "x": 68.09,
+          "y": 96.5
+        },
+        "cell_B2": {
+          "x": 132.17,
+          "y": 96.5
+        },
+        "cell_B3": {
+          "x": 196.26,
+          "y": 96.5
+        },
+        "cell_B4": {
+          "x": 260.34,
+          "y": 96.5
+        },
+        "cell_C1": {
+          "x": 36.04,
+          "y": 152
+        },
+        "cell_C2": {
+          "x": 100.13,
+          "y": 152
+        },
+        "cell_C3": {
+          "x": 164.21,
+          "y": 152
+        },
+        "cell_C4": {
+          "x": 228.3,
+          "y": 152
+        },
+        "cell_C5": {
+          "x": 292.39,
+          "y": 152
+        },
+        "cell_D1": {
+          "x": 68.09,
+          "y": 207.5
+        },
+        "cell_D2": {
+          "x": 132.17,
+          "y": 207.5
+        },
+        "cell_D3": {
+          "x": 196.26,
+          "y": 207.5
+        },
+        "cell_D4": {
+          "x": 260.34,
+          "y": 207.5
+        },
+        "cell_E1": {
+          "x": 100.13,
+          "y": 263
+        },
+        "cell_E2": {
+          "x": 164.21,
+          "y": 263
+        },
+        "cell_E3": {
+          "x": 228.3,
+          "y": 263
+        }
+      }
+    }
+  }
+}

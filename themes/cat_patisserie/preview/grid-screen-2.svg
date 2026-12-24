@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="750" height="1334" viewBox="0 0 750 1334"><rect width="750" height="1334" fill="#5b3a5e"/>
+     <rect x="14" y="14" width="722" height="1306" rx="34" fill="#fdeef4" stroke="#f0a13c" stroke-width="4"/>
+     <text x="44" y="120" font-family="'YouYuan', 'Yuanti SC', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="52" font-weight="700" fill="#4a2f45">糖果工坊</text>
+     <text x="44" y="172" font-family="'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Microsoft YaHei', sans-serif" font-size="24" fill="#4a2f45" opacity=".7">选择要开分店的甜品镇</text>
+     <g transform="translate(30 210)">
+        <rect width="660" height="520" rx="26" fill="#fdf3e6" stroke="#4a2f45" stroke-width="5"/>
+        <path d="M60 150 C140 60 300 90 340 160 C380 230 520 220 600 300 C640 340 560 430 460 440 C360 450 260 380 170 340 C90 305 30 220 60 150 Z" fill="#c77fb0" fill-opacity=".55" stroke="#4a2f45" stroke-width="3"/>
+        <path d="M340 160 C380 230 520 220 600 300 C640 340 560 430 460 440 C420 300 380 240 340 160 Z" fill="#e0a64b" fill-opacity=".55" stroke="#4a2f45" stroke-width="3"/>
+        <circle cx="150" cy="200" r="11" fill="#fffafc" stroke="#4a2f45" stroke-width="3"/><circle cx="240" cy="260" r="11" fill="#fffafc" stroke="#4a2f45" stroke-width="3"/><circle cx="330" cy="200" r="11" fill="#fffafc" stroke="#4a2f45" stroke-width="3"/><circle cx="420" cy="300" r="11" fill="#fffafc" stroke="#4a2f45" stroke-width="3"/><circle cx="500" cy="350" r="11" fill="#fffafc" stroke="#4a2f45" stroke-width="3"/><circle cx="220" cy="350" r="11" fill="#fffafc" stroke="#4a2f45" stroke-width="3"/><circle cx="360" cy="400" r="11" fill="#fffafc" stroke="#4a2f45" stroke-width="3"/>
+        <line x1="150" y1="200" x2="240" y2="260" stroke="#4a2f45" stroke-width="3" opacity=".55"/><line x1="240" y1="260" x2="330" y2="200" stroke="#4a2f45" stroke-width="3" opacity=".55"/><line x1="330" y1="200" x2="420" y2="300" stroke="#4a2f45" stroke-width="3" opacity=".55"/><line x1="420" y1="300" x2="500" y2="350" stroke="#4a2f45" stroke-width="3" opacity=".55"/><line x1="240" y1="260" x2="220" y2="350" stroke="#4a2f45" stroke-width="3" opacity=".55"/><line x1="220" y1="350" x2="360" y2="400" stroke="#4a2f45" stroke-width="3" opacity=".55"/><line x1="420" y1="300" x2="360" y2="400" stroke="#4a2f45" stroke-width="3" opacity=".55"/>
+        <circle cx="150" cy="200" r="18" fill="#e2557f" stroke="#4a2f45" stroke-width="3"/>
+        <circle cx="420" cy="300" r="18" fill="#4f8fd6" stroke="#4a2f45" stroke-width="3"/>
+      </g></svg>

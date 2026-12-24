@@ -1,0 +1,702 @@
+#!/usr/bin/env node
+/**
+ * BoardGame Hub 小游戏版 · 主题资产管线 + 主题元数据生成（S2）
+ *
+ * 构建期（tools/build.mjs 调用）做三件事：
+ *   1) 资产物化：按 `themes/<themeId>/manifest.json` 的 `preview.cover` 与各 pack 的
+ *      `brand.preview.cover` 声明的封面，经 assets.mjs 栅格化/复制到 `src/images/`：
+ *        - 主题封面：cover_<themeId>.png
+ *        - 玩法品牌封面（个别主题为某个玩法单独声明，如经典主题的林语秘境/新大陆总督）：
+ *          cover_<themeId>_<gameId>.png
+ *      各玩法的盘面/卡牌等 pack.assets 资产由 S5 起在对应分包内用同一个 materializeAsset 物化。
+ *   2) 主题校验（theme:check 逻辑接入构建）：逐主题检查必需 token 与 pack 词汇 key；
+ *      缺失的 key 回退到默认主题（cat_patisserie）并打印告警，绝不因缺 key 让构建失败或运行时白屏。
+ *   3) 生成 `src/generated/theme-meta.ts`：把两套主题的 tokens（解析成 Canvas 可直接用的数值/结构）、
+ *      封面/资产路径、各玩法 pack 的大厅词汇（gameTitle / tagline / lobby.meta / lobby.section）
+ *      打包成可被 esbuild 打进主包的 TS 模块（运行时由 src/theme/ 消费）。
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { APP_ROOT, REPO_ROOT, SRC_IMAGES, materializeAsset } from './assets.mjs';
+
+export const THEME_IDS = ['cat_patisserie', 'classic_grid'];
+export const GAME_ORDER = ['gems_core', 'grid_core', 'habitat_core', 'island_core', 'gizmos_core'];
+
+/** 对齐 apps/web/src/platform/i18n.ts 的 skins.style.* 文案 */
+const STYLE_LABELS = {
+  'soft-cute': '软萌手绘',
+  'flat-cute': '扁平可爱',
+  plush: '毛毡质感',
+  pixel: '像素风',
+  'retro-fantasy': '复古奇幻',
+};
+
+/** 必需 token 路径（缺失 → 回退默认主题 + 告警） */
+const REQUIRED_TOKEN_PATHS = [
+  'color.bg',
+  'color.bgGradient',
+  'color.surface',
+  'color.surfaceAlt',
+  'color.text',
+  'color.textMuted',
+  'color.primary',
+  'color.onPrimary',
+  'color.accent',
+  'color.success',
+  'color.warning',
+  'color.danger',
+  'font.display',
+  'font.body',
+  'radius.sm',
+  'radius.md',
+  'radius.lg',
+  'radius.pill',
+  'shadow.card',
+  'shadow.float',
+  'shadow.pop',
+  'border.card',
+  'border.cardAffordable',
+  'border.cardGold',
+  'motion.fast',
+  'motion.normal',
+  'preview.cover',
+];
+
+/** 连默认主题都缺 key 时的最后兜底（取自 cat_patisserie 的真实 tokens，保证不白屏） */
+const HARD_FALLBACK_TOKENS = {
+  color: {
+    bg: '#FFF4E8',
+    bgGradient: 'linear-gradient(160deg, #FFF7EC 0%, #FFE6EE 55%, #FFE9D6 100%)',
+    surface: '#FFFDF9',
+    surfaceAlt: '#FFF1E3',
+    text: '#5B4636',
+    textMuted: '#9C8878',
+    primary: '#FF8FA3',
+    onPrimary: '#FFFFFF',
+    accent: '#FFC857',
+    success: '#7BC47F',
+    warning: '#F6B26B',
+    danger: '#F28B82',
+  },
+  font: {
+    display: '"PingFang SC", sans-serif',
+    body: '"PingFang SC", sans-serif',
+  },
+  radius: { sm: '12px', md: '18px', lg: '26px', pill: '999px' },
+  shadow: {
+    card: '0 2px 0 rgba(155, 120, 90, .18)',
+    float: '0 8px 24px rgba(255, 143, 163, .25)',
+    pop: '0 12px 32px rgba(91, 70, 54, .18)',
+  },
+  border: {
+    card: '2px solid #EAD6C4',
+    cardAffordable: '2.5px solid #7BC47F',
+    cardGold: '2.5px dashed #F2B544',
+  },
+  motion: { fast: '120ms ease-out', normal: '220ms cubic-bezier(.34,1.56,.64,1)' },
+  preview: { cover: 'preview/cover.svg' },
+};
+
+function getPath(obj, p) {
+  return p.split('.').reduce((acc, k) => (acc && typeof acc === 'object' ? acc[k] : undefined), obj);
+}
+
+/** 顶层逗号切分（尊重括号内的逗号，如 rgba(1, 2, 3, .5)） */
+function splitTopLevel(str) {
+  const out = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === '(') depth += 1;
+    else if (ch === ')') depth = Math.max(0, depth - 1);
+    else if (ch === ',' && depth === 0) {
+      out.push(str.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  out.push(str.slice(start).trim());
+  return out.filter(Boolean);
+}
+
+/** 把 `.18` 这种省略前导 0 的 alpha 规范化成 `0.18`，Canvas 颜色解析更稳 */
+function normalizeColor(color) {
+  return color.replace(/(^|[\s,(])\.(\d+)/g, '$10.$2').trim();
+}
+
+/** linear-gradient(160deg, #FFF7EC 0%, #FFE6EE 55%, #FFE9D6 100%) → { raw, angle, stops } */
+function parseGradient(str) {
+  const raw = String(str).trim();
+  const m = raw.match(/^linear-gradient\((.*)\)$/i);
+  const fallback = { raw, angle: 160, stops: [{ at: 0, color: '#FFF7EC' }, { at: 1, color: '#FFE9D6' }] };
+  if (!m) return fallback;
+  const parts = splitTopLevel(m[1]);
+  let angle = 160;
+  const stops = [];
+  for (const part of parts) {
+    const am = part.match(/^(-?\d+(?:\.\d+)?)deg$/);
+    if (am) {
+      angle = Number(am[1]);
+      continue;
+    }
+    const sm = part.match(/^(#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)|[a-zA-Z]+)\s+(-?\d+(?:\.\d+)?)%$/);
+    if (sm) {
+      stops.push({ at: Number(sm[2]) / 100, color: normalizeColor(sm[1]) });
+    } else if (/^(#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)|[a-zA-Z]+)$/.test(part)) {
+      stops.push({ at: null, color: normalizeColor(part) });
+    }
+  }
+  if (!stops.length) return fallback;
+  for (let i = 0; i < stops.length; i++) {
+    if (stops[i].at === null) stops[i].at = stops.length === 1 ? 0 : i / (stops.length - 1);
+  }
+  if (stops.length === 1) stops.push({ ...stops[0], at: 1 });
+  return { raw, angle, stops };
+}
+
+/** "12px" → 12；"999px" → 999；纯数字直接返回 */
+function parseRadiusPx(v, fallback) {
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  const m = String(v ?? '').match(/^(-?\d+(?:\.\d+)?)px$/);
+  return m ? Number(m[1]) : fallback;
+}
+
+/**
+ * CSS box-shadow → ShadowLayer[]（Canvas 近似绘制用）
+ * "0 2px 0 rgba(155, 120, 90, .18)" → [{ inset:false, x:0, y:2, blur:0, spread:0, color }]
+ * "inset 0 0 0 2px #fbf3df, inset 0 0 0 3px rgba(176,106,51,.32), 0 2px 0 rgba(60,40,20,.2)"
+ */
+function parseShadow(str) {
+  const raw = String(str).trim();
+  const layers = [];
+  for (const part of splitTopLevel(raw)) {
+    const inset = /(^|\s)inset(\s|$)/.test(part);
+    // 颜色 = hex 或 rgb()/rgba()（可能在开头或结尾）
+    let color = '';
+    let rest = part;
+    const colorMatch = rest.match(/(#[0-9a-fA-F]{3,8}|rgba?\([^)]*\))/);
+    if (colorMatch) {
+      color = normalizeColor(colorMatch[1]);
+      rest = rest.replace(colorMatch[0], ' ');
+    } else {
+      const named = rest.replace(/(^|\s)inset(\s|$)/, ' ').match(/\b(black|white|gray|grey|red|blue|green|yellow|orange|purple|pink|brown|transparent)\b/i);
+      if (named) {
+        color = named[1];
+        rest = rest.replace(named[0], ' ');
+      } else {
+        color = '#000000';
+      }
+    }
+    const nums = rest
+      .replace(/(^|\s)inset(\s|$)/, ' ')
+      .match(/-?\d+(?:\.\d+)?(?:px)?/g)
+      ?.map((n) => Number(n.replace('px', ''))) ?? [];
+    const [x = 0, y = 0, blur = 0, spread = 0] = nums;
+    layers.push({ inset, x, y, blur, spread, color });
+  }
+  return layers.length ? layers : [{ inset: false, x: 0, y: 2, blur: 0, spread: 0, color: 'rgba(0,0,0,0.2)' }];
+}
+
+/** "2.5px dashed #F2B544" → { width, style, color } */
+function parseBorder(str) {
+  const raw = String(str).trim();
+  const m = raw.match(/^(\d+(?:\.\d+)?)px\s+(solid|dashed|dotted)\s+(.+)$/i);
+  if (!m) return { width: 2, style: 'solid', color: normalizeColor(raw) || '#7a4d28' };
+  return { width: Number(m[1]), style: m[2].toLowerCase(), color: normalizeColor(m[3]) };
+}
+
+/**
+ * 把 manifest 归一化成 Canvas 可用的 tokens；缺 key 用默认主题（或硬兜底）补齐并记入 fallbacks。
+ * 纯函数，不读写文件——便于自检与单测。
+ */
+function normalizeThemeTokens(manifest, defaultManifest) {
+  const fallbacks = [];
+  const pid = manifest && manifest.themeId ? manifest.themeId : '(unknown)';
+  const pick = (p) => {
+    const isRootPath = p === 'preview.cover';
+    const own = isRootPath ? getPath(manifest, p) : getPath(manifest && manifest.tokens, p);
+    if (own !== undefined && own !== null && own !== '') return own;
+    const def = isRootPath ? getPath(defaultManifest, p) : getPath(defaultManifest && defaultManifest.tokens, p);
+    const hard = getPath(HARD_FALLBACK_TOKENS, p);
+    fallbacks.push({ key: p, fallback: def !== undefined && def !== null && def !== '' ? '默认主题' : '硬兜底' });
+    return def !== undefined && def !== null && def !== '' ? def : hard;
+  };
+
+  // 逐个必需 key 过一遍（即使不缺失也保持稳定顺序；缺的会 push 到 fallbacks）
+  const values = {};
+  for (const p of REQUIRED_TOKEN_PATHS) values[p] = pick(p);
+
+  const color = { ...(HARD_FALLBACK_TOKENS.color), ...((defaultManifest && defaultManifest.tokens && defaultManifest.tokens.color) || {}), ...((manifest && manifest.tokens && manifest.tokens.color) || {}) };
+  for (const p of REQUIRED_TOKEN_PATHS) {
+    if (p.startsWith('color.')) color[p.slice('color.'.length)] = values[p];
+  }
+
+  const gradient = parseGradient(values['color.bgGradient']);
+  const radius = {
+    sm: parseRadiusPx(values['radius.sm'], 12),
+    md: parseRadiusPx(values['radius.md'], 18),
+    lg: parseRadiusPx(values['radius.lg'], 26),
+    pill: parseRadiusPx(values['radius.pill'], 999),
+  };
+
+  const tokens = {
+    bgGradient: gradient,
+    color,
+    font: { display: String(values['font.display']), body: String(values['font.body']) },
+    radius,
+    shadow: {
+      card: parseShadow(values['shadow.card']),
+      float: parseShadow(values['shadow.float']),
+      pop: parseShadow(values['shadow.pop']),
+    },
+    border: {
+      card: parseBorder(values['border.card']),
+      cardAffordable: parseBorder(values['border.cardAffordable']),
+      cardGold: parseBorder(values['border.cardGold']),
+    },
+    motion: { fast: String(values['motion.fast']), normal: String(values['motion.normal']) },
+  };
+
+  return { tokens, fallbacks, themeId: pid };
+}
+
+/**
+ * 归一化单个玩法的 pack 大厅词汇；pack 或其中 key 缺失时回退默认主题的同名 pack，并记录 fallbacks。
+ */
+function normalizePack(themeId, gameId, pack, defaultPack, manifestTagline, defaultManifestTagline) {
+  const fallbacks = [];
+  const warn = (key) => fallbacks.push({ key: `packs.${gameId}.${key}`, fallback: defaultPack ? '默认主题' : '硬兜底' });
+  const vocab = (pack && pack.vocabulary) || {};
+  const ui = vocab.ui || {};
+  const dVocab = (defaultPack && defaultPack.vocabulary) || {};
+  const dUi = dVocab.ui || {};
+
+  const gameTitleRaw = vocab.gameTitle;
+  const gameTitle = gameTitleRaw || dVocab.gameTitle || gameId;
+  if (!gameTitleRaw) warn('vocabulary.gameTitle');
+
+  const metaRaw = ui['lobby.meta'];
+  const meta = metaRaw || dUi['lobby.meta'] || '';
+  if (!metaRaw) warn('vocabulary.ui["lobby.meta"]');
+
+  const sectionRaw = ui['lobby.section'];
+  const section = sectionRaw || dUi['lobby.section'] || '今天想开哪一局？';
+  if (!sectionRaw) warn('vocabulary.ui["lobby.section"]');
+
+  const brand = pack && pack.brand ? pack.brand : null;
+  const taglineRaw = brand && typeof brand.tagline === 'string' ? brand.tagline : null;
+  const tagline = taglineRaw || manifestTagline || defaultManifestTagline || '';
+  if (!tagline) warn('tagline');
+
+  const brandCover = brand && brand.preview && typeof brand.preview.cover === 'string' ? brand.preview.cover : null;
+
+  return {
+    pack: {
+      gameId,
+      gameTitle,
+      tagline,
+      meta,
+      section,
+      brandCoverRel: brandCover,
+      vocab: {
+        gameTitle,
+        tagline,
+        'lobby.meta': meta,
+        'lobby.section': section,
+      },
+    },
+    fallbacks,
+  };
+}
+
+/** 连默认主题都缺资源色时的硬兜底（取自 cat_patisserie packs/gems_core.json） */
+const HARD_RES_COLORS = {
+  res_1: { main: '#FFE9C7', soft: '#FFF6E6' },
+  res_2: { main: '#8E9BFF', soft: '#E6E9FF' },
+  res_3: { main: '#9BD48A', soft: '#E8F6E2' },
+  res_4: { main: '#FF7A93', soft: '#FFE4EA' },
+  res_5: { main: '#9C6B4E', soft: '#F0E2D8' },
+  wild: { main: '#FFC857', soft: '#FFF3D1' },
+};
+
+const GEMS_ASSET_IDS = ['res_1', 'res_2', 'res_3', 'res_4', 'res_5', 'wild'];
+
+/** gems 分包资产栅格化宽度（按 pack.assets 的一级 key 取；未列出的 128） */
+const GEMS_ASSET_WIDTHS = {
+  background: 500,
+  logo: 160,
+  resourceIcons: 64,
+  resourceChips: 96,
+  cardFrames: 192,
+  cardBacks: 96,
+  cardArtByTier: 192,
+  cardArtByTierResource: 192,
+  cardArtByCard: 192,
+  patronPortrait: 96,
+  patronPortraits: 96,
+  decor: 72,
+};
+
+const GEMS_ASSET_PREFIX = 'assets/gems_core/';
+
+/**
+ * S5：gems 分包的资产物化 + 游戏内主题数据（src/generated/gems-theme-data.ts）
+ *  - 把两套主题 packs/gems_core.json 的 pack.assets 全部物化到 src/games/gems/assets/<themeId>/（SVG → PNG，位图原样复制）；
+ *  - 汇总游戏内词汇（vocabulary.ui / resources / tiers / terms / patronNames / phrases / scoreUnit）、
+ *    日志模板 logTemplates、资源色 tokens.color.resource、资产路径表（dist 相对路径）；
+ *  - 缺 key 一律回退默认主题 pack 并记入告警（与主题管线同口径）。
+ *  只被 gems 分包（src/games/gems/*）消费，不进主包。
+ */
+function runGemsSubpackagePipeline(manifests, defaultId, warn) {
+  const outputs = [];
+  const warnings = [];
+  const assetsRoot = path.join(APP_ROOT, 'src/games/gems/assets');
+  fs.rmSync(assetsRoot, { recursive: true, force: true });
+  fs.mkdirSync(assetsRoot, { recursive: true });
+
+  const cache = new Map();
+  const materializeOne = (themeId, srcRel, width) => {
+    const key = `${themeId}|${srcRel}|${width}`;
+    if (cache.has(key)) return cache.get(key);
+    const srcAbs = path.join(REPO_ROOT, 'themes', themeId, srcRel);
+    const rel = srcRel.startsWith(GEMS_ASSET_PREFIX) ? srcRel.slice(GEMS_ASSET_PREFIX.length) : srcRel.replace(/^[^/]+\//, '');
+    const ext = path.extname(rel).toLowerCase();
+    const outRel = ext === '.svg' ? `${rel.slice(0, -4)}.png` : rel;
+    const dstAbs = path.join(assetsRoot, themeId, outRel);
+    const out = materializeAsset(srcAbs, dstAbs, { width });
+    const distRel = `games/gems/assets/${themeId}/${outRel}`;
+    outputs.push({ themeId, gameId: 'gems_core', asset: `games/gems/assets/${themeId}/${outRel}`, from: `themes/${themeId}/${srcRel}`, ...out });
+    cache.set(key, distRel);
+    return distRel;
+  };
+
+  /** 递归遍历 pack.assets：一级 key 决定栅格化宽度，叶子路径替换为 dist 相对路径 */
+  const mapAssets = (themeId, node, topKey) => {
+    if (typeof node === 'string') return node ? materializeOne(themeId, node, GEMS_ASSET_WIDTHS[topKey] || 128) : '';
+    if (node && typeof node === 'object') {
+      const out = {};
+      for (const k of Object.keys(node)) out[k] = mapAssets(themeId, node[k], topKey || k);
+      return out;
+    }
+    return node;
+  };
+
+  const readPack = (themeId) => {
+    const file = path.join(REPO_ROOT, 'themes', themeId, 'packs/gems_core.json');
+    return fs.existsSync(file) ? readJson(file) : null;
+  };
+  const defaultPack = readPack(defaultId);
+  if (!defaultPack) throw new Error(`[theme-pipeline] 找不到默认主题 ${defaultId} 的 packs/gems_core.json`);
+
+  const gemsThemes = {};
+  const order = [];
+  for (const id of THEME_IDS) {
+    const manifest = manifests[id];
+    if (!manifest) continue;
+    const pack = readPack(id);
+    if (!pack) {
+      warn(`${id} 缺少 packs/gems_core.json，gems 分包该主题回退默认主题数据`);
+      continue;
+    }
+    const ownWarn = (label) => {
+      warn(`${id} 的 gems_core pack 缺少 ${label}，已回退默认主题 ${defaultId}`);
+    };
+
+    const V = pack.vocabulary || {};
+    const DV = defaultPack.vocabulary || {};
+    const pick = (label, getter, fallback) => {
+      const own = getter(V);
+      if (own !== undefined && own !== null && own !== '') return own;
+      ownWarn(`vocabulary.${label}`);
+      const def = getter(DV);
+      return def !== undefined && def !== null && def !== '' ? def : fallback;
+    };
+
+    // ui 文案：以默认主题为底、本主题覆盖；本主题缺 key 记告警（运行时取到的是默认主题文案）
+    const ownUi = V.ui || {};
+    const defUi = DV.ui || {};
+    const ui = { ...defUi, ...ownUi };
+    for (const k of Object.keys(defUi)) {
+      if (ownUi[k] === undefined) ownWarn(`vocabulary.ui["${k}"]`);
+    }
+    const ownLog = pack.logTemplates || {};
+    const defLog = defaultPack.logTemplates || {};
+    const logTemplates = { ...defLog, ...ownLog };
+    for (const k of Object.keys(defLog)) {
+      if (ownLog[k] === undefined) ownWarn(`logTemplates.${k}`);
+    }
+
+    // 资源色 tokens.color.resource
+    const ownRes = (pack.tokens && pack.tokens.color && pack.tokens.color.resource) || {};
+    const defRes = (defaultPack.tokens && defaultPack.tokens.color && defaultPack.tokens.color.resource) || {};
+    const resColors = {};
+    for (const rid of GEMS_ASSET_IDS) {
+      const own = ownRes[rid];
+      if (own && own.main && own.soft) {
+        resColors[rid] = { main: String(own.main), soft: String(own.soft) };
+      } else {
+        ownWarn(`tokens.color.resource.${rid}`);
+        const def = defRes[rid];
+        resColors[rid] = def ? { main: String(def.main), soft: String(def.soft) } : { ...HARD_RES_COLORS[rid] };
+      }
+    }
+
+    // 资产物化（pack.assets 缺失时回退默认主题的 pack.assets）
+    let srcPack = pack;
+    let assetTheme = id;
+    if (!pack.assets || !Object.keys(pack.assets).length) {
+      ownWarn('assets');
+      srcPack = defaultPack;
+      assetTheme = defaultId;
+    }
+    const assets = mapAssets(assetTheme, srcPack.assets || {}, '');
+
+    gemsThemes[id] = {
+      themeId: id,
+      gameTitle: pick('gameTitle', (v) => v.gameTitle, id),
+      scoreUnit: pick('scoreUnit', (v) => v.scoreUnit, ''),
+      patronTitle: pick('patronTitle', (v) => v.patronTitle, ''),
+      tiers: pick('tiers', (v) => v.tiers, ['1', '2', '3']),
+      terms: pick('terms', (v) => v.terms, {}),
+      resources: pick('resources', (v) => v.resources, {}),
+      cardNamePattern: pick('cardNamePattern', (v) => v.cardNamePattern, '{tier}·{resource}'),
+      patronNames: pick('patronNames', (v) => v.patronNames, {}),
+      botNames: pick('botNames', (v) => v.botNames, ['小满', '栗子', '阿柚']),
+      botChat: pick('botChat', (v) => v.botChat, ['大家好呀～']),
+      phrases: pick('phrases', (v) => v.phrases, {}),
+      ui,
+      logTemplates,
+      resColors,
+      assets,
+    };
+    order.push(id);
+    log(`gems 分包管线 ${id}: 物化资产 ${[...cache.keys()].filter((k) => k.startsWith(`${assetTheme}|`)).length} 项引用 → src/games/gems/assets/${id}（词表 ${Object.keys(ui).length} 条）`);
+  }
+
+  const generatedDir = path.join(APP_ROOT, 'src/generated');
+  fs.mkdirSync(generatedDir, { recursive: true });
+  const file = path.join(generatedDir, 'gems-theme-data.ts');
+  const content = `/* AUTO-GENERATED by apps/minigame/tools/theme-pipeline.mjs — 不要手改。运行 npm run build:minigame 重新生成。 */
+/* 数据来源：themes/{${order.join(',')}}/packs/gems_core.json（仅被 gems 分包消费，不进主包） */
+export type GemsResColor = { main: string; soft: string };
+export type GemsThemeData = {
+  themeId: string;
+  gameTitle: string;
+  scoreUnit: string;
+  patronTitle: string;
+  tiers: string[];
+  terms: Record<string, string>;
+  resources: Record<string, { label: string; short: string }>;
+  cardNamePattern: string;
+  patronNames: Record<string, string>;
+  botNames: string[];
+  botChat: string[];
+  phrases: Record<string, string>;
+  ui: Record<string, string>;
+  logTemplates: Record<string, string>;
+  resColors: Record<string, GemsResColor>;
+  assets: Record<string, any>;
+};
+export const GEMS_THEME_ORDER: string[] = ${JSON.stringify(order)};
+export const GEMS_THEME_DATA: Record<string, GemsThemeData> = ${JSON.stringify(gemsThemes, null, 2)};
+`;
+  fs.writeFileSync(file, content);
+  const totalBytes = outputs.filter((o) => o.asset.startsWith('games/gems/assets/')).reduce((n, o) => n + o.bytes, 0);
+  log(`生成 src/generated/gems-theme-data.ts（${(fs.statSync(file).size / 1024).toFixed(1)} KB，${order.length} 套主题，物化 gems 资产 ${outputs.filter((o) => o.asset.startsWith('games/gems/assets/')).length} 个文件共 ${(totalBytes / 1024).toFixed(1)} KB）`);
+  return { outputs, warnings, order };
+}
+
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+function log(msg) {
+  console.log(`[theme-pipeline] ${msg}`);
+}
+
+/**
+ * 缺 key 回退自检（自检不读写文件）：
+ *  - 构造一个缺 color.primary / font.body 的主题 manifest → 必须回退默认主题并产生告警
+ *  - 构造一个缺 gameTitle / lobby.meta 的 pack → 必须回退默认主题 pack 并产生告警
+ *  - 构造一个全空 manifest → 必须回退硬兜底，不抛错
+ */
+export function runFallbackSelfTest() {
+  const full = readJson(path.join(REPO_ROOT, 'themes/cat_patisserie/manifest.json'));
+  const broken = JSON.parse(JSON.stringify(full));
+  broken.themeId = '__selftest_missing_keys__';
+  delete broken.tokens.color.primary;
+  delete broken.tokens.font.body;
+  delete broken.tokens.shadow.pop;
+  const normalized = normalizeThemeTokens(broken, full);
+  const keys = normalized.fallbacks.map((f) => f.key).sort();
+  const expected = ['color.primary', 'font.body', 'shadow.pop'];
+  if (JSON.stringify(keys) !== JSON.stringify(expected)) {
+    throw new Error(`[theme:check] 自检失败：缺 key 回退记录不符 ${JSON.stringify(keys)}`);
+  }
+  if (normalized.tokens.color.primary !== full.tokens.color.primary) {
+    throw new Error('[theme:check] 自检失败：缺失的 primary 未回退默认主题');
+  }
+  if (normalized.tokens.font.body !== full.tokens.font.body) {
+    throw new Error('[theme:check] 自检失败：缺失的 font.body 未回退默认主题');
+  }
+
+  const empty = normalizeThemeTokens({ themeId: '__selftest_empty__' }, {});
+  if (empty.tokens.color.primary !== HARD_FALLBACK_TOKENS.color.primary || empty.fallbacks.length < REQUIRED_TOKEN_PATHS.length) {
+    throw new Error('[theme:check] 自检失败：全空 manifest 未回退硬兜底');
+  }
+
+  const packOk = readJson(path.join(REPO_ROOT, 'themes/cat_patisserie/packs/gems_core.json'));
+  const packBroken = JSON.parse(JSON.stringify(packOk));
+  packBroken.vocabulary.gameTitle = '';
+  delete packBroken.vocabulary.ui['lobby.meta'];
+  const packRes = normalizePack('classic_grid', 'gems_core', packBroken, packOk, '经典主题', full.tagline);
+  const pkeys = packRes.fallbacks.map((f) => f.key).sort();
+  const pexp = ['packs.gems_core.vocabulary.gameTitle', 'packs.gems_core.vocabulary.ui["lobby.meta"]'];
+  if (JSON.stringify(pkeys) !== JSON.stringify(pexp)) {
+    throw new Error(`[theme:check] 自检失败：pack 缺 key 回退记录不符 ${JSON.stringify(pkeys)}`);
+  }
+  if (packRes.pack.gameTitle !== packOk.vocabulary.gameTitle) {
+    throw new Error('[theme:check] 自检失败：缺失的 gameTitle 未回退默认主题 pack');
+  }
+
+  console.warn('[theme:check] ⚠ 自检告警示例：__selftest_missing_keys__ 缺少 color.primary / font.body / shadow.pop，已回退默认主题 cat_patisserie');
+  console.warn('[theme:check] ⚠ 自检告警示例：__selftest_empty__ 缺少全部必需 token，已回退内置兜底值（不白屏）');
+  console.warn('[theme:check] ⚠ 自检告警示例：classic_grid 的 packs.gems_core.vocabulary.gameTitle / lobby.meta 缺失，已回退默认主题 cat_patisserie 的 pack');
+  return {
+    checked: REQUIRED_TOKEN_PATHS.length,
+    cases: [
+      { name: '缺 token key → 回退默认主题', missing: expected, resolved: true },
+      { name: '全空 manifest → 回退硬兜底', missing: empty.fallbacks.length, resolved: true },
+      { name: 'pack 缺词汇 key → 回退默认主题 pack', missing: pkeys, resolved: true },
+    ],
+  };
+}
+
+/**
+ * 运行完整管线：校验 + 物化封面资产 + 生成 src/generated/theme-meta.ts
+ */
+export function runThemePipeline() {
+  // 0) 自检：证明缺 key 时回退默认主题而不是崩/白屏
+  const selftest = runFallbackSelfTest();
+  log(`theme:check 缺 key 回退自检通过（${selftest.checked} 个必需 token 路径 + ${selftest.cases.length} 个缺 key 场景）`);
+
+  const warnings = [];
+  const outputs = [];
+  const warn = (msg) => {
+    warnings.push(msg);
+    console.warn(`[theme:check] ⚠ ${msg}`);
+  };
+
+  const manifests = {};
+  for (const id of THEME_IDS) {
+    const file = path.join(REPO_ROOT, 'themes', id, 'manifest.json');
+    if (!fs.existsSync(file)) {
+      warn(`themes/${id}/manifest.json 不存在，跳过该主题`);
+      continue;
+    }
+    manifests[id] = readJson(file);
+  }
+  const defaultId = THEME_IDS.find((id) => manifests[id] && manifests[id].isDefault) || THEME_IDS[0];
+  const defaultManifest = manifests[defaultId];
+  if (!defaultManifest) throw new Error('[theme-pipeline] 找不到默认主题 manifest');
+  const defaultTokens = normalizeThemeTokens(defaultManifest, defaultManifest);
+
+  const themeOrder = [];
+  const themes = {};
+  for (const id of THEME_IDS) {
+    const manifest = manifests[id];
+    if (!manifest) continue;
+    const themeDir = path.join(REPO_ROOT, 'themes', id);
+    const isDefault = id === defaultId;
+    const normalized = isDefault ? { tokens: defaultTokens.tokens, fallbacks: [] } : normalizeThemeTokens(manifest, defaultManifest);
+    for (const f of normalized.fallbacks) {
+      warn(`${id} 缺少 ${f.key}，已回退${f.fallback === '默认主题' ? '默认主题 ' + defaultId : '内置兜底值'}`);
+    }
+
+    // 1) 主题封面（manifest.preview.cover）
+    const coverRel = getPath(manifest, 'preview.cover') || HARD_FALLBACK_TOKENS.preview.cover;
+    const coverSrc = path.join(themeDir, coverRel);
+    const coverDst = path.join(SRC_IMAGES, `cover_${id}.png`);
+    const coverOut = materializeAsset(coverSrc, coverDst);
+    outputs.push({ themeId: id, asset: `cover_${id}.png`, from: `themes/${id}/${coverRel}`, ...coverOut });
+    log(`物化主题封面 ${id}: ${coverRel} → src/images/cover_${id}.png（${coverOut.width}×${coverOut.height}，${(coverOut.bytes / 1024).toFixed(1)} KB，${coverOut.kind}）`);
+
+    // 2) 各玩法 pack（大厅词汇 + brand 封面）
+    const packsDir = path.join(themeDir, 'packs');
+    const packFiles = fs.existsSync(packsDir) ? fs.readdirSync(packsDir).filter((f) => f.endsWith('.json')) : [];
+    const packIds = [
+      ...GAME_ORDER.filter((g) => packFiles.includes(`${g}.json`)),
+      ...packFiles.filter((f) => !GAME_ORDER.includes(f.replace(/\.json$/, ''))).map((f) => f.replace(/\.json$/, '')),
+    ];
+    const packs = {};
+    for (const gameId of packIds) {
+      const pack = readJson(path.join(packsDir, `${gameId}.json`));
+      const defPack = isDefault ? null : fs.existsSync(path.join(REPO_ROOT, 'themes', defaultId, 'packs', `${gameId}.json`)) ? readJson(path.join(REPO_ROOT, 'themes', defaultId, 'packs', `${gameId}.json`)) : null;
+      const { pack: normalizedPack, fallbacks } = normalizePack(id, gameId, pack, defPack, manifest.tagline || '', defaultManifest.tagline || '');
+      for (const f of fallbacks) {
+        warn(`${id} 的 ${f.key} 缺失，已回退${f.fallback === '默认主题' ? `默认主题 ${defaultId} 的 pack` : '硬兜底值'}`);
+      }
+      let coverKey = `cover_${id}`;
+      let cover = `images/cover_${id}.png`;
+      if (normalizedPack.brandCoverRel) {
+        const brandSrc = path.join(themeDir, normalizedPack.brandCoverRel);
+        coverKey = `cover_${id}_${gameId}`;
+        cover = `images/${coverKey}.png`;
+        const out = materializeAsset(brandSrc, path.join(SRC_IMAGES, `${coverKey}.png`));
+        outputs.push({ themeId: id, gameId, asset: `${coverKey}.png`, from: `themes/${id}/${normalizedPack.brandCoverRel}`, ...out });
+        log(`物化玩法品牌封面 ${id}/${gameId}: ${normalizedPack.brandCoverRel} → src/images/${coverKey}.png（${out.width}×${out.height}，${(out.bytes / 1024).toFixed(1)} KB，${out.kind}）`);
+      }
+      packs[gameId] = {
+        gameId,
+        gameTitle: normalizedPack.gameTitle,
+        tagline: normalizedPack.tagline,
+        meta: normalizedPack.meta,
+        section: normalizedPack.section,
+        coverKey,
+        cover,
+        vocab: normalizedPack.vocab,
+      };
+    }
+    // 尚未提供 pack 的玩法（如 gizmos_core，S8 接入）不在生成数据里，由运行时按主题占位
+    const missingPlanned = GAME_ORDER.filter((g) => !packs[g]);
+    if (missingPlanned.length) {
+      log(`${id} 暂无 pack 的玩法：${missingPlanned.join(', ')}（运行时使用占位标题/文案，S8 起补齐）`);
+    }
+
+    themes[id] = {
+      themeId: id,
+      name: manifest.name || id,
+      tagline: manifest.tagline || '',
+      styleTag: manifest.styleTag || 'soft-cute',
+      styleLabel: STYLE_LABELS[manifest.styleTag] || manifest.styleTag || '',
+      isDefault,
+      rarity: manifest.rarity || 'standard',
+      coverKey: `cover_${id}`,
+      cover: `images/cover_${id}.png`,
+      tokens: normalized.tokens,
+      packs,
+      fallbacks: normalized.fallbacks.map((f) => f.key),
+    };
+    themeOrder.push(id);
+  }
+
+  // 3) 生成 src/generated/theme-meta.ts
+  const generatedDir = path.join(APP_ROOT, 'src/generated');
+  fs.mkdirSync(generatedDir, { recursive: true });
+  const meta = { defaultThemeId: defaultId, themeOrder, themes };
+  const file = path.join(generatedDir, 'theme-meta.ts');
+  const content = `/* AUTO-GENERATED by apps/minigame/tools/theme-pipeline.mjs — 不要手改。运行 npm run build:minigame 重新生成。 */\n/* 数据来源：themes/{${themeOrder.join(',')}}/manifest.json + packs/*.json（tokens 已解析为 Canvas 可用结构） */\nexport const THEME_META = ${JSON.stringify(meta, null, 2)};\n`;
+  fs.writeFileSync(file, content);
+  log(`生成 src/generated/theme-meta.ts（${(fs.statSync(file).size / 1024).toFixed(1)} KB，${themeOrder.length} 套主题，${Object.values(themes).reduce((n, t) => n + Object.keys(t.packs).length, 0)} 个 pack）`);
+
+  // 4) S5：gems 分包资产物化 + 游戏内主题数据（src/generated/gems-theme-data.ts）
+  const gems = runGemsSubpackagePipeline(manifests, defaultId, warn);
+
+  log(`theme:check 完成：${themeOrder.length} 套主题，${warnings.length} 条缺 key 告警${warnings.length ? '（已回退默认主题/兜底值）' : ''}`);
+  return { defaultThemeId: defaultId, themeOrder, themes, outputs, warnings, gems };
+}
+
+// 直接运行（node tools/theme-pipeline.mjs）时执行管线，便于单独验证
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+  runThemePipeline();
+}
