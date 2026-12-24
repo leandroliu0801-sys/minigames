@@ -4016,8 +4016,6 @@ function createRoomEngine(deps) {
         for (let attempt = 0; attempt < 25; attempt++) {
           const code = genCode();
           if (!code || !/^\d{6}$/.test(code)) continue;
-          const existing = await store.getRoom(code);
-          if (existing) continue;
           const t = now();
           const doc = {
             _id: code,

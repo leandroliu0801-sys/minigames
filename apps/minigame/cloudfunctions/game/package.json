@@ -4,6 +4,10 @@
   "description": "BoardGame Hub 小游戏版通用云函数：用户资料（S4）+ 房间联机（S7）",
   "main": "index.js",
   "dependencies": {
-    "wx-server-sdk": "~2.6.3"
+    "wx-server-sdk": "~2.6.3",
+    "sax": "1.2.4"
+  },
+  "overrides": {
+    "sax": "1.2.4"
   }
 }

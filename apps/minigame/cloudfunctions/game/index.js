@@ -75,12 +75,29 @@ function makeDefaultProfile() {
   return { nickname: `玩家${num}`, avatar, points: 0 };
 }
 
+/** 单实例内短期缓存用户文档：同一次云函数调用里 findUser 会被调 3~4 次，避免重复读库（省往返 → 降低 3s 超时风险） */
+const userCache = new Map();
+const USER_CACHE_MS = 2500;
+
+function cacheUser(openid, doc) {
+  userCache.set(openid, { doc: doc || null, at: Date.now() });
+  if (userCache.size > 200) {
+    const first = userCache.keys().next().value;
+    userCache.delete(first);
+  }
+}
+
 async function findUser(openid) {
+  const c = userCache.get(openid);
+  if (c && Date.now() - c.at < USER_CACHE_MS) return c.doc;
   try {
     const res = await db.collection('users').doc(openid).get();
-    return res && res.data ? res.data : null;
+    const doc = res && res.data ? res.data : null;
+    cacheUser(openid, doc);
+    return doc;
   } catch (err) {
     // 文档不存在时 .doc().get() 会抛错，统一按「没有」处理
+    cacheUser(openid, null);
     return null;
   }
 }
@@ -95,6 +112,7 @@ async function getOrCreateProfile(openid) {
     updatedAt: db.serverDate(),
   };
   await db.collection('users').doc(openid).set({ data: doc });
+  cacheUser(openid, { ...doc, nickname: doc.nickname, avatar: doc.avatar, points: doc.points });
   return { doc: { ...doc, nickname: doc.nickname, avatar: doc.avatar, points: doc.points }, created: true };
 }
 
@@ -117,9 +135,11 @@ async function updateProfile(openid, patch) {
   if (!existing) {
     const base = { ...makeDefaultProfile(), ...data, createdAt: db.serverDate(), updatedAt: db.serverDate() };
     await db.collection('users').doc(openid).set({ data: base });
+    cacheUser(openid, base);
     return { ok: true, profile: publicProfile(base) };
   }
   await db.collection('users').doc(openid).update({ data: { ...data, updatedAt: db.serverDate() } });
+  cacheUser(openid, { ...existing, ...data });
   return { ok: true, profile: publicProfile({ ...existing, ...data }) };
 }
 
@@ -170,7 +190,8 @@ function createCloudRoomStore() {
         return true;
       } catch (err) {
         const message = String((err && (err.message || err)) || '');
-        if (/duplicate|already exist|E11000/i.test(message)) return false;
+        if (/collection.*(not exist|不存在)/i.test(message)) throw err;
+        if (/duplicate|already exist|E11000|已存在|document.*exist/i.test(message)) return false;
         throw err;
       }
     },
@@ -193,13 +214,22 @@ function createCloudRoomStore() {
     },
     async setUserRoom(openid, code) {
       await ensureUsersCollection();
-      const u = await findUser(openid);
-      if (!u) {
-        const base = { ...makeDefaultProfile(), roomCode: code || '', createdAt: db.serverDate(), updatedAt: db.serverDate() };
-        await db.collection('users').doc(openid).set({ data: base });
-        return;
+      const roomCode = code || '';
+      // 先直接 update（一次往返）；文档不存在时 updated=0 再补 set（省掉一次先读）
+      try {
+        const res = await db.collection('users').doc(openid).update({ data: { roomCode, updatedAt: db.serverDate() } });
+        if (res && res.stats && res.stats.updated > 0) {
+          const c = userCache.get(openid);
+          if (c && c.doc) cacheUser(openid, { ...c.doc, roomCode });
+          else userCache.delete(openid);
+          return;
+        }
+      } catch (err) {
+        // 文档不存在或更新失败：下面用 set 兜底
       }
-      await db.collection('users').doc(openid).update({ data: { roomCode: code || '', updatedAt: db.serverDate() } });
+      const base = { ...makeDefaultProfile(), roomCode, createdAt: db.serverDate(), updatedAt: db.serverDate() };
+      await db.collection('users').doc(openid).set({ data: base });
+      cacheUser(openid, { ...base, roomCode });
     },
   };
 }

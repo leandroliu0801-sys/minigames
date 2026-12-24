@@ -496,8 +496,7 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
         for (let attempt = 0; attempt < 25; attempt++) {
           const code = genCode();
           if (!code || !/^\d{6}$/.test(code)) continue;
-          const existing = await store.getRoom(code);
-          if (existing) continue;
+          // 直接以「新增」抢占房号：createRoom 在房号已存在时返回 false（省掉一次先查再写的库往返）
           const t = now();
           const doc: RoomDoc = {
             _id: code,
