@@ -55,6 +55,7 @@ import {
   getProfile,
   getProfileState,
   callGameCloud,
+  getLastCloudDiag,
   initProfile,
   updateProfile,
 } from './user/profile.ts';
@@ -2120,6 +2121,46 @@ function enterOnlineRoom(gameId: string, code: string, room: any): void {
   startGameLaunch(gameId, { mode: 'online', code, room });
 }
 
+/** 云调用失败原因（原始诊断串）→ 一句话说明 */
+function cloudDiagText(raw: string): string {
+  const d = raw || '';
+  if (!d) return '';
+  if (d === 'NO_CLOUD') return '当前微信环境没有 wx.cloud（基础库过低或未开通云开发）';
+  if (d.indexOf('TIMEOUT_') === 0) return '云函数响应超时（等了 ' + Math.round(Number(d.slice(8)) / 1000) + ' 秒没返回）';
+  if (d.indexOf('INIT_FAIL') === 0) return 'wx.cloud.init 失败：' + d.slice(10).trim().slice(0, 90);
+  if (d.indexOf('SERVER_ERROR') === 0) {
+    const msg = d.slice(13).trim().replace(/^Error:\s*/i, '');
+    return '云函数执行报错：' + msg.slice(0, 100);
+  }
+  if (d.indexOf('CALL_FAIL') === 0) return 'callFunction 失败：' + d.slice(10).trim().slice(0, 110);
+  if (d.indexOf('EMPTY_RESULT') === 0) return '云函数没有返回结果：' + d.slice(13).trim().slice(0, 100);
+  return d.slice(0, 120);
+}
+
+/** 云端失败时的诊断弹窗（原生模态，文字能完整显示，便于截图排查） */
+function showCloudDiagModal(title: string, lines: string[]): void {
+  const content = lines
+    .filter((x) => !!x)
+    .join('\n')
+    .slice(0, 480);
+  if (!content) return;
+  try {
+    const w: any = typeof wx !== 'undefined' ? (wx as any) : null;
+    if (w && typeof w.showModal === 'function') {
+      w.showModal({ title, content, showCancel: false, confirmText: '知道了' });
+    }
+  } catch (e) {
+    // 忽略：弹窗失败不影响提示
+  }
+}
+
+/** 云调用失败后的自检：调用云函数 diag（顺便补建缺失的集合），返回一行自检结果 */
+async function cloudSelfCheck(): Promise<string> {
+  const res = await callGameCloud('diag', {}, 6000);
+  if (res && res.ok && res.summary) return '服务端自检：' + res.summary;
+  return '服务端自检无返回：' + cloudDiagText(getLastCloudDiag());
+}
+
 /** 大厅「开一局」→ 云端建房（成功进房间页；云端不可用回退单机，不卡在大厅） */
 async function openLobbyCreate(): Promise<void> {
   if (boot.phase !== 'lobby' || roomFlowBusy) return;
@@ -2136,7 +2177,15 @@ async function openLobbyCreate(): Promise<void> {
   }
   roomFlowBusy = true;
   showLobbyToast(t('lobby.creating'), 'info');
-  const res = await callGameCloud('createRoom', { gameId, config: {} }, 6000);
+  let res = await callGameCloud('createRoom', { gameId, config: {} }, 12000);
+  let firstDiag = '';
+  let selfCheck = '';
+  if (!res) {
+    // 连接层面失败（超时 / 冷启动 / 数据库集合还没建好）：先让服务端自检并补建集合，再试一次
+    firstDiag = cloudDiagText(getLastCloudDiag());
+    selfCheck = await cloudSelfCheck();
+    res = await callGameCloud('createRoom', { gameId, config: {} }, 12000);
+  }
   roomFlowBusy = false;
   if (boot.phase !== 'lobby') return;
   if (res && res.ok && res.room && res.room.code) {
@@ -2144,11 +2193,18 @@ async function openLobbyCreate(): Promise<void> {
     return;
   }
   if (res && res.ok === false) {
-    showLobbyToast(lobbyRoomErrText(res.error), 'error');
+    if (res.error === 'INTERNAL') {
+      showLobbyToast('云端出错了', 'error');
+      showCloudDiagModal('建房失败（云端异常）', ['云函数执行报错：' + String(res.message || '未知').slice(0, 160), selfCheck]);
+    } else {
+      showLobbyToast(lobbyRoomErrText(res.error), 'error');
+    }
     return;
   }
   // 云端不可用（云函数未部署 / 断网 / 超时）：回退单机，先让玩家玩起来
+  const finalDiag = cloudDiagText(getLastCloudDiag());
   showLobbyToast(t('lobby.createFallback'), 'info');
+  showCloudDiagModal('云房间没建成（已先进单机）', [firstDiag, finalDiag && finalDiag !== firstDiag ? '重试后：' + finalDiag : '', selfCheck]);
   startGameLaunch(gameId);
 }
 
@@ -2161,14 +2217,22 @@ async function joinRoomByCode(code: string, auto: boolean): Promise<void> {
     hideWxKeyboard();
   }
   roomFlowBusy = true;
-  if (!auto) showLobbyToast(t('lobby.joining'), 'info');
+  showLobbyToast(t('lobby.joining'), 'info');
   let res: any = null;
+  let firstDiag = '';
+  let selfCheck = '';
   const tries = auto ? 2 : 1;
   for (let i = 0; i < tries; i++) {
-    res = await callGameCloud('joinRoom', { code }, auto ? 9000 : 6000);
+    res = await callGameCloud('joinRoom', { code }, auto ? 15000 : 12000);
     if (res && res.ok) break;
     if (res && res.ok === false && res.error !== 'BUSY') break;
-    if (i + 1 < tries) await new Promise((r) => setTimeout(r, 500));
+    if (i + 1 < tries) await new Promise((r) => setTimeout(r, 400));
+  }
+  if (!res) {
+    // 连接层面失败（超时 / 冷启动 / 数据库集合还没建好）：先让服务端自检并补建集合，再试一次
+    firstDiag = cloudDiagText(getLastCloudDiag());
+    selfCheck = await cloudSelfCheck();
+    res = await callGameCloud('joinRoom', { code }, 12000);
   }
   roomFlowBusy = false;
   if (boot.phase !== 'lobby') return;
@@ -2182,9 +2246,16 @@ async function joinRoomByCode(code: string, auto: boolean): Promise<void> {
   }
   if (pendingRoomJoin === code) pendingRoomJoin = '';
   if (res && res.ok === false) {
-    showLobbyToast(lobbyRoomErrText(res.error), 'error');
+    if (res.error === 'INTERNAL') {
+      showLobbyToast('云端出错了', 'error');
+      showCloudDiagModal('加入房间失败（云端异常）', ['云函数执行报错：' + String(res.message || '未知').slice(0, 160), selfCheck]);
+    } else {
+      showLobbyToast(lobbyRoomErrText(res.error), 'error');
+    }
   } else {
+    const finalDiag = cloudDiagText(getLastCloudDiag());
     showLobbyToast(t('lobby.joinNetwork'), 'error');
+    showCloudDiagModal('连接不上云端（诊断信息）', [firstDiag, finalDiag && finalDiag !== firstDiag ? '重试后：' + finalDiag : '', selfCheck]);
   }
   // 失败/网络问题后若又收到新的分享房号，继续处理
   if (pendingRoomJoin && boot.phase === 'lobby') maybeAutoEnterRoom();
@@ -2210,7 +2281,7 @@ function maybeAutoEnterRoom(): void {
 function probeResumeRoom(): void {
   const queryCode = readLaunchRoomCode();
   if (queryCode) pendingRoomJoin = queryCode;
-  callGameCloud('myRoom', {}, 2500).then((res) => {
+  callGameCloud('myRoom', {}, 4000).then((res) => {
     roomProbeDone = true;
     if (res && res.ok && res.room && res.room.code) {
       if (!pendingRoomJoin || pendingRoomJoin === res.room.code) bootRoomResume = res.room;

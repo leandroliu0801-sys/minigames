@@ -206,6 +206,59 @@ function createCloudRoomStore() {
 
 const roomEngine = createRoomEngine({ store: createCloudRoomStore() });
 
+/** 诊断：探一探数据库集合是否可读、缺的集合能否建出来（顺带把缺的集合补建），返回简短摘要 */
+function diagShort(err) {
+  const raw = String((err && (err.message || err.errMsg)) || err || '');
+  const code = err && err.errCode !== undefined && err.errCode !== null ? String(err.errCode) : '';
+  const m = /errCode[:：]?\s*(-?\d+)/.exec(raw);
+  const c = code || (m ? m[1] : '');
+  const msg = raw.replace(/^Error:\s*/i, '').replace(/^errCode[:：]?\s*-?\d+\s*/i, '').slice(0, 60);
+  return (c ? '[' + c + '] ' : '') + msg;
+}
+
+async function diagAction() {
+  const steps = [];
+  const probe = async (label, fn) => {
+    try {
+      const r = await fn();
+      steps.push(label + '=ok' + (r !== undefined && r !== null && r !== '' ? '(' + r + ')' : ''));
+      return true;
+    } catch (e) {
+      steps.push(label + '=' + diagShort(e));
+      return false;
+    }
+  };
+  const usersOk = await probe('users读', async () => {
+    const r = await db.collection('users').limit(1).get();
+    return r && r.data ? r.data.length : 0;
+  });
+  if (!usersOk) {
+    await probe('建users', async () => {
+      await db.createCollection('users');
+      return '';
+    });
+    await probe('users再读', async () => {
+      const r = await db.collection('users').limit(1).get();
+      return r && r.data ? r.data.length : 0;
+    });
+  }
+  const roomsOk = await probe('rooms读', async () => {
+    const r = await db.collection('rooms').limit(1).get();
+    return r && r.data ? r.data.length : 0;
+  });
+  if (!roomsOk) {
+    await probe('建rooms', async () => {
+      await db.createCollection('rooms');
+      return '';
+    });
+    await probe('rooms再读', async () => {
+      const r = await db.collection('rooms').limit(1).get();
+      return r && r.data ? r.data.length : 0;
+    });
+  }
+  return { ok: true, summary: steps.join(' | ').slice(0, 280), now: Date.now() };
+}
+
 exports.main = async (event) => {
   const wxContext = cloud.getWXContext();
   const openid = wxContext && wxContext.OPENID;
@@ -219,6 +272,9 @@ exports.main = async (event) => {
       }
       case 'updateProfile': {
         return await updateProfile(openid, { nickname: event.nickname, avatar: event.avatar });
+      }
+      case 'diag': {
+        return await diagAction();
       }
       default: {
         if (ROOM_ACTIONS.indexOf(action) >= 0) {

@@ -181,10 +181,19 @@ function cloudApi(): any | null {
 }
 
 let cloudInited = false;
+let cloudDiag = '';
+
+/** 最近一次云调用失败的原因（诊断用：超时 / 无云能力 / errCode / 服务端异常信息），成功后清空 */
+export function getLastCloudDiag(): string {
+  return cloudDiag;
+}
 
 function cloudCall(action: string, payload: Record<string, unknown>, timeoutMs: number): Promise<any | null> {
   const cloud = cloudApi();
-  if (!cloud) return Promise.resolve(null);
+  if (!cloud) {
+    cloudDiag = 'NO_CLOUD';
+    return Promise.resolve(null);
+  }
   return new Promise((resolve) => {
     let settled = false;
     const finish = (v: any) => {
@@ -192,7 +201,10 @@ function cloudCall(action: string, payload: Record<string, unknown>, timeoutMs: 
       settled = true;
       resolve(v);
     };
-    const timer = setTimeout(() => finish(null), timeoutMs);
+    const timer = setTimeout(() => {
+      if (!settled) cloudDiag = 'TIMEOUT_' + timeoutMs;
+      finish(null);
+    }, timeoutMs);
     try {
       if (!cloudInited) {
         cloud.init({ env: CLOUD_ENV, traceUser: true });
@@ -201,15 +213,26 @@ function cloudCall(action: string, payload: Record<string, unknown>, timeoutMs: 
       Promise.resolve(cloud.callFunction({ name: 'game', data: { action, ...payload } }))
         .then((res: any) => {
           clearTimeout(timer);
-          finish(res && res.result ? res.result : null);
+          const r = res && res.result ? res.result : null;
+          if (!r) {
+            cloudDiag = 'EMPTY_RESULT ' + JSON.stringify(res || {}).slice(0, 120);
+          } else if (r.ok === false && r.error === 'INTERNAL') {
+            cloudDiag = 'SERVER_ERROR ' + String(r.message || '').slice(0, 160);
+          } else {
+            cloudDiag = '';
+          }
+          finish(r);
         })
         .catch((err: any) => {
           clearTimeout(timer);
-          console.warn('[profile] 云函数调用失败：', action, err && (err.errMsg || err.message || err));
+          const em = err && (err.errMsg || err.message) ? String(err.errMsg || err.message) : String(err);
+          cloudDiag = 'CALL_FAIL ' + em.slice(0, 180);
+          console.warn('[profile] 云函数调用失败：', action, em);
           finish(null);
         });
     } catch (e) {
       clearTimeout(timer);
+      cloudDiag = 'INIT_FAIL ' + String((e && (e as any).message) || e).slice(0, 120);
       console.warn('[profile] 云函数初始化失败：', e);
       finish(null);
     }
