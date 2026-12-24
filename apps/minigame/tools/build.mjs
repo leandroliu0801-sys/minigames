@@ -34,7 +34,7 @@ const DIST = path.join(APP_ROOT, 'dist');
 const pkg = JSON.parse(fs.readFileSync(path.join(APP_ROOT, 'package.json'), 'utf8'));
 
 /** 当前在 SKILL 里对应的步骤标签，显示在启动页底部 */
-const BUILD_TAG = 'S7：云函数房间联机 + 房间页';
+const BUILD_TAG = 'S9：电力公司 grid-core + 输电网/糖果工坊';
 const APPID = 'wxab54c747c0de7990';
 
 function log(msg) {
@@ -114,6 +114,53 @@ async function main() {
     log(`复制 gems 分包主题资产 → dist/games/gems/assets（${kb(dirSize(path.join(DIST, 'games/gems/assets')))}）`);
   }
 
+  // 1.6) S8：gizmos 玩法分包（独立包，按需加载；不打进主包）
+  log('打包 gizmos 分包 src/games/gizmos/index.ts → dist/games/gizmos/game.js …');
+  await build({
+    entryPoints: [path.join(APP_ROOT, 'src/games/gizmos/index.ts')],
+    outfile: path.join(DIST, 'games/gizmos/game.js'),
+    bundle: true,
+    // 分包产物用 IIFE 包裹：顶层变量不泄漏到全局（真机按模块执行，预览壳按 <script> 执行，均不与其他脚本命名冲突）
+    format: 'iife',
+    platform: 'browser',
+    target: ['es2019'],
+    minify: false,
+    sourcemap: false,
+    logLevel: 'warning',
+    define: {
+      __APP_VERSION__: JSON.stringify(pkg.version),
+      __BUILD_TAG__: JSON.stringify(BUILD_TAG),
+    },
+  });
+  const gizmosAssetsSrc = path.join(APP_ROOT, 'src/games/gizmos/assets');
+  if (fs.existsSync(gizmosAssetsSrc)) {
+    fs.cpSync(gizmosAssetsSrc, path.join(DIST, 'games/gizmos/assets'), { recursive: true });
+    log(`复制 gizmos 分包主题资产 → dist/games/gizmos/assets（${kb(dirSize(path.join(DIST, 'games/gizmos/assets')))}）`);
+  }
+
+  // 1.7) S9：grid 玩法分包（独立包，按需加载；不打进主包）
+  log('打包 grid 分包 src/games/grid/index.ts → dist/games/grid/game.js …');
+  await build({
+    entryPoints: [path.join(APP_ROOT, 'src/games/grid/index.ts')],
+    outfile: path.join(DIST, 'games/grid/game.js'),
+    bundle: true,
+    format: 'iife',
+    platform: 'browser',
+    target: ['es2019'],
+    minify: false,
+    sourcemap: false,
+    logLevel: 'warning',
+    define: {
+      __APP_VERSION__: JSON.stringify(pkg.version),
+      __BUILD_TAG__: JSON.stringify(BUILD_TAG),
+    },
+  });
+  const gridAssetsSrc = path.join(APP_ROOT, 'src/games/grid/assets');
+  if (fs.existsSync(gridAssetsSrc)) {
+    fs.cpSync(gridAssetsSrc, path.join(DIST, 'games/grid/assets'), { recursive: true });
+    log(`复制 grid 分包主题资产 → dist/games/grid/assets（${kb(dirSize(path.join(DIST, 'games/grid/assets')))}）`);
+  }
+
   // 2) 项目配置（devtools 以 dist/ 为项目根）
   const projectConfig = JSON.parse(fs.readFileSync(path.join(APP_ROOT, 'project.config.json'), 'utf8'));
   if (projectConfig.appid !== APPID) {
@@ -129,7 +176,11 @@ async function main() {
   const gameConfig = JSON.parse(fs.readFileSync(path.join(APP_ROOT, 'game.json'), 'utf8'));
   // S5：subpackages 由注册表生成（src/registry.ts 的 GAME_REGISTRY：仅 status='playable' 的玩法进入）
   // 与 src/registry.ts 的 subpackageConfigs() 保持一致；新增可玩玩法时两处同步（check.mjs 会校验 gems）
-  gameConfig.subpackages = [{ name: 'gems', root: 'games/gems/' }];
+  gameConfig.subpackages = [
+    { name: 'gems', root: 'games/gems/' },
+    { name: 'gizmos', root: 'games/gizmos/' },
+    { name: 'grid', root: 'games/grid/' },
+  ];
   fs.writeFileSync(path.join(DIST, 'game.json'), `${JSON.stringify(gameConfig, null, 2)}\n`);
   log('写入 dist/game.json（subpackages：' + gameConfig.subpackages.map((x) => `${x.name}@${x.root}`).join(', ') + '）');
 

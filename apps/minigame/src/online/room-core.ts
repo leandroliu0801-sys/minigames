@@ -15,10 +15,14 @@
  *     并继续代走直到轮到在线的人类玩家或终局（每次 tick 最多 80 步防止死循环）。
  */
 import { gemsCorePlugin } from '@boardgame/gems-core';
+import { gizmosCorePlugin } from '@boardgame/gizmos-core';
+import { gridCorePlugin } from '@boardgame/grid-core';
 
 /** 当前云函数已注册的玩法内核（S8+ 新增玩法时在此加一行） */
 export const ROOM_GAME_PLUGINS: Record<string, any> = {
   gems_core: gemsCorePlugin,
+  gizmos_core: gizmosCorePlugin,
+  grid_core: gridCorePlugin,
 };
 
 export const OFFLINE_GRACE_MS = 15000;
@@ -64,6 +68,16 @@ export type RoomDoc = {
   version: number;
   createdAt: number;
   updatedAt: number;
+  /** 局内聊天（最近若干条，服务端转发；不含任何隐藏对局信息） */
+  chat?: RoomChatMsg[];
+};
+
+export type RoomChatMsg = {
+  id: number;
+  pid: string;
+  nickname: string;
+  text: string;
+  ts: number;
 };
 
 export type PublicMember = {
@@ -107,6 +121,8 @@ export type PublicRoom = {
   /** 当前自己的合法操作（服务端按完整 state 计算，只下发自己的） */
   actions: any[];
   configOptions: Record<string, any>;
+  /** 局内聊天记录（最近 30 条，所有成员可见） */
+  chat: RoomChatMsg[];
 };
 
 export type RoomStore = {
@@ -170,6 +186,29 @@ export function normalizeRoomConfig(G: any, raw: any, base?: any): Record<string
       const allowed = options[key];
       const val = raw[key];
       if (Array.isArray(allowed) && allowed.indexOf(val) >= 0) out[key] = val;
+    }
+    // S9：多字段配置（如 grid 在玩区域：{ modeKey: 'auto'|'manual', optionKey: string[], items, countByPlayers }）
+    // mode 只接受 auto / manual；option 只接受 items 内去重升序子集（数量与连通性由内核 setup 校验，非法回退随机）
+    const rs = options.regionSelection;
+    if (rs && typeof rs === 'object') {
+      const modeKey = typeof rs.modeKey === 'string' && rs.modeKey ? rs.modeKey : '';
+      const optionKey = typeof rs.optionKey === 'string' && rs.optionKey ? rs.optionKey : '';
+      const items: string[] = Array.isArray(rs.items) ? rs.items.map(String) : [];
+      if (modeKey && raw[modeKey] !== undefined) {
+        const mv = raw[modeKey];
+        if (mv === 'auto' || mv === 'manual') out[modeKey] = mv;
+      }
+      if (optionKey && raw[optionKey] !== undefined) {
+        const arr = Array.isArray(raw[optionKey]) ? raw[optionKey] : [];
+        const picked: string[] = [];
+        for (const r of arr) {
+          const s = String(r);
+          if (items.indexOf(s) >= 0 && picked.indexOf(s) < 0) picked.push(s);
+        }
+        picked.sort((a, b) => items.indexOf(a) - items.indexOf(b));
+        out[optionKey] = picked.slice(0, 8);
+      }
+      if (modeKey && optionKey && out[modeKey] === 'auto') out[optionKey] = [];
     }
   }
   return out;
@@ -255,6 +294,7 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
       events: doc.state ? doc.events : [],
       actions,
       configOptions: { ...(meta.configOptions || {}) },
+      chat: Array.isArray(doc.chat) ? doc.chat.slice(-30) : [],
     };
   }
 
@@ -741,6 +781,23 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
         if (r && r.ok) return { ok: true, room: r.room };
         await store.setUserRoom(openid, null);
         return { ok: true, room: null };
+      }
+
+      case 'chat': {
+        if (!code0) return deny('BAD_CODE');
+        const text = sanitizeText(data.text, 60);
+        if (!text) return deny('EMPTY_CHAT');
+        const { response } = await mutate(code0, (doc, t) => {
+          const m = doc.members.find((x) => !x.isBot && x.openid === openid);
+          if (!m) return { save: false, response: deny('NOT_IN_ROOM') };
+          if (doc.status === 'ended') return { save: false, response: deny('ROOM_ENDED') };
+          const list = Array.isArray(doc.chat) ? doc.chat : [];
+          const nextId = list.length ? list[list.length - 1].id + 1 : 1;
+          const item: RoomChatMsg = { id: nextId, pid: m.pid, nickname: m.nickname, text, ts: t };
+          doc.chat = list.concat(item).slice(-40);
+          return { save: true, response: { ok: true, room: buildPublicRoom(doc, openid, t) } };
+        });
+        return response;
       }
 
       case 'rematch': {

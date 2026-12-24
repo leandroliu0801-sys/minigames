@@ -143,3 +143,128 @@ assets:
     supersedes: cover-cat-gizmos-core-v1
     approved: true
     notes: "喵喵主题《爆珠糖屋》主卡片封面插画 v2：矮脚猫（短腿圆脸虎斑）穿淡黄针织小背心、双手抱大漩涡棒棒糖；爆珠玻璃球机彩虹管+圆顶糖果屋；无厨师帽；已通过评审（2026-12-23「封面通过」）并落地"
+  # ===== 2026-12-24 S8 验收反馈：爆珠糖屋素材重设计 v1（喵喵主题 · 待用户评审）=====
+  # 用户反馈「爆珠发明 ui 太丑了」，用 game-ui 技能重设计：糖果当作爆珠（4 颗）+ 发明卡面（6 张，无文字底板）+ 存档图（1 张）。
+  # 提示词：prompts/gizmos/cat_patisserie-assets.md；归档脚本：exports/prepare_gizmos_review.py；原始大图在工作区 gizmos_gen/，评审合图 gizmos_gen/gizmos_review_board.png。
+  # 通过后再去白底 / 写入 themes/cat_patisserie/assets/gizmos_core/ 并重排对局屏；经典主题《爆珠工坊》按同模板另行出图。
+  - id: gizmo-gem-red-v1
+    kind: component
+    screen_id: gizmos
+    status: approved
+    version: v1
+    dimensions: [512, 512]
+    transparent_background: false
+    prompt_path: prompts/gizmos/cat_patisserie-assets.md
+    path: assets/gizmos/gizmo-gem-red.png
+    approved: true
+    notes: "爆珠·草莓糖（red）：草莓粉圆糖珠+奶白旋纹+绿叶蒂+糖霜星点；纯白底待去底；已通过（2026-12-24 用户「素材通过」）并落地 themes/cat_patisserie/assets/gizmos_core/"
+  - id: gizmo-gem-yellow-v1
+    kind: component
+    screen_id: gizmos
+    status: approved
+    version: v1
+    dimensions: [512, 512]
+    transparent_background: false
+    prompt_path: prompts/gizmos/cat_patisserie-assets.md
+    path: assets/gizmos/gizmo-gem-yellow.png
+    approved: true
+    notes: "爆珠·柠檬糖（yellow）：蜂蜜黄圆糖珠+柠檬切片旋纹+细砂糖粒；纯白底待去底；已通过（2026-12-24 用户「素材通过」）并落地 themes/cat_patisserie/assets/gizmos_core/"
+  - id: gizmo-gem-blue-v1
+    kind: component
+    screen_id: gizmos
+    status: approved
+    version: v1
+    dimensions: [512, 512]
+    transparent_background: false
+    prompt_path: prompts/gizmos/cat_patisserie-assets.md
+    path: assets/gizmos/gizmo-gem-blue.png
+    approved: true
+    notes: "爆珠·蓝莓糖（blue）：蓝紫圆糖珠+蓝莓星形萼片凹口+透亮高光；纯白底待去底；已通过（2026-12-24 用户「素材通过」）并落地 themes/cat_patisserie/assets/gizmos_core/"
+  - id: gizmo-gem-black-v1
+    kind: component
+    screen_id: gizmos
+    status: approved
+    version: v1
+    dimensions: [512, 512]
+    transparent_background: false
+    prompt_path: prompts/gizmos/cat_patisserie-assets.md
+    path: assets/gizmos/gizmo-gem-black.png
+    approved: true
+    notes: "爆珠·可可糖（black）：可可棕圆糖珠+浅棕巧克力拉花旋纹+可可碎；纯白底待去底；已通过（2026-12-24 用户「素材通过」）并落地 themes/cat_patisserie/assets/gizmos_core/"
+  - id: gizmo-card-start-v1
+    kind: component
+    screen_id: gizmos
+    status: approved
+    version: v1
+    dimensions: [800, 1000]
+    transparent_background: false
+    prompt_path: prompts/gizmos/cat_patisserie-assets.md
+    path: assets/gizmos/gizmo-card-start.png
+    approved: true
+    notes: "发明卡面·糖屋小火炉（起始）：蜜桃框、糖果屋造型火炉+水壶+糖粒罐；下半空白留字；已通过（2026-12-24 用户「素材通过」）并落地 themes/cat_patisserie/assets/gizmos_core/"
+  - id: gizmo-card-l1p1-v1
+    kind: component
+    screen_id: gizmos
+    status: approved
+    version: v1
+    dimensions: [800, 1000]
+    transparent_background: false
+    prompt_path: prompts/gizmos/cat_patisserie-assets.md
+    path: assets/gizmos/gizmo-card-l1p1.png
+    approved: true
+    notes: "发明卡面·草莓糖勺（1 级·收集）：薄荷框、粉柄小勺舀草莓爆珠；下半空白留字；已通过（2026-12-24 用户「素材通过」）并落地 themes/cat_patisserie/assets/gizmos_core/"
+  - id: gizmo-card-l1b1-v1
+    kind: component
+    screen_id: gizmos
+    status: approved
+    version: v1
+    dimensions: [800, 1000]
+    transparent_background: false
+    prompt_path: prompts/gizmos/cat_patisserie-assets.md
+    path: assets/gizmos/gizmo-card-l1b1.png
+    approved: true
+    notes: "发明卡面·糖霜裱花台（1 级·建造）：薄荷框、裱花袋挤奶油花在纸杯蛋糕上；下半空白留字；已通过（2026-12-24 用户「素材通过」）并落地 themes/cat_patisserie/assets/gizmos_core/"
+  - id: gizmo-card-l2b3-v1
+    kind: component
+    screen_id: gizmos
+    status: approved
+    version: v1
+    dimensions: [800, 1000]
+    transparent_background: false
+    prompt_path: prompts/gizmos/cat_patisserie-assets.md
+    path: assets/gizmos/gizmo-card-l2b3.png
+    approved: true
+    notes: "发明卡面·大烤炉（2 级·建造）：奶油黄框、圆胖烤炉透暖光烤蛋糕；下半空白留字；已通过（2026-12-24 用户「素材通过」）并落地 themes/cat_patisserie/assets/gizmos_core/"
+  - id: gizmo-card-l2r2-v1
+    kind: component
+    screen_id: gizmos
+    status: approved
+    version: v1
+    dimensions: [800, 1000]
+    transparent_background: false
+    prompt_path: prompts/gizmos/cat_patisserie-assets.md
+    path: assets/gizmos/gizmo-card-l2r2.png
+    approved: true
+    notes: "发明卡面·蓝莓研究套件（2 级·研究）：奶油黄框、放大镜+蓝莓罐+蓝莓爆珠+笔记本；下半空白留字；已通过（2026-12-24 用户「素材通过」）并落地 themes/cat_patisserie/assets/gizmos_core/"
+  - id: gizmo-card-l3b1-v1
+    kind: component
+    screen_id: gizmos
+    status: approved
+    version: v1
+    dimensions: [800, 1000]
+    transparent_background: false
+    prompt_path: prompts/gizmos/cat_patisserie-assets.md
+    path: assets/gizmos/gizmo-card-l3b1.png
+    approved: true
+    notes: "发明卡面·糖屋总装线（3 级·建造）：樱花粉金边框、传送带+料斗+拐杖糖吊臂装糖霜屋顶；下半空白留字；已通过（2026-12-24 用户「素材通过」）并落地 themes/cat_patisserie/assets/gizmos_core/"
+  - id: gizmo-card-archive-v1
+    kind: component
+    screen_id: gizmos
+    status: approved
+    version: v1
+    dimensions: [800, 1000]
+    transparent_background: false
+    prompt_path: prompts/gizmos/cat_patisserie-assets.md
+    path: assets/gizmos/gizmo-card-archive.png
+    approved: true
+    notes: "存档图·档案夹卡背：樱粉奶油竖条纹+波点、糖纸档案袋露卡角、缎带蝴蝶结、糖果火漆章；下方空白条；已通过（2026-12-24 用户「素材通过」）并落地 themes/cat_patisserie/assets/gizmos_core/"

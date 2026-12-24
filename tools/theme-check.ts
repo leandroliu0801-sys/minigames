@@ -228,6 +228,89 @@ const ISLAND_UI_REQUIRED_KEYS = [
   'warn', 'danger', 'danger-deep', 'line', 'line-2',
 ];
 
+
+
+// ---- gizmos_core 分组（S8） ----
+const GIZMOS_COLORS = ['red', 'yellow', 'blue', 'black'] as const;
+const GIZMOS_TERMS = [
+  'card', 'gems', 'pool', 'display', 'archive', 'built',
+  'research', 'file', 'build', 'pick', 'converter', 'level',
+];
+const GIZMOS_CARD_TYPES = [
+  'pick', 'build', 'file', 'research', 'upgrade', 'converter',
+];
+// 官方 Gizmos 108 张发明（编号 101-136 / 201-236 / 301-336）+ 起始卡
+const GIZMOS_CARD_IDS = [
+  'start',
+  ...Array.from({ length: 36 }, (_, i) => `c${101 + i}`),
+  ...Array.from({ length: 36 }, (_, i) => `c${201 + i}`),
+  ...Array.from({ length: 36 }, (_, i) => `c${301 + i}`),
+];
+const GIZMOS_TRIGGER_TEMPLATES = [
+  'pick', 'pickColor', 'pickAnyOf', 'build', 'buildColor', 'buildAnyOf', 'buildLevel',
+  'buildArchive', 'file', 'research', 'onBuild',
+];
+const GIZMOS_EFFECT_TEMPLATES = [
+  'randomGem', 'randomGemUpTo', 'points', 'upgradeGemLimit', 'upgradeStorage',
+  'upgradeResearch', 'forbidFile', 'forbidResearch', 'extraPick', 'extraFile', 'extraResearch',
+  'freeBuild', 'convertFrom', 'convertFromUpTo', 'convertFromAnyOf', 'convertAny',
+  'convertDouble', 'convertDoubleAnyOf', 'scorePerGem', 'scorePerToken',
+  'discountLevel2', 'discountArchive', 'discountResearch', 'anyColor',
+];
+const GIZMOS_REQUIRED_UI_KEYS = [
+  'lobby.meta', 'lobby.section', 'game.room.title', 'game.room.members', 'game.room.host',
+  'game.room.bot', 'game.room.addBot', 'game.room.removeBot', 'game.room.invite', 'game.room.start',
+  'game.room.needMore', 'game.room.configTimeout', 'game.room.configDifficulty', 'game.room.difficulty.easy', 'game.room.difficulty.normal',
+  'game.room.difficulty.hard', 'game.room.minutes', 'game.room.hostHint', 'game.room.playerHint', 'game.room.shareTitle',
+  'game.room.inviteToast', 'game.room.inviteCopied', 'game.room.inviteSolo', 'game.room.maxPlayers', 'game.chat.entry',
+  'game.chat.title', 'game.chat.placeholder', 'game.chat.send', 'game.chat.empty', 'game.turnMe',
+  'game.turnOther', 'game.turnResearch', 'game.turnExtraFile', 'game.turnExtraResearch', 'game.turnChooseColor',
+  'game.turnExtraPick', 'game.turnFreeBuild',
+  'game.finalBanner', 'game.autoPill', 'game.autoReturn', 'game.auto.playing', 'game.auto.back',
+  'game.auto.pill', 'game.auto.started', 'game.auto.resumed', 'game.auto.blocked', 'game.round',
+  'game.ruleHint', 'game.you', 'common.clear', 'common.cancel', 'common.gotIt',
+  'common.confirm', 'game.exit.title', 'game.exit.body', 'game.exit.bodySolo', 'game.exit.leave',
+  'game.exit.stay', 'game.strip.pool', 'game.strip.display', 'game.strip.archive', 'game.strip.built',
+  'game.strip.upgrades', 'game.strip.limit', 'game.strip.research', 'game.strip.storage', 'game.strip.points',
+  'game.strip.deck', 'game.strip.triggers', 'game.strip.filedHidden', 'game.level', 'game.action.pick',
+  'game.action.build', 'game.action.file', 'game.action.research', 'game.action.pass', 'game.action.skip',
+  'game.action.return', 'game.action.cancel', 'game.pay.direct', 'game.pay.convert', 'game.pay.plus',
+  'game.pay.any', 'game.pay.title', 'game.file.title', 'game.archive.empty', 'game.built.empty',
+  'game.hidden', 'game.hidden.sub', 'game.opp.cards', 'game.opp.filed', 'game.opp.gems',
+  'game.card.points', 'game.card.cost', 'game.card.costFree', 'game.card.costAny', 'game.card.start', 'game.card.built',
+  'game.my.gems',
+  'game.card.archive', 'game.card.research', 'game.card.trigger', 'game.card.effect', 'game.card.fromDisplay',
+  'game.card.fromArchive', 'game.card.fromResearch', 'game.card.cannotBuild', 'game.card.forbidden', 'game.sheet.title',
+  'game.sheet.payTitle', 'game.sheet.actions', 'game.research.title', 'game.research.hint', 'game.research.empty',
+  'game.chooseColor.title', 'game.chooseColor.left', 'game.extraFile.title', 'game.extraFile.skip', 'game.extraResearch.title',
+  'game.extraPick.title', 'game.extraPick.hint', 'game.extraPick.skip', 'game.freeBuild.title', 'game.freeBuild.skip',
+  'game.research.remaining', 'game.log.title', 'game.log.empty', 'game.rules.title', 'game.rules.body',
+  'game.turnTimer', 'game.result.title', 'game.result.sub', 'game.result.again', 'game.result.back',
+  'game.result.summary', 'game.result.duration', 'game.result.line', 'game.result.detail', 'game.result.cards',
+  'game.result.tokens', 'game.result.gems', 'game.result.rank', 'game.result.champion', 'game.result.tie',
+  'game.remote.title', 'game.remote.codeLabel', 'game.remote.copy', 'game.remote.share', 'game.remote.copied',
+  'game.remote.copyFail', 'game.remote.shareTitle', 'game.remote.inviteCopied', 'game.remote.inviteNone', 'game.remote.statusHost',
+  'game.remote.statusGuest', 'game.remote.hostHint', 'game.remote.memberHint', 'game.remote.ready', 'game.remote.readyCancel',
+  'game.remote.readyDone', 'game.remote.unready', 'game.remote.offline', 'game.remote.addBot', 'game.remote.seatEmpty',
+  'game.remote.waitReady', 'game.remote.againWait', 'game.remote.turnWait', 'game.remote.turnOffline', 'game.remote.leaveTitle',
+  'game.remote.leaveBody', 'game.remote.leaveBodyPlaying', 'game.remote.leaveStay', 'game.remote.leave', 'game.remote.you',
+  'game.remote.err.notFound', 'game.remote.err.full', 'game.remote.err.started', 'game.remote.err.ended', 'game.remote.err.badCode',
+  'game.remote.err.notInRoom', 'game.remote.err.network', 'game.remote.err.unknownGame', 'game.remote.err.notAllReady', 'game.remote.err.notHost',
+  'game.remote.err.notStarted', 'game.remote.err.notYourTurn', 'game.err.GAME_OVER', 'game.err.NOT_YOUR_TURN', 'game.err.INVALID_ACTION',
+  'game.err.ACTION_NOT_ALLOWED_IN_PHASE', 'game.err.INVALID_GEM_INDEX', 'game.err.GEM_LIMIT_REACHED', 'game.err.MISSING_CARD_ID', 'game.err.CARD_NOT_BUILDABLE',
+  'game.err.START_CARD_NOT_BUILDABLE', 'game.err.NOT_ENOUGH_ENERGY', 'game.err.ARCHIVE_FORBIDDEN', 'game.err.ARCHIVE_FULL', 'game.err.CARD_NOT_IN_DISPLAY',
+  'game.err.RESEARCH_FORBIDDEN', 'game.err.INVALID_LEVEL', 'game.err.DECK_EMPTY', 'game.err.INVALID_RESEARCH_CARD', 'game.err.INVALID_MODE',
+  'game.err.INVALID_COLOR', 'game.err.VERSION_CONFLICT', 'game.err.DUPLICATE_ACTION', 'game.err.GAME_ALREADY_ENDED',
+];
+const GIZMOS_REQUIRED_LOG_TEMPLATES = [
+  'PICK_GEM', 'GAIN_GEM', 'GEM_WASTED', 'EXTRA_PICK',
+  'CHOOSE_COLOR', 'BUILD_CARD', 'BUILD_CARD.archive', 'BUILD_CARD.research',
+  'FREE_BUILD', 'FILE_CARD', 'EXTRA_FILE', 'RESEARCH_START',
+  'RESEARCH_START.extra', 'RESOLVE_RESEARCH', 'RESOLVE_RESEARCH.skip', 'RESEARCH_CANCEL',
+  'TRIGGER', 'GAIN_POINTS', 'UPGRADE', 'FORBID',
+  'CONVERTER_USED', 'PASS', 'END_TRIGGER', 'GAME_OVER',
+];
+
 const errors: string[] = [];
 const warnings: string[] = [];
 const err = (where: string, msg: string) => errors.push(`[${where}] ${msg}`);
@@ -476,6 +559,60 @@ for (const dir of dirs) {
           for (const [k, rel] of Object.entries(a.cardArtByTierResource ?? {})) packCheckFile(rel, `cardArtByTierResource.${k}`);
           for (const [k, rel] of Object.entries(a.cardArtByCard ?? {})) packCheckFile(rel, `cardArtByCard.${k}`);
           for (const k of ['emptySlot', 'star', 'victory'] as const) packCheckFile(a.decor?.[k], `decor.${k}`);
+        }
+      } else if (gameId === 'gizmos_core') {
+        // ================= gizmos_core 分组（S8） =================
+        const gv = (v ?? {}) as any;
+        if (!v) {
+          err(where, '缺少 vocabulary');
+        } else {
+          for (const k of ['gameTitle', 'scoreUnit'] as const) if (!gv[k]) err(where, `vocabulary.${k} 缺失`);
+          if (!Array.isArray(gv.tiers) || gv.tiers.length !== 3 || gv.tiers.some((x: unknown) => !x)) {
+            err(where, 'vocabulary.tiers 必须为 3 个非空字符串');
+          }
+          for (const k of GIZMOS_TERMS) if (!gv.terms?.[k]) err(where, `vocabulary.terms.${k} 缺失`);
+          for (const c of GIZMOS_COLORS) {
+            if (!gv.resources?.[c]?.label || !gv.resources?.[c]?.short) err(where, `vocabulary.resources.${c} 缺失`);
+          }
+          if (!gv.cardNames || typeof gv.cardNames !== 'object') err(where, 'vocabulary.cardNames 缺失');
+          else for (const id of GIZMOS_CARD_IDS) if (!gv.cardNames[id]) err(where, `vocabulary.cardNames.${id} 缺失`);
+          if (!gv.cardTypeNames || typeof gv.cardTypeNames !== 'object') err(where, 'vocabulary.cardTypeNames 缺失');
+          else for (const k of GIZMOS_CARD_TYPES) if (!gv.cardTypeNames[k]) err(where, `vocabulary.cardTypeNames.${k} 缺失`);
+          if (!gv.templates || typeof gv.templates !== 'object') err(where, 'vocabulary.templates 缺失');
+          else {
+            for (const k of GIZMOS_TRIGGER_TEMPLATES) if (!gv.templates.trigger?.[k]) err(where, `vocabulary.templates.trigger.${k} 缺失`);
+            for (const k of GIZMOS_EFFECT_TEMPLATES) if (!gv.templates.effect?.[k]) err(where, `vocabulary.templates.effect.${k} 缺失`);
+          }
+          for (const key of GIZMOS_REQUIRED_UI_KEYS) {
+            if (!gv.ui?.[key]) err(where, `vocabulary.ui.${key} 缺失`);
+          }
+          if (!Array.isArray(gv.botNames) || gv.botNames.length < 3) err(where, 'vocabulary.botNames 至少需要 3 个 AI 昵称');
+          if (!Array.isArray(gv.botChat) || gv.botChat.length < 4) err(where, 'vocabulary.botChat 至少需要 4 句 AI 聊天');
+        }
+        for (const key of GIZMOS_REQUIRED_LOG_TEMPLATES) {
+          if (!p.logTemplates?.[key]) err(where, `logTemplates.${key} 缺失`);
+        }
+        const gc = (pc ?? {}) as any;
+        if (!pc) err(where, 'pack 缺少 tokens.color 扩展色');
+        else {
+          for (const c of GIZMOS_COLORS) {
+            if (!gc.gem?.[c]?.main || !gc.gem?.[c]?.soft) err(where, `tokens.color.gem.${c} 缺失`);
+          }
+        }
+        const ga = (a ?? {}) as any;
+        if (!a) err(where, '缺少 assets');
+        else {
+          packCheckFile(ga.logo, 'logo');
+          packCheckFile(ga.background, 'background');
+          for (const c of GIZMOS_COLORS) {
+            packCheckFile(ga.resourceIcons?.[c], `resourceIcons.${c}`);
+            packCheckFile(ga.resourceChips?.[c], `resourceChips.${c}`);
+          }
+          for (const tId of TIERS) {
+            packCheckFile(ga.cardFrames?.[tId], `cardFrames.${tId}`);
+            packCheckFile(ga.cardBacks?.[tId], `cardBacks.${tId}`);
+          }
+          for (const k of ['star', 'emptySlot', 'victory'] as const) packCheckFile(ga.decor?.[k], `decor.${k}`);
         }
       } else if (gameId === 'habitat_core') {
         // ================= habitat_core 分组 =================

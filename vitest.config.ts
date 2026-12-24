@@ -12,6 +12,7 @@ export default defineConfig({
       '@boardgame/grid-core': r('./packages/games/grid-core/src/index.ts'),
       '@boardgame/habitat-core': r('./packages/games/habitat-core/src/index.ts'),
       '@boardgame/island-core': r('./packages/games/island-core/src/index.ts'),
+      '@boardgame/gizmos-core': r('./packages/games/gizmos-core/src/index.ts'),
     },
   },
   test: {

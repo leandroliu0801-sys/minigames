@@ -623,6 +623,7 @@ Bot 只依据 `GridState` + 自己视角做**合法**决策，目标简单但能
 | R14 | 阶段 3 不改变电厂数 | `DISCARD_FUEL` 只能由 `AUCTION_DISCARD` 进入；`BUY_FUEL` 阶段禁止弃厂 | 规则书阶段 3 |
 | R15 | 阶段 2 无人买厂 | 仅当 `round > 1` 且本阶段无成交时，移除当前市场最低实牌并补 1 张（补到 Step 3 卡按 4.1 阶段 2 分支） | 规则书阶段 2 例外条款 |
 | R16 | 第 1 回合阶段 2 后重排顺序 | 阶段 2 结束立即按「城市数（此时全 0）→ 最高电厂编号」重排，阶段 3/4/5 用新顺序 | 规则书阶段 2 例外条款 |
+| R17 | Step 3 早于 Step 2（极罕见） | 先补做 Step 2 的一次性市场调整（`step = 2`、移除当前市场最低实牌并补 1 张），再执行 Step 3 卡的移除（移除最低实牌、不补、洗回 `step3Stash`）。阶段 2 抽到：结束阶段 2 时先补 Step 2 调整再移除标记卡与最低实牌；阶段 4/5 抽到：先洗回牌堆、补 Step 2 调整、再移除最低实牌；阶段 5 本次资源补充按 Step 2 列（中列）执行最后一次 | 规则书 Step 3 注记：「Extremely rarely, Step 3 may begin before Step 2. In this case, first perform all changes for Step 2 before directly continuing with the changes for Step 3.」及「阶段 5 翻出 Step 3 卡时补充按 Step 2 列最后执行一次」 |
 
 ---
 

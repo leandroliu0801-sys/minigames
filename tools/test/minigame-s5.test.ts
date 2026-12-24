@@ -21,18 +21,32 @@ const ROOT = path.resolve(__dirname, '../..');
  * 1) 注册表
  * -------------------------------------------------------------------------- */
 describe('S5 玩法注册表', () => {
-  it('登记 2 主题 × 5 桌游：gems_core 可玩，其余 soon', () => {
+  it('登记 2 主题 × 5 桌游：gems_core / gizmos_core / grid_core 可玩，其余 soon', () => {
     expect(GAME_REGISTRY.map((g) => g.gameId)).toEqual(['gems_core', 'grid_core', 'habitat_core', 'island_core', 'gizmos_core']);
     expect(isGamePlayable('gems_core')).toBe(true);
-    for (const id of ['grid_core', 'habitat_core', 'island_core', 'gizmos_core', 'unknown']) expect(isGamePlayable(id)).toBe(false);
+    expect(isGamePlayable('gizmos_core')).toBe(true);
+    expect(isGamePlayable('grid_core')).toBe(true);
+    for (const id of ['habitat_core', 'island_core', 'unknown']) expect(isGamePlayable(id)).toBe(false);
     const gems = getGameEntry('gems_core');
     expect(gems && gems.subpackage).toBe('gems');
     expect(gems && gems.root).toBe('games/gems/');
     expect(gems && gems.entry).toBe('game.js');
+    const gizmos = getGameEntry('gizmos_core');
+    expect(gizmos && gizmos.subpackage).toBe('gizmos');
+    expect(gizmos && gizmos.root).toBe('games/gizmos/');
+    expect(gizmos && gizmos.entry).toBe('game.js');
+    const grid = getGameEntry('grid_core');
+    expect(grid && grid.subpackage).toBe('grid');
+    expect(grid && grid.root).toBe('games/grid/');
+    expect(grid && grid.entry).toBe('game.js');
   });
 
   it('subpackageConfigs 只导出可玩玩法（game.json subpackages）', () => {
-    expect(subpackageConfigs()).toEqual([{ name: 'gems', root: 'games/gems/' }]);
+    expect(subpackageConfigs()).toEqual([
+      { name: 'gems', root: 'games/gems/' },
+      { name: 'grid', root: 'games/grid/' },
+      { name: 'gizmos', root: 'games/gizmos/' },
+    ]);
   });
 });
 

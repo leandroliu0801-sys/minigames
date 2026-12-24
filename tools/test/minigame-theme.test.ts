@@ -48,8 +48,8 @@ describe('S2 主题运行时', () => {
     expect(rt.games.map((g) => g.gameId)).toEqual(['gems_core', 'grid_core', 'habitat_core', 'island_core', 'gizmos_core']);
     expect(rt.games.map((g) => g.title)).toEqual(['喵喵甜品屋', '糖果工坊', '喵喵林间', '喵喵庄园', '爆珠糖屋']);
     expect(rt.games[2].meta).toEqual(['2-4 人', '约 30～45 分钟', '生态拼图']);
-    // 无 pack 的 gizmos_core 用占位（hasPack=false），封面回退主题封面
-    expect(rt.games[4].hasPack).toBe(false);
+    // S8：gizmos_core 已有 pack（hasPack=true）；喵喵甜品屋未单独提供该玩法品牌封面，封面回退主题封面
+    expect(rt.games[4].hasPack).toBe(true);
     expect(rt.games[4].cover).toBe('images/cover_cat_patisserie.png');
   });
 

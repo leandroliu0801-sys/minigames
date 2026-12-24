@@ -174,6 +174,21 @@ export const THEME_META = {
             "lobby.meta": "2-4 人 · 约 60～90 分钟",
             "lobby.section": "今天想开哪一局？"
           }
+        },
+        "gizmos_core": {
+          "gameId": "gizmos_core",
+          "gameTitle": "爆珠糖屋",
+          "tagline": "连锁爆珠，甜蜜加倍",
+          "meta": "2-4 人 · 约 45 分钟 · 连锁构筑",
+          "section": "今天想开哪一局？",
+          "coverKey": "cover_cat_patisserie",
+          "cover": "images/cover_cat_patisserie.png",
+          "vocab": {
+            "gameTitle": "爆珠糖屋",
+            "tagline": "连锁爆珠，甜蜜加倍",
+            "lobby.meta": "2-4 人 · 约 45 分钟 · 连锁构筑",
+            "lobby.section": "今天想开哪一局？"
+          }
         }
       },
       "fallbacks": []
@@ -362,6 +377,21 @@ export const THEME_META = {
             "tagline": "经营庄园、装船贸易、比拼声望",
             "lobby.meta": "2-4 人 · 约 60～90 分钟 · 经典经营策略",
             "lobby.section": "今日总督府"
+          }
+        },
+        "gizmos_core": {
+          "gameId": "gizmos_core",
+          "gameTitle": "爆珠工坊",
+          "tagline": "连锁爆珠，点亮工坊",
+          "meta": "2-4 人 · 约 45 分钟 · 连锁构筑",
+          "section": "今天想开哪一局？",
+          "coverKey": "cover_classic_grid_gizmos_core",
+          "cover": "images/cover_classic_grid_gizmos_core.png",
+          "vocab": {
+            "gameTitle": "爆珠工坊",
+            "tagline": "连锁爆珠，点亮工坊",
+            "lobby.meta": "2-4 人 · 约 45 分钟 · 连锁构筑",
+            "lobby.section": "今天想开哪一局？"
           }
         }
       },

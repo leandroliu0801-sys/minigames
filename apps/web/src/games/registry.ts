@@ -5,6 +5,7 @@ import { GemsGameScreen } from './gems-core/ui/GemsGameScreen';
 import { GridGameScreen } from './grid-core/ui/GridGameScreen';
 import { HabitatGameScreen } from './habitat-core/ui/HabitatGameScreen';
 import { IslandGameScreen } from './island-core/ui/IslandGameScreen';
+import { GizmosGameScreen } from './gizmos-core/ui/GizmosGameScreen';
 
 /** 平台传给玩法界面的统一契约：只传抽象视图 + 动作通道，不传任何主题/文案 */
 export interface GameScreenProps {
@@ -27,4 +28,5 @@ export const GAME_SCREENS: Record<string, ComponentType<GameScreenProps>> = {
   grid_core: GridGameScreen,
   habitat_core: HabitatGameScreen,
   island_core: IslandGameScreen,
+  gizmos_core: GizmosGameScreen,
 };

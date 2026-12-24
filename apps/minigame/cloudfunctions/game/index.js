@@ -131,7 +131,7 @@ async function updateProfile(openid, patch) {
 const { createRoomEngine } = require('./room-core.js');
 const ROOM_ACTIONS = [
   'createRoom', 'joinRoom', 'leaveRoom', 'readyRoom', 'updateRoomConfig', 'addBot', 'removeBot',
-  'startRoom', 'move', 'sync', 'myRoom', 'rematch',
+  'startRoom', 'move', 'sync', 'myRoom', 'rematch', 'chat',
 ];
 
 let roomsReady = false;

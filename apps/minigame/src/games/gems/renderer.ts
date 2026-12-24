@@ -1008,6 +1008,7 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
   let onlineLeaveOpen = false;
   let onlineNetWarned = false;
   let onlineExpireSyncAt = 0;
+  let onlineChatSeen = -1;
 
   /* ---------- 交互状态（仅本渲染器实例） ---------- */
   let selected: Partial<Record<BonusResourceId, number>> = {};
@@ -1373,12 +1374,27 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
     const text = String(raw != null ? raw : chatDraft).replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX);
     if (!text) return;
     chatDraft = '';
+    closeChatInput();
+    if (onlineSession && onlineCall) {
+      // 联机：交给云端转发（回包 / 轮询把新消息写进聊天记录与弹幕）
+      Promise.resolve(onlineCall('chat', { code: onlineCode, text }, 6000))
+        .then((res: any) => {
+          if (disposed) return;
+          if (res && res.ok && res.room) {
+            onlineApplyRoom(res.room);
+            return;
+          }
+          if (res && res.ok === false) showToast(onlineErrText(String(res.error || 'NETWORK')));
+        })
+        .catch(() => undefined);
+      return;
+    }
     pushChat(session.selfId, selfName, text, true);
   }
 
   /** AI 对手偶尔说一句（首次行动必说 1 句；之后满足「冷却 4.5 秒 + 事件序号逢 11」才说，节奏稳定可复现） */
   function maybeBotChat(): void {
-    if (mode !== 'game' || session.ended) return;
+    if (mode !== 'game' || session.ended || onlineSession) return;
     const cur = session.currentPlayer();
     if (!cur || cur.id === session.selfId) return;
     const lines = gtheme.botChatLines;
@@ -1941,7 +1957,7 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
       banner,
       players,
       ticker: { tag: gtheme.t('game.log.title'), parts, fallback: gtheme.t('game.ruleHint') },
-      tickerButton: session.ended || autoPilot || onlineSession ? null : { icon: 'chat', label: gtheme.t('game.chat.entry'), onClick: () => toggleChat() },
+      tickerButton: session.ended || autoPilot ? null : { icon: 'chat', label: gtheme.t('game.chat.entry'), onClick: () => toggleChat() },
       bottomHeight,
       resIconImg: images[res1] || null,
       // 与 H5 gems 屏一致：整屏底用主题背景渐变（由主包绘制）
@@ -3507,12 +3523,31 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
   }
 
   /** 应用服务端下发的新房间快照（轮询 / 操作响应）；负责 房间页 ↔ 对局 ↔ 结算 的状态切换 */
+  function onlineIngestChat(room: any): void {
+    const list = room && Array.isArray(room.chat) ? room.chat : [];
+    let maxId = 0;
+    for (const m of list) if (m && typeof m.id === 'number' && m.id > maxId) maxId = m.id;
+    if (onlineChatSeen < 0) {
+      onlineChatSeen = maxId;
+      return;
+    }
+    const selfPid = room.selfPid || (onlineRoom && onlineRoom.selfPid) || session.selfId;
+    for (const m of list) {
+      if (!m || typeof m.id !== 'number' || m.id <= onlineChatSeen) continue;
+      const member = ((room.members || []) as any[]).find((x: any) => x && x.pid === m.pid);
+      const nm = (member && member.nickname) || session.playerName(m.pid) || m.nickname || '';
+      pushChat(m.pid, nm, m.text, m.pid === selfPid);
+    }
+    if (maxId > onlineChatSeen) onlineChatSeen = maxId;
+  }
+
   function onlineApplyRoom(room: any): void {
     if (!room || !room.code) return;
     if (onlineRoom && typeof room.stateVersion === 'number' && typeof onlineRoom.stateVersion === 'number') {
       if (room.stateVersion < onlineRoom.stateVersion) return;
     }
     onlineRoom = room;
+    onlineIngestChat(room);
     if (onlineSession) onlineSession.applyRoom(room);
     // 新成员/新头像按需加载（无缺失时立即返回）
     if (mode === 'online-room') ensureImages();

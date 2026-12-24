@@ -200,9 +200,14 @@ describe('服务端 REST', () => {
     expect(islandGame).toBeTruthy();
     expect(islandGame.defaultThemeId).toBe('cat_patisserie');
     expect(islandGame.themes.map((t) => t.themeId).sort()).toEqual(['cat_patisserie', 'classic_grid']);
-    expect(games.data.map((g) => g.gameId)).toEqual(['gems_core', 'grid_core', 'habitat_core', 'island_core']);
+    // S8：gizmos_core 已注册进玩法目录（默认主题《爆珠糖屋》，两主题均支持）
+    const gizmosGame = games.data.find((g) => g.gameId === 'gizmos_core')!;
+    expect(gizmosGame).toBeTruthy();
+    expect(gizmosGame.defaultThemeId).toBe('cat_patisserie');
+    expect(gizmosGame.themes.map((t) => t.themeId).sort()).toEqual(['cat_patisserie', 'classic_grid']);
+    expect(games.data.map((g) => g.gameId)).toEqual(['gems_core', 'gizmos_core', 'grid_core', 'habitat_core', 'island_core']);
 
-    // 主题目录：两个主题各覆盖全部 4 个玩法内核（主题全球化），默认主题排前
+    // 主题目录：两个主题各覆盖全部 5 个玩法内核（主题全球化），默认主题排前
     const themes = await api<{
       themes: Array<{
         themeId: string;
@@ -218,14 +223,16 @@ describe('服务端 REST', () => {
     expect(themes.data.themes).toHaveLength(2);
     expect(themes.data.themes.map((t) => t.themeId)).toEqual(['cat_patisserie', 'classic_grid']);
     expect(themes.data.themes.every((t) => t.owned)).toBe(true);
-    expect([...themes.data.themes[0].games].sort()).toEqual(['gems_core', 'grid_core', 'habitat_core', 'island_core']);
+    expect([...themes.data.themes[0].games].sort()).toEqual(['gems_core', 'gizmos_core', 'grid_core', 'habitat_core', 'island_core']);
     expect(themes.data.themes[0].gameTitles.gems_core).toBeTruthy();
     expect(themes.data.themes[0].gameTitles.habitat_core).toBe('喵喵林间');
     expect(themes.data.themes[0].gameTitles.island_core).toBe('喵喵庄园');
-    expect([...themes.data.themes[1].games].sort()).toEqual(['gems_core', 'grid_core', 'habitat_core', 'island_core']);
+    expect(themes.data.themes[0].gameTitles.gizmos_core).toBe('爆珠糖屋');
+    expect([...themes.data.themes[1].games].sort()).toEqual(['gems_core', 'gizmos_core', 'grid_core', 'habitat_core', 'island_core']);
     expect(themes.data.themes[1].gameTitles.gems_core).toBeTruthy();
     expect(themes.data.themes[1].gameTitles.habitat_core).toBe('林语秘境');
     expect(themes.data.themes[1].gameTitles.island_core).toBe('新大陆总督');
+    expect(themes.data.themes[1].gameTitles.gizmos_core).toBe('爆珠工坊');
     // pack.brand：经典主题为 habitat_core 单独提供标语与封面，其它玩法回退主题级品牌
     expect(themes.data.themes[1].gameTaglines?.habitat_core).toBe('采集地形、拼出栖息地、记录物种见闻');
     expect(themes.data.themes[1].gameTaglines?.grid_core).toBe('竞拍电厂、囤积燃料、点亮整张版图');

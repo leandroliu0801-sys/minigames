@@ -37,7 +37,7 @@ SOURCES = [
 # S6：对局分包（渲染在主包字体下的主题词表/播报模板/弹层文案）也由站酷快乐体渲染，
 # 把两套主题的包文案 JSON 全部纳入子集，避免缺字回退成系统字体
 SOURCES += sorted((REPO_ROOT / 'themes').glob('*/packs/*.json'))
-SOURCES += sorted((APP_ROOT / 'src/generated').glob('gems-theme-data.ts'))
+SOURCES += sorted((APP_ROOT / 'src/generated').glob('*-theme-data.ts'))
 
 # 额外保底字符（头像首字、占位、标点、版本号等动态拼接文本）
 EXTRA_TEXT = '玩我你他她0123456789 v.·…～!?？，。：:+-'

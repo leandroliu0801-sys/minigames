@@ -172,11 +172,83 @@ function main() {
     })(dir);
     if (n < 30) fail(`gems 分包主题资产 ${themeId} 只有 ${n} 个文件（预期两套主题各 40+ 个）`);
   }
+  // 4.8) S8：gizmos 分包（爆珠糖屋 / 爆珠工坊）+ 主包隔离 + 云端注册
+  const gizSp = subpackages.find((sp) => sp && sp.name === 'gizmos');
+  if (!gizSp) fail('game.json 的 subpackages 缺少 gizmos 分包（应含 { name: "gizmos", root: "games/gizmos/" }）');
+  else if (gizSp.root !== 'games/gizmos/') fail(`gizmos 分包 root 应为 games/gizmos/，实际 ${gizSp.root}`);
+  const gizEntry = path.join(DIST, 'games/gizmos/game.js');
+  if (!fs.existsSync(gizEntry)) {
+    fail('缺少 gizmos 分包入口 dist/games/gizmos/game.js');
+  } else {
+    const gzCode = fs.readFileSync(gizEntry, 'utf8');
+    for (const marker of ['gizmosCorePlugin', 'gizmos_core', 'GizmosSession', 'OnlineGizmosSession', 'createGizmosRenderer', 'GizmosTheme', '__bghGizmosDebug', 'renderScreen', 'onKeyboardConfirm', 'game.action.research', 'game.room.configDifficulty', 'game.remote.title', 'online:start', 'online:ready', 'online:addBot', 'leaveOnlineAndExit', 'rematch', 'shortenSelfTimer', '__BGH_GAME_MODULES__']) {
+      if (gzCode.indexOf(marker) < 0) fail(`gizmos 分包代码缺少 S8 标记 ${marker}`);
+    }
+  }
+  for (const themeId of ['cat_patisserie', 'classic_grid']) {
+    const dir = path.join(DIST, 'games/gizmos/assets', themeId);
+    if (!fs.existsSync(dir)) {
+      fail(`缺少 gizmos 分包主题资产 dist/games/gizmos/assets/${themeId}`);
+      continue;
+    }
+    const n = (function countFiles(d) {
+      let c = 0;
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) c += e.isDirectory() ? countFiles(path.join(d, e.name)) : 1;
+      return c;
+    })(dir);
+    if (n < 15) fail(`gizmos 分包主题资产 ${themeId} 只有 ${n} 个文件（预期两套主题各 16+ 个）`);
+  }
+  {
+    const rcPath = path.join(DIST, 'cloudfunctions/game/room-core.js');
+    if (fs.existsSync(rcPath)) {
+      const rc = fs.readFileSync(rcPath, 'utf8');
+      for (const marker of ['gizmos_core', 'gizmosCorePlugin']) {
+        if (rc.indexOf(marker) < 0) fail(`云函数房间内核 dist/cloudfunctions/game/room-core.js 缺少 S8 标记 ${marker}（应注册 gizmos_core 内核）`);
+      }
+    }
+  }
+
+  // 4.9) S9：grid 分包（输电网 / 糖果工坊）+ 主包隔离 + 云端注册
+  const gridSp = subpackages.find((sp) => sp && sp.name === 'grid');
+  if (!gridSp) fail('game.json 的 subpackages 缺少 grid 分包（应含 { name: "grid", root: "games/grid/" }）');
+  else if (gridSp.root !== 'games/grid/') fail(`grid 分包 root 应为 games/grid/，实际 ${gridSp.root}`);
+  const gridEntry = path.join(DIST, 'games/grid/game.js');
+  if (!fs.existsSync(gridEntry)) {
+    fail('缺少 grid 分包入口 dist/games/grid/game.js');
+  } else {
+    const grCode = fs.readFileSync(gridEntry, 'utf8');
+    for (const marker of ['gridCorePlugin', 'grid_core', 'GridSession', 'OnlineGridSession', 'createGridRenderer', 'GridTheme', '__bghGridDebug', 'renderScreen', 'onKeyboardConfirm', 'room.regionManual', 'room.regionConnect', 'build.pathLabel', 'build.zoomHint', 'game.remote.title', 'online:start', 'online:ready', 'online:addBot', 'leaveOnlineAndExit', 'rematch', 'shortenSelfTimer', '__BGH_GAME_MODULES__']) {
+      if (grCode.indexOf(marker) < 0) fail(`grid 分包代码缺少 S9 标记 ${marker}`);
+    }
+  }
+  for (const themeId of ['cat_patisserie', 'classic_grid']) {
+    const dir = path.join(DIST, 'games/grid/assets', themeId);
+    if (!fs.existsSync(dir)) {
+      fail(`缺少 grid 分包主题资产 dist/games/grid/assets/${themeId}`);
+      continue;
+    }
+    const n = (function countFiles(d) {
+      let c = 0;
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) c += e.isDirectory() ? countFiles(path.join(d, e.name)) : 1;
+      return c;
+    })(dir);
+    if (n < 24) fail(`grid 分包主题资产 ${themeId} 只有 ${n} 个文件（预期两套主题各 27 个）`);
+  }
+  {
+    const rcPath = path.join(DIST, 'cloudfunctions/game/room-core.js');
+    if (fs.existsSync(rcPath)) {
+      const rc = fs.readFileSync(rcPath, 'utf8');
+      for (const marker of ['grid_core', 'gridCorePlugin', 'regionSelection']) {
+        if (rc.indexOf(marker) < 0) fail(`云函数房间内核 dist/cloudfunctions/game/room-core.js 缺少 S9 标记 ${marker}（应注册 grid_core 内核并支持区域配置）`);
+      }
+    }
+  }
+
   if (fs.existsSync(path.join(DIST, 'game.js'))) {
     const mainCode = fs.readFileSync(path.join(DIST, 'game.js'), 'utf8');
-    const forbidden = ['gemsCorePlugin', 'pickBotAction', 'TAKE_THREE', 'bgh-gems-', 'GEMS_THEME_DATA', 'buildGemsFixtures', 'createGemsRenderer', 'ALL_CARDS', 'GemsSession', 'createGemsSession'];
+    const forbidden = ['gemsCorePlugin', 'pickBotAction', 'TAKE_THREE', 'bgh-gems-', 'GEMS_THEME_DATA', 'buildGemsFixtures', 'createGemsRenderer', 'ALL_CARDS', 'GemsSession', 'createGemsSession', 'gizmosCorePlugin', 'GIZMOS_THEME_DATA', 'createGizmosRenderer', 'GizmosSession', 'OnlineGizmosSession', 'gizmos_core.cat_patisserie', 'gridCorePlugin', 'GRID_THEME_DATA', 'createGridRenderer', 'GridSession', 'OnlineGridSession', 'grid_core.cat_patisserie'];
     for (const marker of forbidden) {
-      if (mainCode.indexOf(marker) >= 0) fail(`主包 dist/game.js 不应包含 gems 内核/分包代码（发现标记 ${marker}）`);
+      if (mainCode.indexOf(marker) >= 0) fail(`主包 dist/game.js 不应包含 gems/gizmos 内核或分包代码（发现标记 ${marker}）`);
     }
     if (mainCode.indexOf('__BGH_GAME_MODULES__') < 0) fail('主包缺少分包模块读取逻辑（__BGH_GAME_MODULES__）');
     if (mainCode.indexOf('loadSubpackage') < 0) fail('主包缺少分包加载调用（wx.loadSubpackage）');

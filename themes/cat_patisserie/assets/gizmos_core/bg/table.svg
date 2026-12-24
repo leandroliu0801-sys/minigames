@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="750" height="1624" viewBox="0 0 750 1624" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#FFF7EC"/><stop offset=".55" stop-color="#FFE6EE"/><stop offset="1" stop-color="#FFE9D6"/></linearGradient>
+    <pattern id="dots" width="46" height="46" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="3" fill="#fff" opacity=".5"/></pattern>
+  </defs>
+  <rect width="750" height="1624" fill="url(#bg)"/>
+  <rect width="750" height="1624" fill="url(#dots)"/>
+  <g opacity=".16">
+    <circle cx="96" cy="248" r="56" fill="#FF7A93"/><circle cx="652" cy="430" r="72" fill="#FFC857"/>
+    <circle cx="128" cy="980" r="64" fill="#8E9BFF"/><circle cx="642" cy="1320" r="58" fill="#FF7A93"/>
+    <circle cx="400" cy="700" r="40" fill="#FFC857"/>
+  </g>
+  <g fill="#fff" opacity=".55">
+    <circle cx="96" cy="238" r="15"/><circle cx="652" cy="412" r="20"/><circle cx="128" cy="964" r="18"/>
+    <circle cx="642" cy="1304" r="16"/><circle cx="400" cy="692" r="11"/>
+  </g>
+</svg>

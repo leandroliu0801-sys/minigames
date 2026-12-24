@@ -791,6 +791,7 @@ describe('case 24-29: steps & step3 card', () => {
   it('case 26: step3 card drawn in phase 2', () => {
     const s = mkState(3, 'step-26');
     s.round = 2;
+    s.step = 2;
     s.order = [P1, P2, P3];
     s.phase2.cursor = P1;
     s.market = [3, 4, 5, 6, 7, 8, 9, 10];
@@ -804,7 +805,7 @@ describe('case 24-29: steps & step3 card', () => {
     expect(eventsOfType(r.events, 'STEP3_CARD_DRAWN')[0]).toEqual({ type: 'STEP3_CARD_DRAWN', phase: 'PHASE2' });
     expect(st.step3Pending).toBe(true);
     expect(st.step3CardInMarket).toBe(true);
-    expect(st.step).toBe(1);
+    expect(st.step).toBe(2);
     expect(st.deck.length).toBe(3);
     expect(st.step3Stash).toEqual([]);
     expect(st.market).toEqual([4, 5, 6, 7, 8, 9, 10]);
@@ -825,6 +826,41 @@ describe('case 24-29: steps & step3 card', () => {
     expect(isSingleRowMarket(st)).toBe(true);
     expect(currentMarket(st)).toEqual([5, 6, 7, 8, 9, 10]);
     expect(futureMarket(st)).toEqual([]);
+  });
+
+  it('case 26b: step3 card drawn in phase 2 while still in step 1 applies step 2 change first (R17)', () => {
+    const s = mkState(3, 'step-26b');
+    s.round = 2;
+    s.step = 1;
+    s.order = [P1, P2, P3];
+    s.phase2.cursor = P1;
+    s.market = [3, 4, 5, 6, 7, 8, 9, 10];
+    s.deck = [];
+    s.step3Stash = [20, 21, 22];
+    s.players[0].money = 100;
+    let st = must(s, P1, { type: 'NOMINATE', plantNumber: 3, bid: 3 }).state;
+    st = must(st, P2, { type: 'BID_PASS' }).state;
+    st = must(st, P3, { type: 'BID_PASS' }).state;
+    expect(st.step3CardInMarket).toBe(true);
+    expect(st.step).toBe(1);
+    st = must(st, P2, { type: 'AUCTION_PASS' }).state;
+    const r = must(st, P3, { type: 'AUCTION_PASS' });
+    st = r.state;
+    // 阶段 2 结束：先补做 Step 2（移除 4 并补 1 张），再移除 Step 3 卡与最低实牌 5、不补
+    const removed = eventsOfType(r.events, 'PLANT_REMOVED').map((e) => [e.plantNumber, e.reason]);
+    expect(removed).toEqual([
+      [4, 'step2'],
+      [5, 'step3'],
+    ]);
+    expect(st.market).toHaveLength(6);
+    expect(st.market).not.toContain(4);
+    expect(st.market).not.toContain(5);
+    expect(st.market.some((n) => [20, 21, 22].includes(n))).toBe(true);
+    expect(st.deck.length).toBe(2);
+    expect(st.step3CardInMarket).toBe(false);
+    expect(st.step).toBe(3);
+    expect(st.phase).toBe('BUY_FUEL');
+    expect(eventsOfType(r.events, 'STEP_CHANGED').map((e) => e.step)).toEqual([2, 3]);
   });
 
   it('case 27: step3 card drawn in phase 4 (obsolete draw)', () => {
@@ -890,6 +926,42 @@ describe('case 24-29: steps & step3 card', () => {
     expect(st.round).toBe(3);
     expect(st.phase).toBe('AUCTION');
     expect(eventsOfType(r.events, 'ROUND_START')[0]).toMatchObject({ round: 3, step: 3, step3Pending: true });
+  });
+
+  it('case 28b: step3 card drawn while still in step 1 applies step 2 change first (R17)', () => {
+    const s = mkState(2, 'step-28b');
+    s.order = [P1, P2];
+    s.phase = 'BUREAUCRACY';
+    s.activeIndex = 0;
+    s.round = 2;
+    s.step = 1;
+    s.market = [3, 4, 5, 6, 7, 8, 9, 10];
+    s.deck = [];
+    s.step3Stash = [20, 21, 22];
+    s.step3Pending = false;
+    s.step3CardInMarket = false;
+    let st = must(s, P1, { type: 'POWER_PLANTS', plan: [] }).state;
+    const r = must(st, P2, { type: 'POWER_PLANTS', plan: [] });
+    st = r.state;
+    // Step 2 列补充（2 人 Step 2：4/2/2/1）而不是 Step 1 列（3/2/1/1）
+    expect(eventsOfType(r.events, 'MARKET_RESTOCKED')[0].added).toEqual({ fuel_1: 0, fuel_2: 2, fuel_3: 2, fuel_4: 1 });
+    expect(eventsOfType(r.events, 'STEP3_CARD_DRAWN')[0]).toEqual({ type: 'STEP3_CARD_DRAWN', phase: 'PHASE5' });
+    // Step 2 一次性调整：移除最低实牌 3 并补 1 张（来自洗回的 4 张），随后 Step 3 移除最低实牌 4，不补
+    const removed = eventsOfType(r.events, 'PLANT_REMOVED').map((e) => [e.plantNumber, e.reason]);
+    expect(removed).toEqual([
+      [3, 'step2'],
+      [4, 'step3'],
+    ]);
+    expect(st.market).toHaveLength(6);
+    expect(st.market).not.toContain(3);
+    expect(st.market).not.toContain(4);
+    expect(st.deck.length).toBe(3);
+    expect(st.step3Stash).toEqual([]);
+    expect(st.step).toBe(3);
+    expect(st.round).toBe(3);
+    expect(st.phase).toBe('AUCTION');
+    const steps = eventsOfType(r.events, 'STEP_CHANGED').map((e) => e.step);
+    expect(steps).toEqual([2, 3]);
   });
 
   it('case 29: step 3 single-row market & phase 5 shrink', () => {

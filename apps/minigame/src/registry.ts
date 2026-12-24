@@ -21,10 +21,10 @@ export type GameRegistryEntry = {
 
 export const GAME_REGISTRY: GameRegistryEntry[] = [
   { gameId: 'gems_core', subpackage: 'gems', root: 'games/gems/', entry: 'game.js', status: 'playable' },
-  { gameId: 'grid_core', status: 'soon' },
+  { gameId: 'grid_core', subpackage: 'grid', root: 'games/grid/', entry: 'game.js', status: 'playable' },
   { gameId: 'habitat_core', status: 'soon' },
   { gameId: 'island_core', status: 'soon' },
-  { gameId: 'gizmos_core', status: 'soon' },
+  { gameId: 'gizmos_core', subpackage: 'gizmos', root: 'games/gizmos/', entry: 'game.js', status: 'playable' },
 ];
 
 export function getGameEntry(gameId: string): GameRegistryEntry | null {

@@ -31,11 +31,21 @@ export type ShellTickerPart =
   | { kind: 'text'; text: string }
   | { kind: 'icon'; img: any | null; color: string };
 
+/** 玩家条上的分项资源（如分色计数）；提供时以 2×2 小图标+数字显示，空间不足回退到单个资源总数 */
+export type ShellPlayerResPart = {
+  /** 资源小图标（null 时画 color 实心圆点） */
+  img?: any | null;
+  color?: string;
+  count: number;
+};
+
 export type ShellPlayerItem = {
   id: string;
   nickname: string;
   points: number;
   resTotal: number;
+  /** 分项资源（可选，最多 4 项）：优先于单个 resIconImg + resTotal 显示 */
+  resParts?: ShellPlayerResPart[];
   /** 头像图片（当前对手条为无头像首字圆，保留字段供 S7 联机使用） */
   avatar?: any | null;
   nicknameSuffix?: string;
@@ -429,15 +439,29 @@ export function drawGameShell(env: GameShellEnv, layout: GameShellLayout, model:
       ctx.strokeStyle = mixHex(P.muted, 18, S);
       ctx.lineWidth = 1.5;
       ctx.stroke();
-      // 昵称
+      // 分项资源（可选）：卡片右侧 2×2 小图标 + 数字，先量宽度给昵称/星数让位
       const tx0 = x0 + 6 + ar * 2 + 6;
-      const nameMax = Math.max(20, x0 + cardW - 6 - tx0);
+      const parts = Array.isArray(p.resParts) && p.resParts.length ? p.resParts.slice(0, 4) : null;
+      const partIcon = 9.5;
+      let colW = 0;
+      let gridX = x0 + cardW;
+      if (parts) {
+        env.setBody(9.5, 900);
+        let maxW = 0;
+        for (const pt of parts) maxW = Math.max(maxW, ctx.measureText(String(pt.count)).width);
+        colW = partIcon + 1 + maxW + 3;
+        const gridW = colW * 2;
+        if (tx0 + 30 + gridW > x0 + cardW - 2) colW = Math.max(12, (x0 + cardW - 4 - tx0 - 30) / 2);
+        gridX = x0 + cardW - 4 - colW * 2;
+      }
+      // 昵称
+      const nameMax = Math.max(20, (parts ? gridX - 4 : x0 + cardW - 6) - tx0);
       env.setBody(12.5, 800);
       ctx.fillStyle = P.text;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(ellipsisW(ctx, `${p.nickname}${p.nicknameSuffix || ''}`, nameMax), tx0, y0 + 15);
-      // 统计：星数 + 资源总数
+      // 统计：星数 + 资源（分项 2×2 或单个总数）
       const sy = y0 + 31;
       const gold = mixHex(P.accent, 58, '#000000');
       drawIconOn(ctx, 'star', tx0 + 5.5, sy, 11, gold);
@@ -447,19 +471,40 @@ export function drawGameShell(env: GameShellEnv, layout: GameShellLayout, model:
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(String(p.points), tx0 + 12, sy + 0.3);
-      let ix = tx0 + 12 + pw + 5;
-      if (ix + 22 <= x0 + cardW - 2) {
-        if (model.resIconImg) {
-          drawCoverOn(ctx, model.resIconImg, ix, sy - 7, 14, 14);
-        } else {
-          ctx.beginPath();
-          ctx.arc(ix + 7, sy, 5, 0, Math.PI * 2);
-          ctx.fillStyle = P.primary;
-          ctx.fill();
+      if (parts) {
+        for (let pi = 0; pi < parts.length; pi++) {
+          const pt = parts[pi];
+          const gx = gridX + (pi % 2) * colW;
+          const gy = y0 + cardH / 2 + (pi < 2 ? -5.5 : 5.5);
+          if (pt.img) {
+            drawCoverOn(ctx, pt.img, gx, gy - partIcon / 2, partIcon, partIcon);
+          } else {
+            ctx.beginPath();
+            ctx.arc(gx + partIcon / 2, gy, 4, 0, Math.PI * 2);
+            ctx.fillStyle = pt.color || P.primary;
+            ctx.fill();
+          }
+          env.setBody(9.5, 900);
+          ctx.fillStyle = pt.count > 0 ? pt.color || P.text : rgba(pt.color || P.muted, 0.55);
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(pt.count), gx + partIcon + 1, gy + 0.3);
         }
-        env.setBody(11.5, 700);
-        ctx.fillStyle = P.muted;
-        ctx.fillText(String(p.resTotal), ix + 16, sy + 0.3);
+      } else {
+        let ix = tx0 + 12 + pw + 5;
+        if (ix + 22 <= x0 + cardW - 2) {
+          if (model.resIconImg) {
+            drawCoverOn(ctx, model.resIconImg, ix, sy - 7, 14, 14);
+          } else {
+            ctx.beginPath();
+            ctx.arc(ix + 7, sy, 5, 0, Math.PI * 2);
+            ctx.fillStyle = P.primary;
+            ctx.fill();
+          }
+          env.setBody(11.5, 700);
+          ctx.fillStyle = P.muted;
+          ctx.fillText(String(p.resTotal), ix + 16, sy + 0.3);
+        }
       }
     }
   }

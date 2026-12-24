@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="felt" cx="50%" cy="40%" r="76%"><stop offset="0%" stop-color="#1E4B50"/><stop offset="52%" stop-color="#112E34"/><stop offset="100%" stop-color="#091B20"/></radialGradient>
+    <pattern id="gear" width="80" height="80" patternUnits="userSpaceOnUse">
+      <circle cx="40" cy="40" r="18" fill="none" stroke="#D4AF5A" stroke-width="1.4" opacity=".1"/>
+      <circle cx="40" cy="40" r="6" fill="none" stroke="#D4AF5A" stroke-width="1.2" opacity=".1"/>
+      <path d="M40 14 V22 M40 58 V66 M14 40 H22 M58 40 H66" stroke="#D4AF5A" stroke-width="1.6" opacity=".1"/>
+    </pattern>
+  </defs>
+  <rect width="400" height="800" fill="url(#felt)"/>
+  <rect width="400" height="800" fill="url(#gear)"/>
+  <rect x="14" y="14" width="372" height="772" rx="18" fill="none" stroke="#D4AF5A" stroke-width="2.5" opacity=".35"/>
+  <rect x="24" y="24" width="352" height="752" rx="12" fill="none" stroke="#8C6D2E" stroke-width="1.2" opacity=".4"/>
+</svg>

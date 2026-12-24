@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="360" viewBox="0 0 720 360">
+  <rect x="6" y="6" width="708" height="348" rx="30" fill="#f1e3c4" stroke="#1d383a" stroke-width="10"/>
+  <rect x="22" y="22" width="676" height="316" rx="22" fill="none" stroke="#b06a33" stroke-width="3" opacity=".7"/>
+  <g transform="translate(56 100)">
+    <circle cx="78" cy="78" r="62" fill="none" stroke="#2f2a20" stroke-width="12" stroke-dasharray="20 14"/>
+    <circle cx="78" cy="78" r="40" fill="#c9983a" stroke="#2f2a20" stroke-width="5"/>
+    <circle cx="78" cy="78" r="14" fill="#fbf3df" stroke="#2f2a20" stroke-width="4"/>
+    <circle cx="78" cy="40" r="10" fill="#D42E38" stroke="#2f2a20" stroke-width="3"/>
+    <circle cx="116" cy="78" r="10" fill="#E3AD2B" stroke="#2f2a20" stroke-width="3"/>
+    <circle cx="78" cy="116" r="10" fill="#2378D4" stroke="#2f2a20" stroke-width="3"/>
+    <circle cx="40" cy="78" r="10" fill="#383C44" stroke="#2f2a20" stroke-width="3"/>
+  </g>
+  <text x="252" y="168" font-family="'KaiTi', 'STKaiti', 'Kaiti SC', 'Noto Serif SC', serif" font-size="84" font-weight="700" fill="#33261a">爆珠工坊</text>
+  <text x="256" y="226" font-family="'Noto Serif SC', 'Songti SC', 'KaiTi', serif" font-size="26" fill="#6b5844" letter-spacing="3">连锁爆珠 · 点亮工坊</text>
+</svg>

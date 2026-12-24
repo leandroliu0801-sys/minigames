@@ -741,7 +741,9 @@ function endPhase2(s: GridState, events: GridEvent[]): void {
       drawPlant(s, 'PHASE2', events);
     }
   }
+  // R17：Step 3 卡早于 Step 2 出现时，先补做 Step 2 的一次性市场调整（移除最低实牌并补 1 张）
   if (s.step3CardInMarket) {
+    applyStep2BeforeStep3(s, 'PHASE2', events);
     const lowest = s.market[0];
     if (lowest !== undefined) {
       s.market.shift();
@@ -781,15 +783,34 @@ function drawPlant(s: GridState, context: DrawContext, events: GridEvent[]): num
     s.step3Stash = [];
     return null;
   }
+  // 先把 Step 3 卡下压着的电厂洗回牌堆（作为新牌堆），再按官方规则先补做 Step 2 的一次性调整，最后执行 Step 3 的移除
+  s.deck = createRng(`${s.seed}:step3`).shuffle(s.step3Stash);
+  s.step3Stash = [];
+  applyStep2BeforeStep3(s, context, events);
   const lowest = s.market[0];
   if (lowest !== undefined) {
     s.market.shift();
     events.push({ type: 'PLANT_REMOVED', plantNumber: lowest, reason: 'step3' });
   }
-  s.deck = createRng(`${s.seed}:step3`).shuffle(s.step3Stash);
-  s.step3Stash = [];
   if (context === 'PHASE4') obsoleteLoop(s, context, events);
   return null;
+}
+
+/**
+ * R17：官方规则「极少数情况下 Step 3 会早于 Step 2 开始——此时先完成 Step 2 的全部变更，再继续 Step 3 的变更」。
+ * Step 2 的「全部变更」中需要在此处落实的是：进入 Step 2，并且一次性从当前市场移除最低编号实牌、从牌堆补 1 张。
+ * 其余（第二座房屋 15 元、补充表中列）由 Step 3 的规则自然覆盖（Step 3 允许三座房屋、使用右列补充）。
+ */
+function applyStep2BeforeStep3(s: GridState, context: DrawContext, events: GridEvent[]): void {
+  if (s.step !== 1) return;
+  s.step = 2;
+  events.push({ type: 'STEP_CHANGED', step: 2, reason: 'step2_cities' });
+  const lowest = currentMarket(s)[0];
+  if (lowest !== undefined) {
+    s.market.shift();
+    events.push({ type: 'PLANT_REMOVED', plantNumber: lowest, reason: 'step2' });
+    drawPlant(s, context, events);
+  }
 }
 
 function obsoleteLoop(s: GridState, context: DrawContext, events: GridEvent[]): void {
@@ -974,7 +995,9 @@ function power(s: GridState, pid: string, plan: Array<{ plantNumber: number; fue
 }
 
 function endPhase5(s: GridState, events: GridEvent[]): void {
-  const table = RESTOCK[s.players.length][s.step];
+  // R17：若本阶段抽牌会翻出 Step 3 卡且尚未进入 Step 2，则本次补充按 Step 2 列执行（官方：Step 3 卡在阶段 5 翻出时补充按中列最后执行一次）
+  const willDrawStep3 = s.step === 1 && !s.step3Pending && s.deck.length === 0;
+  const table = RESTOCK[s.players.length][willDrawStep3 ? 2 : s.step];
   const added: Partial<Record<FuelId, number>> = {};
   FUEL_IDS.forEach((f, i) => {
     const add = Math.max(0, Math.min(table[i], FUEL_CAP[f] - s.fuelMarket[f], s.fuelSupply[f]));

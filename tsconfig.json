@@ -12,7 +12,8 @@
       "@boardgame/gems-core": ["packages/games/gems-core/src/index.ts"],
       "@boardgame/grid-core": ["packages/games/grid-core/src/index.ts"],
       "@boardgame/habitat-core": ["packages/games/habitat-core/src/index.ts"],
-      "@boardgame/island-core": ["packages/games/island-core/src/index.ts"]
+      "@boardgame/island-core": ["packages/games/island-core/src/index.ts"],
+      "@boardgame/gizmos-core": ["packages/games/gizmos-core/src/index.ts"]
     }
   },
   "include": [
@@ -24,6 +25,8 @@
     "packages/games/habitat-core/test",
     "packages/games/island-core/src",
     "packages/games/island-core/test",
+    "packages/games/gizmos-core/src",
+    "packages/games/gizmos-core/test",
     "apps/server/src",
     "apps/web/src",
     "apps/minigame/src",

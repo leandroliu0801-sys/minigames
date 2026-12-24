@@ -506,6 +506,408 @@ export const GEMS_THEME_DATA: Record<string, GemsThemeData> = ${JSON.stringify(g
   return { outputs, warnings, order };
 }
 
+
+const GIZMOS_COLORS = ['red', 'yellow', 'blue', 'black'];
+const GIZMOS_ASSET_WIDTHS = {
+  background: 500,
+  logo: 160,
+  resourceIcons: 64,
+  resourceChips: 128,
+  cardFrames: 192,
+  cardBacks: 192,
+  decor: 96,
+  cardArt: 480,
+};
+const GIZMOS_ASSET_PREFIX = 'assets/gizmos_core/';
+
+/**
+ * S8：gizmos 分包的资产物化 + 游戏内主题数据（src/generated/gizmos-theme-data.ts）
+ *  - 把两套主题 packs/gizmos_core.json 的 pack.assets 全部物化到 src/games/gizmos/assets/<themeId>/（SVG → PNG，位图原样复制）；
+ *  - 汇总游戏内词汇（vocabulary.ui / resources / tiers / terms / cardNames / cardTypeNames / templates / botNames / botChat / scoreUnit）、
+ *    日志模板 logTemplates、爆珠色 tokens.color.gem、资产路径表（dist 相对路径）；
+ *  - 缺 key 一律回退默认主题 pack 并记入告警（与主题管线同口径）。
+ *  只被 gizmos 分包（src/games/gizmos/*）消费，不进主包。
+ */
+function runGizmosSubpackagePipeline(manifests, defaultId, warn) {
+  const outputs = [];
+  const assetsRoot = path.join(APP_ROOT, 'src/games/gizmos/assets');
+  fs.rmSync(assetsRoot, { recursive: true, force: true });
+  fs.mkdirSync(assetsRoot, { recursive: true });
+
+  const cache = new Map();
+  const materializeOne = (themeId, srcRel, width) => {
+    const key = `${themeId}|${srcRel}|${width}`;
+    if (cache.has(key)) return cache.get(key);
+    const srcAbs = path.join(REPO_ROOT, 'themes', themeId, srcRel);
+    const rel = srcRel.startsWith(GIZMOS_ASSET_PREFIX)
+      ? srcRel.slice(GIZMOS_ASSET_PREFIX.length)
+      : srcRel.replace(/^[^/]+\//, '');
+    const ext = path.extname(rel).toLowerCase();
+    const outRel = ext === '.svg' ? `${rel.slice(0, -4)}.png` : rel;
+    const dstAbs = path.join(assetsRoot, themeId, outRel);
+    const out = materializeAsset(srcAbs, dstAbs, { width });
+    const distRel = `games/gizmos/assets/${themeId}/${outRel}`;
+    outputs.push({ themeId, gameId: 'gizmos_core', asset: distRel, from: `themes/${themeId}/${srcRel}`, ...out });
+    cache.set(key, distRel);
+    return distRel;
+  };
+
+  const mapAssets = (themeId, node, topKey) => {
+    if (typeof node === 'string') return node ? materializeOne(themeId, node, GIZMOS_ASSET_WIDTHS[topKey] || 128) : '';
+    if (node && typeof node === 'object') {
+      const out = {};
+      for (const k of Object.keys(node)) out[k] = mapAssets(themeId, node[k], topKey || k);
+      return out;
+    }
+    return node;
+  };
+
+  const readPack = (themeId) => {
+    const file = path.join(REPO_ROOT, 'themes', themeId, 'packs/gizmos_core.json');
+    return fs.existsSync(file) ? readJson(file) : null;
+  };
+  const defaultPack = readPack(defaultId);
+  if (!defaultPack) throw new Error(`[theme-pipeline] 找不到默认主题 ${defaultId} 的 packs/gizmos_core.json`);
+
+  const gizmosThemes = {};
+  const order = [];
+  for (const id of THEME_IDS) {
+    const manifest = manifests[id];
+    if (!manifest) continue;
+    const pack = readPack(id);
+    if (!pack) {
+      warn(`${id} 缺少 packs/gizmos_core.json，gizmos 分包该主题回退默认主题数据`);
+      continue;
+    }
+    const ownWarn = (label) => {
+      warn(`${id} 的 gizmos_core pack 缺少 ${label}，已回退默认主题 ${defaultId}`);
+    };
+
+    const V = pack.vocabulary || {};
+    const DV = defaultPack.vocabulary || {};
+    const pick = (label, getter, fallback) => {
+      const own = getter(V);
+      if (own !== undefined && own !== null && own !== '') return own;
+      ownWarn(`vocabulary.${label}`);
+      const def = getter(DV);
+      return def !== undefined && def !== null && def !== '' ? def : fallback;
+    };
+
+    const ownUi = V.ui || {};
+    const defUi = DV.ui || {};
+    const ui = { ...defUi, ...ownUi };
+    for (const k of Object.keys(defUi)) {
+      if (ownUi[k] === undefined) ownWarn(`vocabulary.ui["${k}"]`);
+    }
+    const ownLog = pack.logTemplates || {};
+    const defLog = defaultPack.logTemplates || {};
+    const logTemplates = { ...defLog, ...ownLog };
+    for (const k of Object.keys(defLog)) {
+      if (ownLog[k] === undefined) ownWarn(`logTemplates.${k}`);
+    }
+
+    const ownRes = (pack.tokens && pack.tokens.color && pack.tokens.color.gem) || {};
+    const defRes = (defaultPack.tokens && defaultPack.tokens.color && defaultPack.tokens.color.gem) || {};
+    const resColors = {};
+    for (const c of GIZMOS_COLORS) {
+      const own = ownRes[c];
+      if (own && own.main && own.soft) {
+        resColors[c] = { main: String(own.main), soft: String(own.soft), deep: String(own.deep || own.main) };
+      } else {
+        ownWarn(`tokens.color.gem.${c}`);
+        const def = defRes[c];
+        resColors[c] = def
+          ? { main: String(def.main), soft: String(def.soft), deep: String(def.deep || def.main) }
+          : { main: '#FF7A93', soft: '#FFE4EA', deep: '#D95B75' };
+      }
+    }
+
+    let srcPack = pack;
+    let assetTheme = id;
+    if (!pack.assets || !Object.keys(pack.assets).length) {
+      ownWarn('assets');
+      srcPack = defaultPack;
+      assetTheme = defaultId;
+    }
+    const assets = mapAssets(assetTheme, srcPack.assets || {}, '');
+
+    gizmosThemes[id] = {
+      themeId: id,
+      gameTitle: pick('gameTitle', (v) => v.gameTitle, id),
+      scoreUnit: pick('scoreUnit', (v) => v.scoreUnit, ''),
+      tiers: pick('tiers', (v) => v.tiers, ['1', '2', '3']),
+      terms: pick('terms', (v) => v.terms, {}),
+      resources: pick('resources', (v) => v.resources, {}),
+      cardNames: pick('cardNames', (v) => v.cardNames, {}),
+      cardTypeNames: pick('cardTypeNames', (v) => v.cardTypeNames, {}),
+      templates: pick('templates', (v) => v.templates, { trigger: {}, effect: {} }),
+      botNames: pick('botNames', (v) => v.botNames, ['小满', '栗子', '阿柚']),
+      botChat: pick('botChat', (v) => v.botChat, ['大家好呀～']),
+      ui,
+      logTemplates,
+      resColors,
+      assets,
+    };
+    order.push(id);
+    log(`gizmos 分包管线 ${id}: 物化资产 ${[...cache.keys()].filter((k) => k.startsWith(`${assetTheme}|`)).length} 项引用 → src/games/gizmos/assets/${id}（词表 ${Object.keys(ui).length} 条，卡名 ${Object.keys(gizmosThemes[id].cardNames).length} 个）`);
+  }
+
+  const generatedDir = path.join(APP_ROOT, 'src/generated');
+  fs.mkdirSync(generatedDir, { recursive: true });
+  const file = path.join(generatedDir, 'gizmos-theme-data.ts');
+  const content = `/* AUTO-GENERATED by apps/minigame/tools/theme-pipeline.mjs — 不要手改。运行 npm run build:minigame 重新生成。 */
+/* 数据来源：themes/{${order.join(',')}}/packs/gizmos_core.json（仅被 gizmos 分包消费，不进主包） */
+export type GizmosResColor = { main: string; soft: string; deep: string };
+export type GizmosThemeData = {
+  themeId: string;
+  gameTitle: string;
+  scoreUnit: string;
+  tiers: string[];
+  terms: Record<string, string>;
+  resources: Record<string, { label: string; short: string }>;
+  cardNames: Record<string, string>;
+  cardTypeNames: Record<string, string>;
+  templates: { trigger: Record<string, string>; effect: Record<string, string> };
+  botNames: string[];
+  botChat: string[];
+  ui: Record<string, string>;
+  logTemplates: Record<string, string>;
+  resColors: Record<string, GizmosResColor>;
+  assets: Record<string, any>;
+};
+export const GIZMOS_THEME_ORDER: string[] = ${JSON.stringify(order)};
+export const GIZMOS_THEME_DATA: Record<string, GizmosThemeData> = ${JSON.stringify(gizmosThemes, null, 2)};
+`;
+  fs.writeFileSync(file, content);
+  const gOutputs = outputs.filter((o) => o.asset.startsWith('games/gizmos/assets/'));
+  const totalBytes = gOutputs.reduce((n, o) => n + o.bytes, 0);
+  log(`生成 src/generated/gizmos-theme-data.ts（${(fs.statSync(file).size / 1024).toFixed(1)} KB，${order.length} 套主题，物化 gizmos 资产 ${gOutputs.length} 个文件共 ${(totalBytes / 1024).toFixed(1)} KB）`);
+  return { outputs, warnings: [], order };
+}
+
+const GRID_FUELS = ['fuel_1', 'fuel_2', 'fuel_3', 'fuel_4'];
+const GRID_REGIONS = ['region_1', 'region_2', 'region_3', 'region_4', 'region_5', 'region_6'];
+const GRID_ASSET_WIDTHS = {
+  logo: 360,
+  background: 750,
+  boardMap: 1600,
+  fuelIcons: 64,
+  fuelTokens: 48,
+  plantFrame: 240,
+  plantBack: 200,
+  plantArtByKind: 320,
+  plantCards: 480,
+  houseTokens: 56,
+  step3Card: 200,
+  decor: 96,
+};
+/** 地图几何数据不物化，原样进生成数据 */
+const GRID_PASSTHROUGH_ASSETS = ['cityNodes', 'regionShapes', 'linkLabels'];
+const GRID_ASSET_PREFIX = 'assets/grid_core/';
+const HARD_GRID_COLORS = {
+  fuel: {
+    fuel_1: { main: '#6a5140', soft: '#e7dbc8' },
+    fuel_2: { main: '#3b4852', soft: '#d6dde1' },
+    fuel_3: { main: '#c49a2c', soft: '#f3e8c3' },
+    fuel_4: { main: '#b0402f', soft: '#f0d5cc' },
+  },
+  region: { region_1: '#8a68a6', region_2: '#3f7a62', region_3: '#c79a3a', region_4: '#b4553f', region_5: '#7b5638', region_6: '#7d9450' },
+  regionSoft: { region_1: '#e3d6e6', region_2: '#d2e2d8', region_3: '#f0e2bb', region_4: '#eed4c6', region_5: '#e4d5c2', region_6: '#e3e8cb' },
+  player: ['#b8483a', '#3c6da4', '#4d8a4f', '#d2a32e'],
+  playerSoft: ['#f2d7cf', '#d7e1ee', '#d9e7d0', '#f4e8c2'],
+};
+
+/**
+ * S9：grid 分包的资产物化 + 游戏内主题数据（src/generated/grid-theme-data.ts）
+ *  - 把两套主题 packs/grid_core.json 的 pack.assets 物化到 src/games/grid/assets/<themeId>/；
+ *    cityNodes / regionShapes / linkLabels 为地图几何数据，原样保留；
+ *  - 汇总词汇（ui / terms / fuels / regions / cities / botNames / botChat）、日志模板、燃料/区域/玩家色、
+ *    资产路径表（dist 相对路径）；缺 key 一律回退默认主题 pack 并记入告警。
+ *  只被 grid 分包（src/games/grid/*）消费，不进主包。
+ */
+function runGridSubpackagePipeline(manifests, defaultId, warn) {
+  const outputs = [];
+  const assetsRoot = path.join(APP_ROOT, 'src/games/grid/assets');
+  fs.rmSync(assetsRoot, { recursive: true, force: true });
+  fs.mkdirSync(assetsRoot, { recursive: true });
+
+  const cache = new Map();
+  const materializeOne = (themeId, srcRel, width) => {
+    const key = `${themeId}|${srcRel}|${width}`;
+    if (cache.has(key)) return cache.get(key);
+    const srcAbs = path.join(REPO_ROOT, 'themes', themeId, srcRel);
+    const rel = srcRel.startsWith(GRID_ASSET_PREFIX) ? srcRel.slice(GRID_ASSET_PREFIX.length) : srcRel.replace(/^[^/]+\//, '');
+    const ext = path.extname(rel).toLowerCase();
+    const outRel = ext === '.svg' ? `${rel.slice(0, -4)}.png` : rel;
+    const dstAbs = path.join(assetsRoot, themeId, outRel);
+    const out = materializeAsset(srcAbs, dstAbs, { width });
+    const distRel = `games/grid/assets/${themeId}/${outRel}`;
+    outputs.push({ themeId, gameId: 'grid_core', asset: distRel, from: `themes/${themeId}/${srcRel}`, ...out });
+    cache.set(key, distRel);
+    return distRel;
+  };
+
+  const mapAssets = (themeId, node, topKey) => {
+    if (GRID_PASSTHROUGH_ASSETS.indexOf(topKey) >= 0) return node;
+    if (typeof node === 'string') return node ? materializeOne(themeId, node, GRID_ASSET_WIDTHS[topKey] || 128) : '';
+    if (node && typeof node === 'object') {
+      const out = {};
+      for (const k of Object.keys(node)) out[k] = mapAssets(themeId, node[k], topKey || k);
+      return out;
+    }
+    return node;
+  };
+
+  const readPack = (themeId) => {
+    const file = path.join(REPO_ROOT, 'themes', themeId, 'packs/grid_core.json');
+    return fs.existsSync(file) ? readJson(file) : null;
+  };
+  const defaultPack = readPack(defaultId);
+  if (!defaultPack) throw new Error(`[theme-pipeline] 找不到默认主题 ${defaultId} 的 packs/grid_core.json`);
+
+  const gridThemes = {};
+  const order = [];
+  for (const id of THEME_IDS) {
+    const manifest = manifests[id];
+    if (!manifest) continue;
+    const pack = readPack(id);
+    if (!pack) {
+      warn(`${id} 缺少 packs/grid_core.json，grid 分包该主题回退默认主题数据`);
+      continue;
+    }
+    const ownWarn = (label) => {
+      warn(`${id} 的 grid_core pack 缺少 ${label}，已回退默认主题 ${defaultId}`);
+    };
+
+    const V = pack.vocabulary || {};
+    const DV = defaultPack.vocabulary || {};
+    const pick = (label, getter, fallback) => {
+      const own = getter(V);
+      if (own !== undefined && own !== null && own !== '') return own;
+      ownWarn(`vocabulary.${label}`);
+      const def = getter(DV);
+      return def !== undefined && def !== null && def !== '' ? def : fallback;
+    };
+
+    const ownUi = V.ui || {};
+    const defUi = DV.ui || {};
+    const ui = { ...defUi, ...ownUi };
+    for (const k of Object.keys(defUi)) {
+      if (ownUi[k] === undefined) ownWarn(`vocabulary.ui["${k}"]`);
+    }
+    const ownLog = pack.logTemplates || {};
+    const defLog = defaultPack.logTemplates || {};
+    const logTemplates = { ...defLog, ...ownLog };
+    for (const k of Object.keys(defLog)) {
+      if (ownLog[k] === undefined) ownWarn(`logTemplates.${k}`);
+    }
+
+    const ownColor = (pack.tokens && pack.tokens.color) || {};
+    const defColor = (defaultPack.tokens && defaultPack.tokens.color) || {};
+    const fuelColors = {};
+    for (const f of GRID_FUELS) {
+      const own = ownColor.fuel && ownColor.fuel[f];
+      if (own && own.main && own.soft) {
+        fuelColors[f] = { main: String(own.main), soft: String(own.soft) };
+      } else {
+        ownWarn(`tokens.color.fuel.${f}`);
+        const def = defColor.fuel && defColor.fuel[f];
+        fuelColors[f] = def ? { main: String(def.main), soft: String(def.soft) } : { ...HARD_GRID_COLORS.fuel[f] };
+      }
+    }
+    const regionColors = {};
+    const regionSoft = {};
+    for (const r of GRID_REGIONS) {
+      const ownMain = ownColor.region && ownColor.region[r];
+      const ownSoft = ownColor.regionSoft && ownColor.regionSoft[r];
+      if (ownMain && ownSoft) {
+        regionColors[r] = String(ownMain);
+        regionSoft[r] = String(ownSoft);
+      } else {
+        if (!ownMain) ownWarn(`tokens.color.region.${r}`);
+        if (!ownSoft) ownWarn(`tokens.color.regionSoft.${r}`);
+        regionColors[r] = String((defColor.region && defColor.region[r]) || HARD_GRID_COLORS.region[r]);
+        regionSoft[r] = String((defColor.regionSoft && defColor.regionSoft[r]) || HARD_GRID_COLORS.regionSoft[r]);
+      }
+    }
+    const pickPlayerColors = (label) => {
+      const own = ownColor[label];
+      const def = defColor[label];
+      const hard = HARD_GRID_COLORS[label];
+      if (Array.isArray(own) && own.length === 4 && own.every((x) => typeof x === 'string' && x)) return own.map(String);
+      ownWarn(`tokens.color.${label}`);
+      return Array.isArray(def) && def.length === 4 ? def.map(String) : hard.slice();
+    };
+    const playerColors = pickPlayerColors('player');
+    const playerSoft = pickPlayerColors('playerSoft');
+
+    let srcPack = pack;
+    let assetTheme = id;
+    if (!pack.assets || !Object.keys(pack.assets).length) {
+      ownWarn('assets');
+      srcPack = defaultPack;
+      assetTheme = defaultId;
+    }
+    const assets = mapAssets(assetTheme, srcPack.assets || {}, '');
+
+    gridThemes[id] = {
+      themeId: id,
+      gameTitle: pick('gameTitle', (v) => v.gameTitle, id),
+      scoreUnit: pick('scoreUnit', (v) => v.scoreUnit, ''),
+      terms: pick('terms', (v) => v.terms, {}),
+      fuels: pick('fuels', (v) => v.fuels, {}),
+      regions: pick('regions', (v) => v.regions, {}),
+      cities: pick('cities', (v) => v.cities, {}),
+      botNames: pick('botNames', (v) => v.botNames, ['铁塔', '铜线', '小铆钉']),
+      botChat: pick('botChat', (v) => v.botChat, ['大家好呀～']),
+      ui,
+      logTemplates,
+      fuelColors,
+      regionColors,
+      regionSoft,
+      playerColors,
+      playerSoft,
+      assets,
+    };
+    order.push(id);
+    log(`grid 分包管线 ${id}: 物化资产 ${[...cache.keys()].filter((k) => k.startsWith(`${assetTheme}|`)).length} 项引用 → src/games/grid/assets/${id}（词表 ${Object.keys(ui).length} 条，城市 ${Object.keys(gridThemes[id].cities).length} 座）`);
+  }
+
+  const generatedDir = path.join(APP_ROOT, 'src/generated');
+  fs.mkdirSync(generatedDir, { recursive: true });
+  const file = path.join(generatedDir, 'grid-theme-data.ts');
+  const content = `/* AUTO-GENERATED by apps/minigame/tools/theme-pipeline.mjs — 不要手改。运行 npm run build:minigame 重新生成。 */
+/* 数据来源：themes/{${order.join(',')}}/packs/grid_core.json（仅被 grid 分包消费，不进主包） */
+export type GridFuelColor = { main: string; soft: string };
+export type GridThemeData = {
+  themeId: string;
+  gameTitle: string;
+  scoreUnit: string;
+  terms: Record<string, string>;
+  fuels: Record<string, { label: string; short: string; emoji?: string }>;
+  regions: Record<string, string>;
+  cities: Record<string, string>;
+  botNames: string[];
+  botChat: string[];
+  ui: Record<string, string>;
+  logTemplates: Record<string, string>;
+  fuelColors: Record<string, GridFuelColor>;
+  regionColors: Record<string, string>;
+  regionSoft: Record<string, string>;
+  playerColors: string[];
+  playerSoft: string[];
+  assets: Record<string, any>;
+};
+export const GRID_THEME_ORDER: string[] = ${JSON.stringify(order)};
+export const GRID_THEME_DATA: Record<string, GridThemeData> = ${JSON.stringify(gridThemes, null, 2)};
+`;
+  fs.writeFileSync(file, content);
+  const gOutputs = outputs.filter((o) => o.asset.startsWith('games/grid/assets/'));
+  const totalBytes = gOutputs.reduce((n, o) => n + o.bytes, 0);
+  log(`生成 src/generated/grid-theme-data.ts（${(fs.statSync(file).size / 1024).toFixed(1)} KB，${order.length} 套主题，物化 grid 资产 ${gOutputs.length} 个文件共 ${(totalBytes / 1024).toFixed(1)} KB）`);
+  return { outputs, warnings: [], order };
+}
+
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
@@ -657,10 +1059,10 @@ export function runThemePipeline() {
         vocab: normalizedPack.vocab,
       };
     }
-    // 尚未提供 pack 的玩法（如 gizmos_core，S8 接入）不在生成数据里，由运行时按主题占位
+    // 尚未提供 pack 的玩法不在生成数据里，由运行时按主题占位（小游戏当前仅 gizmos_core 补齐前会走占位）
     const missingPlanned = GAME_ORDER.filter((g) => !packs[g]);
     if (missingPlanned.length) {
-      log(`${id} 暂无 pack 的玩法：${missingPlanned.join(', ')}（运行时使用占位标题/文案，S8 起补齐）`);
+      log(`${id} 暂无 pack 的玩法：${missingPlanned.join(', ')}（运行时使用占位标题/文案）`);
     }
 
     themes[id] = {
@@ -691,9 +1093,13 @@ export function runThemePipeline() {
 
   // 4) S5：gems 分包资产物化 + 游戏内主题数据（src/generated/gems-theme-data.ts）
   const gems = runGemsSubpackagePipeline(manifests, defaultId, warn);
+  // 5) S8：gizmos 分包资产物化 + 游戏内主题数据（src/generated/gizmos-theme-data.ts）
+  const gizmos = runGizmosSubpackagePipeline(manifests, defaultId, warn);
+  // 6) S9：grid 分包资产物化 + 游戏内主题数据（src/generated/grid-theme-data.ts）
+  const grid = runGridSubpackagePipeline(manifests, defaultId, warn);
 
   log(`theme:check 完成：${themeOrder.length} 套主题，${warnings.length} 条缺 key 告警${warnings.length ? '（已回退默认主题/兜底值）' : ''}`);
-  return { defaultThemeId: defaultId, themeOrder, themes, outputs, warnings, gems };
+  return { defaultThemeId: defaultId, themeOrder, themes, outputs, warnings, gems, gizmos, grid };
 }
 
 // 直接运行（node tools/theme-pipeline.mjs）时执行管线，便于单独验证

@@ -15,6 +15,7 @@ import {
 } from '@boardgame/shared';
 import { GameRuntime, randomSeed, type GameEventBase, type GamePlugin } from '@boardgame/engine-core';
 import { gemsCorePlugin } from '@boardgame/gems-core';
+import { gizmosCorePlugin } from '@boardgame/gizmos-core';
 import { gridCorePlugin } from '@boardgame/grid-core';
 import { habitatCorePlugin } from '@boardgame/habitat-core';
 import { islandCorePlugin } from '@boardgame/island-core';
@@ -26,6 +27,7 @@ import type { Store } from './store';
 
 export const GAME_PLUGINS = {
   gems_core: gemsCorePlugin,
+  gizmos_core: gizmosCorePlugin,
   grid_core: gridCorePlugin,
   habitat_core: habitatCorePlugin,
   island_core: islandCorePlugin,
