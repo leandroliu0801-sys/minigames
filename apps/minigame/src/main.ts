@@ -3319,6 +3319,22 @@ let gameRenderer: GameRendererInstance | null = null;
 let gameToken = 0;
 /** 分包宿主（单例，供当前对局屏渲染器回调主包能力） */
 let gameHost: GameMountHost | null = null;
+/** 对局屏重绘是否已排入下一帧（把同一帧内多次 requestRender 合并成一次整屏绘制） */
+let gameRenderQueued = false;
+
+/** 对局屏重绘调度：优先 requestAnimationFrame，环境不支持时退回 16ms 定时器 */
+function scheduleGameRender(): void {
+  if (gameRenderQueued) return;
+  gameRenderQueued = true;
+  const fire = (): void => {
+    gameRenderQueued = false;
+    if (boot.phase === 'game') render();
+  };
+  const g: any = typeof GameGlobal !== 'undefined' ? GameGlobal : globalThis;
+  const raf = g && typeof g.requestAnimationFrame === 'function' ? g.requestAnimationFrame.bind(g) : null;
+  if (raf) raf(fire);
+  else setTimeout(fire, 16);
+}
 
 function gameLoadErrorText(code: string): string {
   if (code === 'TIMEOUT') return '加载等得有点久，检查网络后再试一次吧';
@@ -3339,7 +3355,7 @@ function getGameHost(): GameMountHost {
     getThemeId: () => theme.themeId,
     getUi: () => ({ P: getUiPalette(theme), theme }),
     requestRender: () => {
-      if (boot.phase === 'game') render();
+      if (boot.phase === 'game') scheduleGameRender();
     },
     exitToLobby: (toast?: string) => exitGameToLobby(toast),
     switchTheme: () => switchThemeTo(nextThemeId(theme.themeId)),

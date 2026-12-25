@@ -259,6 +259,8 @@ const ISLAND_REQUIRED_UI_KEYS = [
   'game.spaces', 'game.spacesShort',
   // 五玩法 AI 三档难度（简单 / 中等 / 困难）
   'game.room.configDifficulty', 'game.room.difficulty.easy', 'game.room.difficulty.normal', 'game.room.difficulty.hard',
+  // 联机掉线/超时托管可见性（离线标签 / 回连提示 / 断网提醒）
+  'game.remote.offlineTag', 'game.remote.autoOffline', 'game.remote.autoTimeout', 'game.remote.netLostAuto',
 
 ];
 const ISLAND_REQUIRED_LOG_TEMPLATES = [

@@ -72,6 +72,9 @@ export class IslandSession implements IslandSessionLike {
   seed = '';
 
   private validCache: { version: number; actions: ValidActionDescriptor<IslandAction>[] } | null = null;
+  /** 视图缓存：同一 stateVersion 内反复读取 session.view（渲染器每帧多处调用）不再重建 */
+  private viewCache: IslandPlayerView | null = null;
+  private viewCacheVersion = -1;
 
   constructor(opts: IslandSessionOptions) {
     const botNames = (opts.botNames || []).filter((x) => !!x);
@@ -102,7 +105,11 @@ export class IslandSession implements IslandSessionLike {
   }
 
   get view(): IslandPlayerView {
-    return islandCorePlugin.getPlayerView(this.state, this.selfId);
+    if (this.viewCache && this.viewCacheVersion === this.stateVersion) return this.viewCache;
+    const v = islandCorePlugin.getPlayerView(this.state, this.selfId);
+    this.viewCache = v;
+    this.viewCacheVersion = this.stateVersion;
+    return v;
   }
 
   playerName(id: string): string {

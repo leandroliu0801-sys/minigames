@@ -426,6 +426,38 @@ const themeOrder: string[] = metaFile.themeOrder.filter((id) => !!metaFile.theme
 let currentThemeId: string = defaultThemeId;
 let currentGameId: string = GAME_ORDER[0];
 
+/* ---------- 主题偏好本机缓存（与昵称/头像一致：用户选过的主题下次进入保持） ---------- */
+const THEME_STORAGE_KEY = 'bgh.theme.v1';
+
+/** 读取本机保存的主题 id；无 wx 存储能力 / 内容非法 / 主题已不存在时返回空串（走默认主题） */
+export function loadStoredThemeId(): string {
+  try {
+    if (typeof wx === 'undefined' || typeof wx.getStorageSync !== 'function') return '';
+    const raw = wx.getStorageSync(THEME_STORAGE_KEY);
+    const id = typeof raw === 'string' ? raw.trim() : '';
+    return id && metaFile.themes[id] ? id : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+/** 保存主题偏好到本机（失败静默，不影响当前主题） */
+export function saveStoredThemeId(themeId: string): void {
+  try {
+    if (typeof wx === 'undefined' || typeof wx.setStorageSync !== 'function') return;
+    if (!metaFile.themes[themeId]) return;
+    wx.setStorageSync(THEME_STORAGE_KEY, themeId);
+  } catch (e) {
+    console.warn('[theme] 主题偏好写入失败', e);
+  }
+}
+
+// 启动时恢复上次选择的主题（必须在任何 currentTheme() 调用之前完成）
+{
+  const saved = loadStoredThemeId();
+  if (saved) currentThemeId = saved;
+}
+
 // 启动时先把默认主题建出来（让缺 key 告警在进入大厅前就打出来）
 getThemeRuntime(defaultThemeId);
 
@@ -457,6 +489,8 @@ export function setTheme(themeId: string): ThemeRuntime {
     currentThemeId = defaultThemeId;
   } else {
     currentThemeId = themeId;
+    // 记住用户选择的主题：退出重进仍保持（未知主题回退默认主题时不覆盖已保存偏好）
+    saveStoredThemeId(themeId);
   }
   const rt = getThemeRuntime(currentThemeId);
   if (!rt.games.some((g) => g.gameId === currentGameId)) {

@@ -169,12 +169,25 @@ export function clipCircle(c: any, cx: number, cy: number, r: number, fn: () => 
   }
 }
 
+/** measureText 结果缓存（按字体 + 文本），滚动重绘时同一批文案不重复测量 */
+const textWidthCache = new Map<string, number>();
+function measureW(c: any, s: string): number {
+  const f = c && c.font ? String(c.font) : '';
+  const key = f + '\u0001' + s;
+  const hit = textWidthCache.get(key);
+  if (hit !== undefined) return hit;
+  const w = c.measureText(s).width;
+  if (textWidthCache.size > 6000) textWidthCache.clear();
+  textWidthCache.set(key, w);
+  return w;
+}
+
 export function ellipsize(c: any, text: string, maxW: number): string {
   if (maxW <= 0) return '';
   const s = String(text == null ? '' : text);
-  if (c.measureText(s).width <= maxW) return s;
+  if (measureW(c, s) <= maxW) return s;
   const chars = Array.from(s);
-  while (chars.length > 1 && c.measureText(`${chars.join('')}…`).width > maxW) chars.pop();
+  while (chars.length > 1 && measureW(c, `${chars.join('')}…`) > maxW) chars.pop();
   return `${chars.join('')}…`;
 }
 
@@ -189,7 +202,7 @@ export function wrapText(c: any, text: string, maxW: number): string[] {
     }
     let line = '';
     for (const ch of Array.from(para)) {
-      if (line && c.measureText(line + ch).width > maxW) {
+      if (line && measureW(c, line + ch) > maxW) {
         out.push(line);
         line = ch;
       } else {
@@ -360,18 +373,21 @@ export function drawBg(c: any, pal: Pal, vx: number, vy: number, vw: number, vh:
   g.addColorStop(1, pal.bg3);
   c.fillStyle = g;
   c.fillRect(vx, vy, vw, vh);
-  // 底纹点
+  // 底纹点：合并到同一条路径里一次 fill（逐点 beginPath+fill 在滚动重绘时开销很大）
   c.save();
   c.fillStyle = pal.classic ? 'rgba(120,86,40,0.10)' : 'rgba(255,150,170,0.18)';
   const step = pal.classic ? 14 : 20;
+  const dotR = pal.classic ? 0.9 : 1.5;
+  c.beginPath();
   for (let yy = vy; yy < vy + vh; yy += step) {
+    const rowOdd = (Math.round((yy - vy) / step) % 2) * (step / 2);
     for (let xx = vx; xx < vx + vw; xx += step) {
-      const ox = (Math.round((yy - vy) / step) % 2) * (step / 2);
-      c.beginPath();
-      c.arc(xx + ox, yy, pal.classic ? 0.9 : 1.5, 0, Math.PI * 2);
-      c.fill();
+      const dx = xx + rowOdd;
+      c.moveTo(dx + dotR, yy);
+      c.arc(dx, yy, dotR, 0, Math.PI * 2);
     }
   }
+  c.fill();
   c.restore();
   if (pal.classic) {
     c.save();

@@ -207,6 +207,10 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
   let onlineChatSeen = -1;
   /** 房间配置更新排队（连续点时间 / 难度时不丢点击，逐个合并后发送） */
   let onlineConfigQueue: Record<string, any> | null = null;
+  /** 最近一次成功收到服务器回包的时间：用于判断是否曾经掉线超过宽限（15s），回包时提示被托管 */
+  let onlineLastOkAt = 0;
+  /** 本人提交 move 后的保护期：期间到达的「自己的事件」视为本人操作，不误报为托管代走 */
+  let onlineSelfMoveUntil = 0;
 
   /* ---------- 交互状态 ---------- */
   let overlay: Overlay = null;
@@ -221,6 +225,37 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
   let drawerScroll = 0;
   let drawerMaxScroll = 0;
   let drawerDrag: { y: number; scroll: number } | null = null;
+  /** 抽屉内容量高缓存：内容未变化时复用上次量高结果，避免每帧离屏把抽屉内容重画一遍 */
+  let drawerMeasure: { sig: string; h: number } | null = null;
+  /** 弹层/抽屉面板（含大范围投影、底纹、缝线）静态缓存：每帧直接贴图，不再重复做 shadowBlur */
+  const panelCache: Array<{ key: string; canvas: any; pad: number }> = [];
+  const PANEL_PAD = 44;
+  let offscreenBlocked = false;
+
+  function makeOffscreen(w: number, h: number): { canvas: any; ctx: any } | null {
+    if (offscreenBlocked) return null;
+    try {
+      const wAny: any = typeof wx !== 'undefined' ? (wx as any) : null;
+      if (!wAny || typeof wAny.createOffscreenCanvas !== 'function') {
+        offscreenBlocked = true;
+        return null;
+      }
+      const cv = wAny.createOffscreenCanvas({ type: '2d', width: Math.max(1, Math.ceil(w)), height: Math.max(1, Math.ceil(h)) });
+      if (!cv || typeof cv.getContext !== 'function') {
+        offscreenBlocked = true;
+        return null;
+      }
+      const g = cv.getContext('2d');
+      if (!g) {
+        offscreenBlocked = true;
+        return null;
+      }
+      return { canvas: cv, ctx: g };
+    } catch (e) {
+      offscreenBlocked = true;
+      return null;
+    }
+  }
   let drawerRect: Rect | null = null;
   let lastDecisionKey = '';
   let alloc: MayorAlloc | null = null;
@@ -350,14 +385,14 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     }
   }
 
-  function showToast(msg: string): void {
-    toast = { msg, until: Date.now() + 2000 };
+  function showToast(msg: string, ms = 2000): void {
+    toast = { msg, until: Date.now() + ms };
     clearToastTimer();
     toastTimer = setTimeout(() => {
       toastTimer = 0;
       toast = null;
       if (!disposed) host.requestRender();
-    }, 2000);
+    }, ms);
     host.requestRender();
   }
 
@@ -977,7 +1012,8 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
 
   function onPointerDown(lx: number, ly: number): void {
     const p = toDesign(lx, ly);
-    touchState = { sx: p.x, sy: p.y, moved: false, fromOverlay: !!overlay || drawerOpen };
+    const inDrawer = drawerOpen && !!drawerRect && p.x >= drawerRect.x && p.x <= drawerRect.x + drawerRect.w && p.y >= drawerRect.y && p.y <= drawerRect.y + drawerRect.h;
+    touchState = { sx: p.x, sy: p.y, moved: false, fromOverlay: !!overlay || inDrawer };
     if (overlay?.kind === 'log') {
       logDrag = { y: p.y, scroll: logScroll };
       return;
@@ -992,10 +1028,11 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     }
     if (overlay) return;
     if (drawerOpen && mode === 'game' && !session.ended) {
-      if (drawerRect && p.x >= drawerRect.x && p.x <= drawerRect.x + drawerRect.w && p.y >= drawerRect.y && p.y <= drawerRect.y + drawerRect.h) {
+      if (inDrawer) {
         drawerDrag = { y: p.y, scroll: drawerScroll };
+        return;
       }
-      return;
+      // 抽屉外：允许继续滑动内容区 / 轻点内容区卡片（不再整屏拦截）
     }
     if (mode === 'game' && session.ended) {
       resultDrag = { y: p.y, scroll: resultScroll };
@@ -1013,7 +1050,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
   function onPointerMove(lx: number, ly: number): void {
     const p = toDesign(lx, ly);
     if (touchState && !touchState.moved) {
-      if (Math.hypot(p.x - touchState.sx, p.y - touchState.sy) > 6) touchState.moved = true;
+      if (Math.hypot(p.x - touchState.sx, p.y - touchState.sy) > 10) touchState.moved = true;
     }
     if (logDrag && overlay?.kind === 'log') {
       logScroll = Math.max(0, Math.min(logMaxScroll, logDrag.scroll + (p.y - logDrag.y) * 1.25));
@@ -1065,7 +1102,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     touchState = null;
     if (!ts || moved || ts.fromOverlay) return;
     if (typeof lx !== 'number' || typeof ly !== 'number') return;
-    if (mode !== 'game' || overlay || session.ended || drawerOpen) return;
+    if (mode !== 'game' || overlay || session.ended) return;
     const p = toDesign(lx, ly);
     for (let i = tapZones.length - 1; i >= 0; i--) {
       const z = tapZones[i];
@@ -1267,14 +1304,15 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       c.restore();
       return;
     }
-    // 扇贝底边（用背景浅色圆制造波浪）
+    // 扇贝底边（用背景浅色圆制造波浪；合并为单条路径一次填充）
     c.save();
     c.fillStyle = p.bg1;
+    c.beginPath();
     for (let x = vx; x < vx + vw + 12; x += 13) {
-      c.beginPath();
+      c.moveTo(x + 6.5 + 3.4, y + h + 1.6);
       c.arc(x + 6.5, y + h + 1.6, 3.4, 0, Math.PI * 2);
-      c.fill();
     }
+    c.fill();
     c.restore();
     const cols = ['#F7C65A', '#FF9BAE', '#9CC3DD', '#A6CE9B', '#FFB3C4'];
     for (let i = 0; i < 16; i++) {
@@ -1477,6 +1515,42 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
 
   /** 底部抽屉面板：厚粉色果酱边框（虚线缝边 + 底部厚唇）+ 奶油内衬（可铺主题纹样背景图） */
   function drawSheetPanel(c: any, p: Pal, x: number, y: number, w: number, h: number, opts?: { bgImg?: any }): void {
+    const bgImg = opts ? opts.bgImg : null;
+    const vp = host.getViewport();
+    const sc = Math.max(0.5, Math.min(2.5, (lastFrame.s || 1) * (((vp && (vp as any).dpr) || 1) as number)));
+    const key = `${gtheme.themeId}|${x.toFixed(1)}|${y.toFixed(1)}|${w.toFixed(1)}|${h.toFixed(1)}|${sc.toFixed(2)}|${bgImg ? '1' : '0'}`;
+    let hit = panelCache.find((e) => e.key === key);
+    if (!hit) {
+      const off = makeOffscreen((w + PANEL_PAD * 2) * sc, (h + PANEL_PAD * 2) * sc);
+      if (off) {
+        try {
+          off.ctx.scale(sc, sc);
+          off.ctx.translate(-(x - PANEL_PAD), -(y - PANEL_PAD));
+          paintSheetPanel(off.ctx, p, x, y, w, h, opts);
+          hit = { key, canvas: off.canvas, pad: PANEL_PAD };
+          if (panelCache.length >= 3) panelCache.shift();
+          panelCache.push(hit);
+        } catch (e) {
+          hit = undefined;
+        }
+      }
+    }
+    if (hit) {
+      const pad = hit.pad;
+      try {
+        c.drawImage(hit.canvas, x - pad, y - pad, w + pad * 2, h + pad * 2);
+        return;
+      } catch (e) {
+        const idx = panelCache.indexOf(hit);
+        if (idx >= 0) panelCache.splice(idx, 1);
+        offscreenBlocked = true;
+        panelCache.length = 0;
+      }
+    }
+    paintSheetPanel(c, p, x, y, w, h, opts);
+  }
+
+  function paintSheetPanel(c: any, p: Pal, x: number, y: number, w: number, h: number, opts?: { bgImg?: any }): void {
     const r = 26;
     const ft = 6.5; // 粉色边框厚度
     const bgImg = opts ? opts.bgImg : null;
@@ -2190,6 +2264,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       lockedSeq = null;
       return;
     }
+    if (onlineSession) onlineSelfMoveUntil = Date.now() + 15000;
     // 联机为异步提交：若服务器回包较慢，2.4s 后解锁避免一直点不动
     lockedTimer = setTimeout(() => {
       lockedTimer = 0;
@@ -2893,6 +2968,14 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
    * 页签内容 ① 玩家（职业卡 + 同桌）
    * ====================================================================== */
 
+  /** 内容区可视范围判断（yTop 为内容坐标系里的顶部，scroll 为当前滚动偏移）：屏幕外的项跳过绘制 */
+  function inContentView(yTop: number, h: number, scroll: number, margin = 20): boolean {
+    if (!contentRect) return true;
+    const top = contentRect.y + scroll - margin;
+    const bot = contentRect.y + contentRect.h + scroll + margin;
+    return yTop + h >= top && yTop <= bot;
+  }
+
   function drawPlayersTab(c: any, api: GameSlotApi, p: Pal, v: IslandPlayerView, me: IslandPlayerViewEntry, x: number, w: number, y0: number): number {
     const th = gtheme;
     const my = isMyTurnNow();
@@ -2915,6 +2998,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       const row = Math.floor(i / 4);
       const cx = x + col * (cw + gap);
       const cy = y + row * (ch + gap);
+      if (!inContentView(cy, ch, scroll)) continue;
       if (i === 7) {
         // 第 8 格：选角拿金币提示卡
         drawCard(c, p, cx, cy, cw, ch, 14, { fill: p.surface2, line: p.dash, lip: 0, soft: true });
@@ -3006,6 +3090,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       const row = Math.floor(i / 2);
       const px = x + col * (cw2 + g2);
       const py = y + row * (ch2 + g2);
+      if (!inContentView(py, ch2, scroll)) continue;
       const isSelf = pl.id === session.selfId;
       drawCard(c, p, px, py, cw2, ch2, 16, { fill: isSelf ? p.pickedBg : p.surface, line: isSelf ? p.primary : p.cardLine, selected: isSelf });
       drawAvatar(c, p, images, th.avatarArt(pl.seat), px + 9 + 17, py + 9 + 17, 17, pl.nickname, th.playerSoft(pl.seat), th.playerColor(pl.seat));
@@ -3013,6 +3098,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       const tags: Array<{ text: string; primary: boolean; crown?: boolean }> = [];
       if (isSelf) tags.push({ text: th.t('game.you'), primary: true });
       if (pl.id === v.governorId) tags.push({ text: th.term('governor'), primary: false, crown: true });
+      if (onlineSession && onlineIsOffline(pl.id)) tags.push({ text: th.t('game.remote.offlineTag'), primary: false });
       let tagW = 0;
       for (const tg of tags) {
         body(c, 8, 700, p);
@@ -3397,6 +3483,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       const row = Math.floor(i / 4);
       const bx = x + col * (cw + gap);
       const by = y + row * (ch + gap);
+      if (!inContentView(by, ch, scroll)) continue;
       if (i === 23) {
         drawCard(c, p, bx, by, cw, ch, 13, { fill: p.surface2, line: p.dash, lip: 0, soft: true });
         drawArtIcon(c, images[th.tabArt('island')], bx + (cw - 28) / 2, by + 10, 28, 9, p.surface2, p);
@@ -5008,17 +5095,34 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     const headerH = 52;
     const viewBottom = trayY - 6;
     // 先「量高预演」：把内容画到屏外并抑制热区，得到真实内容高度，再决定抽屉上沿（内容少时整体下移，避免大片留白）
-    suppressHit = true;
-    const savedZones = tapZones.length;
-    const savedDebug = DEBUG ? debugHits.length : 0;
-    c.save();
-    c.translate(0, -20000);
-    const measuredEnd = drawDrawerBodyFor(c, api, p, v, me, x, w, 0);
-    c.restore();
-    suppressHit = false;
-    tapZones.length = savedZones;
-    if (DEBUG) debugHits.length = savedDebug;
-    const contentH = Math.max(60, measuredEnd);
+    // 量高结果按「内容签名」缓存：滚动/重绘时内容没变就直接复用，不再每帧离屏重画一遍
+    const sig = [
+      session.stateVersion,
+      gtheme.themeId,
+      roleDetail || '',
+      JSON.stringify(sel),
+      alloc ? JSON.stringify(alloc) : '',
+      keepKinds.join(','),
+      windroseGood || '',
+      autoPilot ? '1' : '0',
+    ].join('|');
+    let contentH: number;
+    if (drawerMeasure && drawerMeasure.sig === sig) {
+      contentH = drawerMeasure.h;
+    } else {
+      suppressHit = true;
+      const savedZones = tapZones.length;
+      const savedDebug = DEBUG ? debugHits.length : 0;
+      c.save();
+      c.translate(0, -20000);
+      const measuredEnd = drawDrawerBodyFor(c, api, p, v, me, x, w, 0);
+      c.restore();
+      suppressHit = false;
+      tapZones.length = savedZones;
+      if (DEBUG) debugHits.length = savedDebug;
+      contentH = Math.max(60, measuredEnd);
+      drawerMeasure = { sig, h: contentH };
+    }
     const minTop = topY + 118;
     const maxTop = Math.max(minTop, viewBottom - headerH - 84);
     const idealTop = viewBottom - headerH - contentH - 10;
@@ -6391,6 +6495,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     if (pl.id === session.selfId) tags.push({ t: th.t('result.you'), primary: true });
     if (v.governorId === pl.id) tags.push({ t: th.term('governor'), primary: false });
     if (session.isBot(pl.id)) tags.push({ t: th.t('top.bot'), primary: false });
+    else if (onlineSession && onlineIsOffline(pl.id)) tags.push({ t: th.t('game.remote.offlineTag'), primary: false });
     for (const tg of tags) tgx += drawTagChip(c, p, tgx, top + 97, tg.t, tg.primary, 8.2) + 4;
     // 数值条
     const statTxts: string[] = [
@@ -6434,6 +6539,9 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     const gridGap = 5;
     const cellW = (DESIGN_W - PADX * 2 - gridGap * 3) / 4;
     let cy = viewTop;
+    // 可视范围（内容坐标系）：屏幕外的格子 / 建筑 / 甜品跳过绘制
+    const visTop = viewTop + playerScroll - 24;
+    const visBot = viewTop + viewH + playerScroll + 24;
 
     const sectionLabel = (label: string, right: string): void => {
       body(c, 10.6, 700, p);
@@ -6468,6 +6576,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
         const row = Math.floor(i / 4);
         const cx = PADX + col * (cellW + gridGap);
         const iy = cy + row * (cellH + gridGap);
+        if (iy + cellH < visTop || iy > visBot) continue;
         const cell = cells[i];
         if (!cell) {
           c.save();
@@ -6524,6 +6633,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
         rowsUsed = Math.max(rowsUsed, at.row + 1);
         const bx = PADX + at.col * (cellW + gridGap);
         const by = cy + at.row * (cellH + gridGap);
+        if (by + cellH < visTop || by > visBot) continue;
         const bw = span * cellW + (span - 1) * gridGap;
         const bcol = catColorOf(def.cat, p);
         drawCard(c, p, bx, by, bw, cellH, 10, {
@@ -6577,14 +6687,16 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
           gxp = PADX;
           cy += 26;
         }
-        fillRRon(c, gxp, cy, cw, 22, 11, th.goodSoft(g));
-        strokeRRon(c, gxp + 0.6, cy + 0.6, cw - 1.2, 21, 10.4, mixHex(th.goodColor(g), 40, p.surface), 1.1);
-        const gic = images[th.goodIcon(g)];
-        if (gic) drawArtIcon(c, gic, gxp + 2, cy + 2, 18, 5, th.goodSoft(g), p);
-        c.fillStyle = p.text;
-        c.textAlign = 'left';
-        c.textBaseline = 'middle';
-        c.fillText(ellipsize(c, txt, cw - 28), gxp + 25, cy + 11.4);
+        if (!(cy + 22 < visTop || cy > visBot)) {
+          fillRRon(c, gxp, cy, cw, 22, 11, th.goodSoft(g));
+          strokeRRon(c, gxp + 0.6, cy + 0.6, cw - 1.2, 21, 10.4, mixHex(th.goodColor(g), 40, p.surface), 1.1);
+          const gic = images[th.goodIcon(g)];
+          if (gic) drawArtIcon(c, gic, gxp + 2, cy + 2, 18, 5, th.goodSoft(g), p);
+          c.fillStyle = p.text;
+          c.textAlign = 'left';
+          c.textBaseline = 'middle';
+          c.fillText(ellipsize(c, txt, cw - 28), gxp + 25, cy + 11.4);
+        }
         gxp += cw + 5;
         anyG = true;
       }
@@ -6935,10 +7047,32 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     // 房间修订号（服务端每次写库 +1）：丢弃更旧的响应，避免在途的轮询结果把刚改好的配置盖回去
     if (typeof room.roomRev === 'number' && typeof onlineRoom?.roomRev === 'number' && room.roomRev < onlineRoom.roomRev) return;
     // 事件增量与本地历史按 seq 合并（服务端只回 sinceSeq 之后的新事件）
+    const nowOk = Date.now();
+    const prevOkAt = onlineLastOkAt;
+    const prevSeq = lastEventSeq;
+    const inGame = mode === 'game' && !!onlineSession;
     room = mergeIncomingRoom(onlineRoom, room);
     onlineRoom = room;
+    onlineLastOkAt = nowOk;
     onlineIngestChat(room);
     if (onlineSession) onlineSession.applyRoom(room);
+    // 掉线/超时被服务端托管：回包中出现「自己的行动事件」但本人并未提交 → 明确提示一次
+    if (inGame && onlineSession) {
+      const selfId = onlineSession.selfId;
+      let autoMine = false;
+      for (const env of (room.events || [])) {
+        if (!env || typeof env.seq !== 'number' || env.seq <= prevSeq) continue;
+        const ev: any = env.event;
+        if (ev && ev.actorId === selfId && nowOk > onlineSelfMoveUntil) {
+          autoMine = true;
+          break;
+        }
+      }
+      if (autoMine) {
+        const gap = prevOkAt ? nowOk - prevOkAt : 0;
+        showToast(gtheme.t(gap > 15000 ? 'game.remote.autoOffline' : 'game.remote.autoTimeout'), 3200);
+      }
+    }
     if (mode === 'online-room') ensureImages();
     if (mode === 'online-room' && (room.status === 'playing' || room.status === 'ended')) {
       enterOnlineGame();
@@ -6965,6 +7099,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     mode = 'game';
     lastVersion = -1;
     onlineLeaveOpen = false;
+    onlineLastOkAt = Date.now();
     resetAllUi();
     resetChat();
     lastEventSeq = maxEventSeq();
@@ -6994,6 +7129,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
           // 界面没有任何变化：服务端只回了极小的 unchanged 包，不解析大包也不重绘
           onlineNetWarned = false;
           onlineSyncFails = 0;
+          onlineLastOkAt = Date.now();
           return;
         }
         if (res && res.ok === false && (res.error === 'ROOM_NOT_FOUND' || res.error === 'NOT_IN_ROOM')) {
@@ -7007,7 +7143,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
         onlineSyncFails += 1;
         if (onlineSyncFails >= 2 && !onlineNetWarned) {
           onlineNetWarned = true;
-          showToast(gtheme.t('game.remote.err.network'));
+          showToast(gtheme.t(mode === 'game' ? 'game.remote.netLostAuto' : 'game.remote.err.network'));
         }
       })
       .catch(() => {
@@ -7016,7 +7152,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
         onlineSyncFails += 1;
         if (onlineSyncFails >= 2 && !onlineNetWarned) {
           onlineNetWarned = true;
-          showToast(gtheme.t('game.remote.err.network'));
+          showToast(gtheme.t(mode === 'game' ? 'game.remote.netLostAuto' : 'game.remote.err.network'));
         }
       });
   }
@@ -7134,7 +7270,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
    * ====================================================================== */
 
   function buildModel(): GameShellModel {
-    const bg = images[gtheme.backgroundPath()] || null;
+    // island 所有界面都在 renderScreen 里自绘整屏背景（drawBg / 房间场景），主包无需再铺一张会被完全盖住的背景图
     return {
       roundText: '',
       turnText: '',
@@ -7145,7 +7281,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       tickerButton: null,
       bottomHeight: 0,
       resIconImg: null,
-      background: bg,
+      background: null,
       onBack: () => {
         if (mode === 'game' && !session.ended) {
           overlay = { kind: 'exit' };
@@ -7325,6 +7461,8 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       gtheme = new IslandTheme(themeId);
       gtheme.images = images;
       logCache = null;
+      drawerMeasure = null;
+      panelCache.length = 0;
       if (mode === 'room') roomBots = roomBotPool().slice(0, Math.max(1, roomBots.length));
       readyPromise = ensureImages();
       host.requestRender();
@@ -7396,6 +7534,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       call: onlineCall,
       onUpdate: () => {
         if (disposed) return;
+        onlineLastOkAt = Date.now();
         syncView();
         host.requestRender();
       },
