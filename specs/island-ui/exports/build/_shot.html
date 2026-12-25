@@ -1,0 +1,7 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;padding:0;background:#fff;overflow:hidden}
+iframe{position:fixed;left:0;top:0;width:375px;height:812px;border:0;display:block}
+</style></head><body><iframe id="f"></iframe><script>
+var p=new URLSearchParams(location.search);
+document.getElementById('f').src='../mock/template.html?screen='+(p.get('screen')||'players')+'&theme='+(p.get('theme')||'cat')+(p.get('scroll')?('&scroll='+p.get('scroll')):'');
+</script></body></html>

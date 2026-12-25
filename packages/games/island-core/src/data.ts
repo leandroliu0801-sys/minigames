@@ -20,7 +20,7 @@ export const MAX_PLAYERS = 4;
 
 export const TURN_TIMEOUT_OPTIONS: readonly number[] = [60, 120, 180, 300];
 export const DEFAULT_TURN_TIMEOUT = 120;
-export const DEFAULT_CONFIG: IslandConfig = { turnTimeoutSeconds: DEFAULT_TURN_TIMEOUT };
+export const DEFAULT_CONFIG: IslandConfig = { turnTimeoutSeconds: DEFAULT_TURN_TIMEOUT, difficulty: 'normal' };
 
 export const GOOD_IDS: readonly GoodId[] = ['good_corn', 'good_indigo', 'good_sugar', 'good_tobacco', 'good_coffee'];
 export const PLANTATION_IDS: readonly PlantationId[] = [

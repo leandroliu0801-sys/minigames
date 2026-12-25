@@ -235,7 +235,10 @@ function masterSvg(i) {
 
 for (let i = 0; i < 10; i++) {
   const id = `p-${String(i + 1).padStart(2, '0')}`;
-  write(path.join(DIR, `patrons/${id}.svg`), masterSvg(i));
+  const file = path.join(DIR, `patrons/${id}.svg`);
+  // 已经替换为 AI 生图油画头像（内嵌 base64 jpg）时不再用占位徽章覆盖
+  if (fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('data:image/jpeg;base64,')) continue;
+  write(file, masterSvg(i));
 }
 write(path.join(DIR, 'patrons/default.svg'), masterSvg(0));
 
@@ -468,10 +471,11 @@ const pack = {
     resourceChips: Object.fromEntries(RES_IDS.map((r) => [r, P(`chips/${r}.svg`)])),
     cardFrames: Object.fromEntries(['tier_1', 'tier_2', 'tier_3'].map((t) => [t, P(`cards/frames/${t}.svg`)])),
     cardBacks: Object.fromEntries(['tier_1', 'tier_2', 'tier_3'].map((t) => [t, P(`cards/backs/${t}.svg`)])),
-    cardArtByTier: Object.fromEntries(['tier_1', 'tier_2', 'tier_3'].map((t) => [t, P(`cards/art/${t}.res_1.svg`)])),
+    // 卡面插画：两主题统一走 AI 生图 jpg（tier × resource 共 15 张，位于 cards/art/tier_N.res_M.jpg，非本脚本生成）
+    cardArtByTier: Object.fromEntries(['tier_1', 'tier_2', 'tier_3'].map((t) => [t, P(`cards/art/${t}.res_1.jpg`)])),
     cardArtByTierResource: Object.fromEntries(
       ['tier_1', 'tier_2', 'tier_3'].flatMap((t) =>
-        ['res_1', 'res_2', 'res_3', 'res_4', 'res_5'].map((r) => [`${t}.${r}`, P(`cards/art/${t}.${r}.svg`)]),
+        ['res_1', 'res_2', 'res_3', 'res_4', 'res_5'].map((r) => [`${t}.${r}`, P(`cards/art/${t}.${r}.jpg`)]),
       ),
     ),
     patronPortrait: P('patrons/default.svg'),

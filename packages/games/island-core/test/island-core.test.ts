@@ -12,8 +12,8 @@ function players(n: number) {
   return Array.from({ length: n }, (_, i) => ({ id: 'p' + i, nickname: 'P' + i, seat: i }));
 }
 
-function mk(n = 3, seed = 'seed-1', config: IslandConfig = { ...DEFAULT_CONFIG }): IslandState {
-  return P.setup({ players: players(n), config, rngSeed: seed });
+function mk(n = 3, seed = 'seed-1', config: Partial<IslandConfig> = {}): IslandState {
+  return P.setup({ players: players(n), config: { ...DEFAULT_CONFIG, ...config }, rngSeed: seed });
 }
 
 function activeId(s: IslandState): string {
@@ -219,8 +219,9 @@ describe('data tables & setup', () => {
     expect(P.meta.minPlayers).toBe(2);
     expect(P.meta.maxPlayers).toBe(4);
     expect(P.meta.defaultSkinId).toBe('island_core.cat_patisserie');
-    expect(P.meta.defaultConfig).toEqual({ turnTimeoutSeconds: 120 });
+    expect(P.meta.defaultConfig).toEqual({ turnTimeoutSeconds: 120, difficulty: 'normal' });
     expect((P.meta.configOptions as { turnTimeoutSeconds: number[] }).turnTimeoutSeconds).toEqual([60, 120, 180, 300]);
+    expect((P.meta.configOptions as { difficulty: string[] }).difficulty).toEqual(['easy', 'normal', 'hard']);
 
     const exp: Record<number, { coins: number; faceup: number; deck: number; quarry: number; ship: number[]; supply: number; vp: number; buildings: number; roles: number }> = {
       2: { coins: 3, faceup: 3, deck: 30, quarry: 5, ship: [4, 6], supply: 40, vp: 65, buildings: 29, roles: 7 },
@@ -286,14 +287,16 @@ describe('data tables & setup', () => {
   });
 
   it('E4: normalizeConfig keeps legal timeouts and falls back to 120', () => {
-    expect(P.normalizeConfig!({ turnTimeoutSeconds: 60 })).toEqual({ turnTimeoutSeconds: 60 });
-    expect(P.normalizeConfig!({ turnTimeoutSeconds: 120 })).toEqual({ turnTimeoutSeconds: 120 });
-    expect(P.normalizeConfig!({ turnTimeoutSeconds: 180 })).toEqual({ turnTimeoutSeconds: 180 });
-    expect(P.normalizeConfig!({ turnTimeoutSeconds: 300 })).toEqual({ turnTimeoutSeconds: 300 });
-    expect(P.normalizeConfig!({ turnTimeoutSeconds: 45 })).toEqual({ turnTimeoutSeconds: 120 });
-    expect(P.normalizeConfig!({ turnTimeoutSeconds: 'abc' })).toEqual({ turnTimeoutSeconds: 120 });
-    expect(P.normalizeConfig!(null)).toEqual({ turnTimeoutSeconds: 120 });
-    expect(P.normalizeConfig!(42)).toEqual({ turnTimeoutSeconds: 120 });
+    expect(P.normalizeConfig!({ turnTimeoutSeconds: 60 })).toEqual({ turnTimeoutSeconds: 60, difficulty: 'normal' });
+    expect(P.normalizeConfig!({ turnTimeoutSeconds: 120 })).toEqual({ turnTimeoutSeconds: 120, difficulty: 'normal' });
+    expect(P.normalizeConfig!({ turnTimeoutSeconds: 180 })).toEqual({ turnTimeoutSeconds: 180, difficulty: 'normal' });
+    expect(P.normalizeConfig!({ turnTimeoutSeconds: 300 })).toEqual({ turnTimeoutSeconds: 300, difficulty: 'normal' });
+    expect(P.normalizeConfig!({ turnTimeoutSeconds: 45 })).toEqual({ turnTimeoutSeconds: 120, difficulty: 'normal' });
+    expect(P.normalizeConfig!({ turnTimeoutSeconds: 'abc' })).toEqual({ turnTimeoutSeconds: 120, difficulty: 'normal' });
+    expect(P.normalizeConfig!(null)).toEqual({ turnTimeoutSeconds: 120, difficulty: 'normal' });
+    expect(P.normalizeConfig!(42)).toEqual({ turnTimeoutSeconds: 120, difficulty: 'normal' });
+    expect(P.normalizeConfig!({ turnTimeoutSeconds: 180, difficulty: 'hard' })).toEqual({ turnTimeoutSeconds: 180, difficulty: 'hard' });
+    expect(P.normalizeConfig!({ difficulty: 'godmode' })).toEqual({ turnTimeoutSeconds: 120, difficulty: 'normal' });
     expect(mk(3, 'cfg', { turnTimeoutSeconds: 180 }).config.turnTimeoutSeconds).toBe(180);
     expect(mk(3, 'cfg', { turnTimeoutSeconds: 999 }).config.turnTimeoutSeconds).toBe(120);
   });
@@ -3095,26 +3098,26 @@ describe('performance (E67)', () => {
 describe('plugin contract & rulings sweep', () => {
   it('normalizeConfig accepts only the four allowed timeout values (R27) and meta matches the contract', () => {
     expect(P.normalizeConfig).toBeTypeOf('function');
-    expect(I.normalizeConfig(undefined)).toEqual({ turnTimeoutSeconds: 120 });
-    expect(I.normalizeConfig(null)).toEqual({ turnTimeoutSeconds: 120 });
-    expect(I.normalizeConfig({})).toEqual({ turnTimeoutSeconds: 120 });
-    expect(I.normalizeConfig({ turnTimeoutSeconds: 30 })).toEqual({ turnTimeoutSeconds: 120 });
-    expect(I.normalizeConfig({ turnTimeoutSeconds: 'abc' })).toEqual({ turnTimeoutSeconds: 120 });
-    expect(I.normalizeConfig({ turnTimeoutSeconds: 90 })).toEqual({ turnTimeoutSeconds: 120 });
-    for (const t of [60, 120, 180, 300]) expect(I.normalizeConfig({ turnTimeoutSeconds: t })).toEqual({ turnTimeoutSeconds: t });
+    expect(I.normalizeConfig(undefined)).toEqual({ turnTimeoutSeconds: 120, difficulty: 'normal' });
+    expect(I.normalizeConfig(null)).toEqual({ turnTimeoutSeconds: 120, difficulty: 'normal' });
+    expect(I.normalizeConfig({})).toEqual({ turnTimeoutSeconds: 120, difficulty: 'normal' });
+    expect(I.normalizeConfig({ turnTimeoutSeconds: 30 })).toEqual({ turnTimeoutSeconds: 120, difficulty: 'normal' });
+    expect(I.normalizeConfig({ turnTimeoutSeconds: 'abc' })).toEqual({ turnTimeoutSeconds: 120, difficulty: 'normal' });
+    expect(I.normalizeConfig({ turnTimeoutSeconds: 90 })).toEqual({ turnTimeoutSeconds: 120, difficulty: 'normal' });
+    for (const t of [60, 120, 180, 300]) expect(I.normalizeConfig({ turnTimeoutSeconds: t })).toEqual({ turnTimeoutSeconds: t, difficulty: 'normal' });
     expect(P.meta).toEqual({
       id: 'island_core',
       minPlayers: 2,
       maxPlayers: 4,
       defaultSkinId: 'island_core.cat_patisserie',
-      defaultConfig: { turnTimeoutSeconds: 120 },
-      configOptions: { turnTimeoutSeconds: [60, 120, 180, 300] },
+      defaultConfig: { turnTimeoutSeconds: 120, difficulty: 'normal' },
+      configOptions: { turnTimeoutSeconds: [60, 120, 180, 300], difficulty: ['easy', 'normal', 'hard'] },
     });
     // setup rejects unsupported player counts and normalises the config
     expect(() => P.setup({ players: players(1), config: { ...DEFAULT_CONFIG }, rngSeed: 'x' })).toThrow();
     expect(() => P.setup({ players: players(5), config: { ...DEFAULT_CONFIG }, rngSeed: 'x' })).toThrow();
-    const odd = P.setup({ players: players(3), config: { turnTimeoutSeconds: 999 as never }, rngSeed: 'cfg' });
-    expect(odd.config).toEqual({ turnTimeoutSeconds: 120 });
+    const odd = P.setup({ players: players(3), config: { turnTimeoutSeconds: 999 as never, difficulty: 'normal' }, rngSeed: 'cfg' });
+    expect(odd.config).toEqual({ turnTimeoutSeconds: 120, difficulty: 'normal' });
     // seats are ordered regardless of the input order (R6)
     const shuffled = P.setup({ players: players(3).slice().reverse(), config: { ...DEFAULT_CONFIG }, rngSeed: 'seat' });
     expect(shuffled.players.map((p) => p.id)).toEqual(['p0', 'p1', 'p2']);
@@ -3189,5 +3192,57 @@ describe('plugin contract & rulings sweep', () => {
     // the chooser passes and gets no extra coin (R8)
     const r8c = applyEv(r8b.next, { type: 'BUILDER_PASS' });
     expect(player(r8c.next, 'p0').doubloons).toBe(5);
+  });
+});
+
+describe('AI 难度三档（easy / normal / hard）', () => {
+  type Diff = 'easy' | 'normal' | 'hard';
+  const DIFFS: Diff[] = ['easy', 'normal', 'hard'];
+  function play2(seed: string, diffs: [Diff, Diff]) {
+    const roster = [
+      { id: 'p1', nickname: 'P1', seat: 0 },
+      { id: 'p2', nickname: 'P2', seat: 1 },
+    ];
+    let state = P.setup({ players: roster, config: { ...DEFAULT_CONFIG, difficulty: 'normal' }, rngSeed: seed });
+    for (let step = 0; step < 20000; step++) {
+      const end = P.checkGameEnd(state);
+      if (end.ended) return end.rankings as Array<{ playerId: string; rank: number; score: number }>;
+      const pid = P.getTurnInfo(state).activePlayerIds[0];
+      const idx = pid === 'p1' ? 0 : 1;
+      const proxy = { ...state, config: { ...state.config, difficulty: diffs[idx] } };
+      const a = P.pickBotAction(proxy, pid);
+      const r = P.applyAction(state, pid, a);
+      expect(r.valid, `${diffs[idx]} 档 ${pid} 在 ${state.phase} 返回了非法动作 ${JSON.stringify(a)}`).toBe(true);
+      state = r.nextState as typeof state;
+    }
+    throw new Error(`对局未结束：${diffs.join(' vs ')} / ${seed}`);
+  }
+  function avgScores(a: Diff, b: Diff): { a: number; b: number } {
+    let sa = 0;
+    let sb = 0;
+    let n = 0;
+    for (let i = 0; i < 24; i += 1) {
+      for (const swap of [false, true]) {
+        const diffs: [Diff, Diff] = swap ? [b, a] : [a, b];
+        const rk = play2(`ai-diff-${i}`, diffs);
+        const aId = diffs[0] === a ? 'p1' : 'p2';
+        const bId = aId === 'p1' ? 'p2' : 'p1';
+        sa += rk.find((r) => r.playerId === aId)!.score;
+        sb += rk.find((r) => r.playerId === bId)!.score;
+        n += 1;
+      }
+    }
+    return { a: sa / n, b: sb / n };
+  }
+  it('meta 提供三档难度选项，任意非法难度回落 normal', () => {
+    expect(P.meta.configOptions?.difficulty).toEqual(DIFFS);
+    expect(P.normalizeConfig!({ difficulty: 'hard' }).difficulty).toBe('hard');
+    expect(P.normalizeConfig!({ difficulty: 'whatever' }).difficulty).toBe('normal');
+  });
+  it('三档都能合法托管打完 2 人局，平均得分 normal > easy、hard > normal', () => {
+    const ne = avgScores('normal', 'easy');
+    expect(ne.a).toBeGreaterThan(ne.b);
+    const hn = avgScores('hard', 'normal');
+    expect(hn.a).toBeGreaterThan(hn.b);
   });
 });

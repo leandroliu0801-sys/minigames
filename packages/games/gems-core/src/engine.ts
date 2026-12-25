@@ -3,6 +3,7 @@ import { BONUS_RESOURCE_IDS, RESOURCE_IDS, TIER_IDS } from '@boardgame/shared';
 import { createRng, type GamePlugin, type SetupContext, type ValidActionDescriptor } from '@boardgame/engine-core';
 import { ALL_CARDS, ALL_PATRONS } from './data';
 import type {
+  Difficulty,
   GemsAction,
   GemsCardAfford,
   GemsCardDef,
@@ -20,7 +21,9 @@ import type {
 
 export const GAME_ID = 'gems_core';
 export const DEFAULT_SKIN_ID = 'gems_core.cat_patisserie';
-export const DEFAULT_CONFIG: GemsConfig = { targetPoints: 15, turnTimeoutSeconds: 120 };
+export const VALID_DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard'];
+export const DEFAULT_DIFFICULTY: Difficulty = 'normal';
+export const DEFAULT_CONFIG: GemsConfig = { targetPoints: 15, turnTimeoutSeconds: 120, difficulty: DEFAULT_DIFFICULTY };
 const VALID_TARGET_POINTS = [12, 15, 18];
 const VALID_TIMEOUTS = [60, 120, 180, 300];
 export const HAND_LIMIT = 10;
@@ -37,9 +40,11 @@ export function normalizeConfig(raw: unknown): GemsConfig {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const tp = Number(r.targetPoints);
   const tt = Number(r.turnTimeoutSeconds);
+  const df = String(r.difficulty ?? '');
   return {
     targetPoints: VALID_TARGET_POINTS.includes(tp) ? tp : DEFAULT_CONFIG.targetPoints,
     turnTimeoutSeconds: VALID_TIMEOUTS.includes(tt) ? tt : DEFAULT_CONFIG.turnTimeoutSeconds,
+    difficulty: (VALID_DIFFICULTIES as string[]).includes(df) ? (df as Difficulty) : DEFAULT_CONFIG.difficulty,
   };
 }
 
@@ -285,6 +290,25 @@ function computeRankings(state: GemsState): GemsRanking[] {
   return rows;
 }
 
+/** 兜底：该玩家在主动作阶段是否至少有一个合法动作（防软锁：全桌无宝石可取、保留位满又买不起时结束对局）。 */
+function canActInMain(state: GemsState, p: GemsPlayerState): boolean {
+  if (BONUS_RESOURCE_IDS.some((id) => state.bank[id] >= 1)) return true;
+  if (p.reservedCards.length < MAX_RESERVED) {
+    for (const tier of TIER_IDS) {
+      if (state.decks[tier].length > 0 || state.boardCards[tier].some((c) => c !== null)) return true;
+    }
+  }
+  for (const tier of TIER_IDS) {
+    for (const card of state.boardCards[tier]) {
+      if (card && paymentFor(card, p).status !== 'no') return true;
+    }
+  }
+  for (const r of p.reservedCards) {
+    if (paymentFor(r.card, p).status !== 'no') return true;
+  }
+  return false;
+}
+
 function endTurn(state: GemsState, p: GemsPlayerState, events: GemsEvent[]): void {
   state.eligiblePatronIds = null;
   if (p.points >= state.config.targetPoints && !state.finalRoundTriggered) {
@@ -293,7 +317,27 @@ function endTurn(state: GemsState, p: GemsPlayerState, events: GemsEvent[]): voi
   }
   const n = state.players.length;
   const nextSeat = (state.currentSeat + 1) % n;
-  if (nextSeat === state.startingSeat) {
+  let seat = nextSeat;
+  let skipped = false;
+  while (!canActInMain(state, state.players[seat])) {
+    if (seat === state.startingSeat) {
+      if (state.finalRoundTriggered) {
+        state.phase = 'GAME_OVER';
+        events.push({ type: 'GAME_OVER' });
+        return;
+      }
+      state.round += 1;
+    }
+    seat = (seat + 1) % n;
+    skipped = true;
+    if (seat === nextSeat) {
+      // 全桌都无法行动：直接按当前分数结算，避免对局卡死
+      state.phase = 'GAME_OVER';
+      events.push({ type: 'GAME_OVER' });
+      return;
+    }
+  }
+  if (!skipped && nextSeat === state.startingSeat) {
     if (state.finalRoundTriggered) {
       state.phase = 'GAME_OVER';
       events.push({ type: 'GAME_OVER' });
@@ -301,7 +345,7 @@ function endTurn(state: GemsState, p: GemsPlayerState, events: GemsEvent[]): voi
     }
     state.round += 1;
   }
-  state.currentSeat = nextSeat;
+  state.currentSeat = seat;
   state.phase = 'MAIN_ACTION';
 }
 
@@ -681,16 +725,221 @@ function botDiscard(state: GemsState, p: GemsPlayerState): Extract<GemsAction, {
   return { type: 'DISCARD', resources: out };
 }
 
+/**
+ * 中等 / 困难档 AI：对「当前全部合法主动作」做 1 步模拟，用局面评估函数打分选最优。
+ *  - 评估维度：声望、贵族进度（按缺口折算）、可购买目标卡的完成度、宝石引擎（加成）与资源储备；
+ *  - hard 额外减去「对手下一手能立刻兑现的最大收益」（卡位 / 封锁），
+ *    并在弃宝石时保留更关键的资源。
+ */
+function simulateAction(state: GemsState, playerId: string, action: GemsAction): GemsState | null {
+  const r = applyAction(state, playerId, action);
+  return r.valid && r.nextState ? r.nextState : null;
+}
+
+function evalGemsPosition(state: GemsState, pId: string): number {
+  const p = state.players.find((x) => x.id === pId);
+  if (!p) return -1e9;
+  const b = computeBonuses(p);
+  let score = p.points * 100;
+  if (state.phase === 'CHOOSE_PATRON' && currentPlayer(state).id === pId) {
+    let bestPt = 0;
+    for (const id of state.eligiblePatronIds ?? []) {
+      const pt = state.patrons.find((x) => x.id === id);
+      if (pt) bestPt = Math.max(bestPt, pt.points);
+    }
+    score += bestPt * 100;
+  }
+  for (const pt of state.patrons) {
+    if (state.phase === 'CHOOSE_PATRON' && (state.eligiblePatronIds ?? []).includes(pt.id)) continue;
+    let missing = 0;
+    for (const c of BONUS_RESOURCE_IDS) missing += Math.max(0, (pt.requirements[c] ?? 0) - b[c]);
+    // 贵族进度：只作为「潜在价值」，权重明显低于已到手分数，避免为追贵族而不买卡
+    score += pt.points * (missing === 0 ? 60 : 26 / (1 + missing));
+  }
+  // 目标卡进度：越接近买得起 / 分数越高的卡，潜在价值越大（只看最有希望的一张 + 其余折半）
+  let bestTarget = 0;
+  let rest = 0;
+  const consider = (card: GemsCardDef, weight = 1): void => {
+    const rawCost = BONUS_RESOURCE_IDS.reduce((s, c) => s + Math.max(0, (card.cost[c] ?? 0) - b[c]), 0);
+    const have = BONUS_RESOURCE_IDS.reduce(
+      (s, c) => s + Math.min(p.resources[c] ?? 0, Math.max(0, (card.cost[c] ?? 0) - b[c])),
+      0,
+    );
+    const deficit = Math.max(0, rawCost - have - (p.resources.wild ?? 0));
+    const worth = card.points * 10 + 7;
+    const est = ((worth * (deficit === 0 ? 1.15 : 1)) / (1 + deficit * 1.15)) * weight;
+    if (est > bestTarget) {
+      rest += bestTarget * 0.3;
+      bestTarget = est;
+    } else rest += est * 0.3;
+  };
+  for (const tier of TIER_IDS) for (const card of state.boardCards[tier]) if (card) consider(card);
+  for (const r of p.reservedCards) consider(r.card, 0.55);
+  score += (bestTarget + rest) * 1.0;
+  score += BONUS_RESOURCE_IDS.reduce((s, c) => s + b[c], 0) * 22;
+  score += (p.resources.wild ?? 0) * 5;
+  for (const c of BONUS_RESOURCE_IDS) {
+    const n = p.resources[c] ?? 0;
+    score += Math.min(n, 2) * 1.5 + Math.max(0, Math.min(n, 3) - 2) * 0.6;
+  }
+  // 手牌接近上限时溢出风险与「囤着不买」要扣分，逼 AI 把资源换成永久收益（买卡 / 拿加成）
+  const total = totalResources(p);
+  if (total >= 10) score -= (total - 9) * 4;
+  // 保留位占用惩罚：避免 AI 把「多一个可追目标」当成收益而滥保留
+  score -= p.reservedCards.length * 2.5;
+  return score;
+}
+
+/** 对手下一手能立刻兑现的最大收益（困难档卡位 / 封锁评估）。 */
+function opponentThreat(state: GemsState, pId: string): number {
+  let worst = 0;
+  let sum = 0;
+  for (const o of state.players) {
+    if (o.id === pId) continue;
+    let t = 0;
+    for (const tier of TIER_IDS) {
+      for (const card of state.boardCards[tier]) {
+        if (!card || paymentFor(card, o).status === 'no') continue;
+        t = Math.max(t, card.points * 12 + 6);
+      }
+    }
+    const ob = computeBonuses(o);
+    for (const pt of state.patrons) {
+      let missing = 0;
+      for (const c of BONUS_RESOURCE_IDS) missing += Math.max(0, (pt.requirements[c] ?? 0) - ob[c]);
+      if (missing === 0) t += pt.points * 55;
+      else if (missing === 1) t += pt.points * 8;
+    }
+    worst = Math.max(worst, t);
+    sum += t;
+  }
+  return worst + sum * 0.2;
+}
+
+/** 主动作结束后若还有本玩家自己的强制子阶段（弃宝石 / 选贵族），先走完再评估。 */
+function settleOwnForced(state: GemsState, pId: string): GemsState {
+  let s = state;
+  for (let i = 0; i < 4; i++) {
+    if (s.phase === 'DISCARD_RESOURCES' && currentPlayer(s).id === pId) {
+      const cur = currentPlayer(s);
+      const r = applyAction(s, pId, botDiscardSmart(s, cur));
+      if (!r.valid || !r.nextState) break;
+      s = r.nextState;
+    } else if (s.phase === 'CHOOSE_PATRON' && currentPlayer(s).id === pId) {
+      const id = botChoosePatron(s);
+      if (!id) break;
+      const r = applyAction(s, pId, { type: 'CHOOSE_PATRON', patronId: id });
+      if (!r.valid || !r.nextState) break;
+      s = r.nextState;
+    } else break;
+  }
+  return s;
+}
+
+function botChoosePatron(state: GemsState): string | null {
+  const ids = state.eligiblePatronIds ?? [];
+  if (!ids.length) return null;
+  let bestId = ids[0];
+  let bestPts = -1;
+  for (const id of ids) {
+    const pt = state.patrons.find((x) => x.id === id);
+    const pts = pt ? pt.points : 0;
+    if (pts > bestPts) {
+      bestPts = pts;
+      bestId = id;
+    }
+  }
+  return bestId;
+}
+
+function botDiscardSmart(state: GemsState, p: GemsPlayerState): Extract<GemsAction, { type: 'DISCARD' }> {
+  const excess = totalResources(p) - HAND_LIMIT;
+  const need = needScore(state, p);
+  const order: ResourceId[] = [...BONUS_RESOURCE_IDS].sort(
+    (a, b) => p.resources[b] - need[b] * 3 - (p.resources[a] - need[a] * 3),
+  );
+  order.push('wild');
+  const out: Partial<Record<ResourceId, number>> = {};
+  let left = excess;
+  for (const id of order) {
+    if (left <= 0) break;
+    const take = Math.min(p.resources[id], left);
+    if (take > 0) out[id] = take;
+    left -= take;
+  }
+  return { type: 'DISCARD', resources: out };
+}
+
+function botMainActionSmart(state: GemsState, p: GemsPlayerState, difficulty: 'normal' | 'hard'): GemsAction | null {
+  const level = difficulty === 'hard' ? 3 : 2;
+  const valid = getValidActions(state, p.id).filter(
+    (v) => v.action.type !== 'DISCARD' && v.action.type !== 'CHOOSE_PATRON',
+  );
+  const candidates: Array<{ action: GemsAction; score: number; threat: number }> = [];
+  for (const v of valid) {
+    let sc: number;
+    let th: number;
+    if (v.action.type === 'RESERVE_DECK') {
+      // 盲抽不知道牌面：只按「拿到 1 枚黄金 + 占 1 个保留位」估分
+      sc = evalGemsPosition(state, p.id) + (state.bank.wild > 0 ? 5 : 0) - 3.5;
+      th = level >= 3 ? opponentThreat(state, p.id) : 0;
+    } else {
+      const raw = simulateAction(state, p.id, v.action);
+      if (!raw) continue;
+      const ns = settleOwnForced(raw, p.id);
+      sc = evalGemsPosition(ns, p.id);
+      th = level >= 3 ? opponentThreat(ns, p.id) : 0;
+    }
+    sc += v.action.type === 'BUY_BOARD' || v.action.type === 'BUY_RESERVED' ? 1.5 : v.action.type === 'TAKE_THREE' || v.action.type === 'TAKE_TWO' ? 0.8 : 0.2;
+    candidates.push({ action: v.action, score: sc, threat: th });
+  }
+  if (!candidates.length) return botMainAction(state, p);
+  candidates.sort((a, b) => b.score - a.score);
+  const best = candidates[0];
+  if (level >= 2) {
+    // 中等档：正常发挥但偶尔走一步次优（漏看一步 / 贪心），让玩家有喘息空间；
+    // 困难档：始终走最优，并在评分接近的候选里优先选「对手下一步威胁最小」的一手。
+    if (level === 2) {
+      let h = 2166136261;
+      const key = `${p.id}|${p.points}|${totalResources(p)}|${p.reservedCards.length}|${p.resources.wild ?? 0}|${p.resources.res_1 ?? 0}|${p.resources.res_2 ?? 0}|${p.resources.res_3 ?? 0}|${p.resources.res_4 ?? 0}|${p.resources.res_5 ?? 0}`;
+      for (let i = 0; i < key.length; i++) {
+        h ^= key.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      const bl = 8;
+      if (bl > 0 && (h >>> 0) % bl === 0 && candidates.length > 1) {
+        const margin = 12;
+        const pool = candidates.slice(1).filter((c) => c.score >= best.score - margin);
+        if (pool.length) return pool[(h >>> 4) % pool.length].action;
+      }
+    } else {
+      const tolerance = Math.max(3, Math.abs(best.score) * 0.025);
+      let pick = best;
+      for (const c of candidates) {
+        if (c.score < best.score - tolerance) break;
+        if (c.threat < pick.threat) pick = c;
+      }
+      return pick.action;
+    }
+  }
+  return best.action;
+}
+
 function pickBotAction(state: GemsState, playerId: string): GemsAction {
   const p = currentPlayer(state);
   if (p.id !== playerId) throw new Error('not bot turn');
-  if (state.phase === 'DISCARD_RESOURCES') return botDiscard(state, p);
+  const difficulty: Difficulty = state.config?.difficulty ?? DEFAULT_DIFFICULTY;
+  if (state.phase === 'DISCARD_RESOURCES') return difficulty === 'easy' ? botDiscard(state, p) : botDiscardSmart(state, p);
   if (state.phase === 'CHOOSE_PATRON') {
-    const id = (state.eligiblePatronIds ?? [])[0];
+    const id = difficulty === 'easy' ? (state.eligiblePatronIds ?? [])[0] : botChoosePatron(state);
     if (!id) throw new Error('no eligible patron');
     return { type: 'CHOOSE_PATRON', patronId: id };
   }
-  const action = botMainAction(state, p);
+  let action: GemsAction | null = difficulty === 'easy' ? botMainAction(state, p) : botMainActionSmart(state, p, difficulty);
+  if (!action) {
+    const va = getValidActions(state, p.id);
+    action = va.length ? va[0].action : null;
+  }
   if (!action) throw new Error('no bot action');
   return action;
 }
@@ -709,6 +958,7 @@ const meta: GameMeta & { defaultConfig: GemsConfig } = {
   configOptions: {
     targetPoints: VALID_TARGET_POINTS,
     turnTimeoutSeconds: VALID_TIMEOUTS,
+    difficulty: VALID_DIFFICULTIES,
   },
 };
 

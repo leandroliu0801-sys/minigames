@@ -286,7 +286,8 @@ describe('服务端 REST', () => {
     expect(hab.data.vocabulary.scoreUnit).toBe('见闻');
     expect(hab.data.tokens.color.terrain?.terr_red?.main).toBeTruthy();
     expect(hab.data.assets.habitat?.boardHex).toBeTruthy();
-    expect(Object.keys(hab.data.assets.habitat?.cellNodes ?? {})).toHaveLength(19);
+    expect(Object.keys(hab.data.assets.habitat?.cellNodes ?? {})).toHaveLength(23);
+    expect(Object.keys(hab.data.assets.habitat?.cellNodesIsland ?? {})).toHaveLength(25);
     // 不存在的主题 -> 404
     const unsupported = await api<{ code: string }>('GET', '/api/themes/nonexistent/manifest?gameId=gems_core', undefined, u.token);
     expect(unsupported.status).toBe(404);
@@ -444,7 +445,7 @@ describe('服务端 REST', () => {
     expect(bad.status).toBe(404);
     // 配置非法值回落默认
     const room = srv.rooms.getRoom(created.data.roomCode)!;
-    expect(room.config).toEqual({ targetPoints: 15, turnTimeoutSeconds: 120 });
+    expect(room.config).toEqual({ targetPoints: 15, turnTimeoutSeconds: 120, difficulty: 'normal' });
   });
 });
 

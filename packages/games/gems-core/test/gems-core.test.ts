@@ -473,13 +473,18 @@ describe('gems_core 规则边界用例（22 条）', () => {
   });
 
   it('#22 配置规范化：非法 targetPoints / turnTimeoutSeconds 回落 15 / 120（限时可选 60/120/180/300 秒）', () => {
-    expect(normalizeConfig({ targetPoints: 12, turnTimeoutSeconds: 60 })).toEqual({ targetPoints: 12, turnTimeoutSeconds: 60 });
-    expect(normalizeConfig({ targetPoints: 18, turnTimeoutSeconds: 180 })).toEqual({ targetPoints: 18, turnTimeoutSeconds: 180 });
-    expect(normalizeConfig({ targetPoints: 18, turnTimeoutSeconds: 300 })).toEqual({ targetPoints: 18, turnTimeoutSeconds: 300 });
-    expect(normalizeConfig({ targetPoints: 99, turnTimeoutSeconds: 5 })).toEqual({ targetPoints: 15, turnTimeoutSeconds: 120 });
-    expect(normalizeConfig({ targetPoints: 99, turnTimeoutSeconds: 30 })).toEqual({ targetPoints: 15, turnTimeoutSeconds: 120 });
-    expect(normalizeConfig(null)).toEqual({ targetPoints: 15, turnTimeoutSeconds: 120 });
-    expect(normalizeConfig({ targetPoints: 'abc', turnTimeoutSeconds: undefined })).toEqual({ targetPoints: 15, turnTimeoutSeconds: 120 });
+    expect(normalizeConfig({ targetPoints: 12, turnTimeoutSeconds: 60 })).toEqual({ targetPoints: 12, turnTimeoutSeconds: 60, difficulty: 'normal' });
+    expect(normalizeConfig({ targetPoints: 18, turnTimeoutSeconds: 180 })).toEqual({ targetPoints: 18, turnTimeoutSeconds: 180, difficulty: 'normal' });
+    expect(normalizeConfig({ targetPoints: 18, turnTimeoutSeconds: 300 })).toEqual({ targetPoints: 18, turnTimeoutSeconds: 300, difficulty: 'normal' });
+    expect(normalizeConfig({ targetPoints: 99, turnTimeoutSeconds: 5 })).toEqual({ targetPoints: 15, turnTimeoutSeconds: 120, difficulty: 'normal' });
+    expect(normalizeConfig({ targetPoints: 99, turnTimeoutSeconds: 30 })).toEqual({ targetPoints: 15, turnTimeoutSeconds: 120, difficulty: 'normal' });
+    expect(normalizeConfig(null)).toEqual({ targetPoints: 15, turnTimeoutSeconds: 120, difficulty: 'normal' });
+    expect(normalizeConfig({ targetPoints: 'abc', turnTimeoutSeconds: undefined })).toEqual({ targetPoints: 15, turnTimeoutSeconds: 120, difficulty: 'normal' });
+    // AI 难度三档，非法值回落 normal
+    expect(normalizeConfig({ difficulty: 'easy' })).toEqual({ targetPoints: 15, turnTimeoutSeconds: 120, difficulty: 'easy' });
+    expect(normalizeConfig({ difficulty: 'hard' })).toEqual({ targetPoints: 15, turnTimeoutSeconds: 120, difficulty: 'hard' });
+    expect(normalizeConfig({ difficulty: 'nightmare' })).toEqual({ targetPoints: 15, turnTimeoutSeconds: 120, difficulty: 'normal' });
+    expect(P.meta.configOptions?.difficulty).toEqual(['easy', 'normal', 'hard']);
   });
 
   it('补充：RESERVE_BOARD 带 cardId 的公开事件 + 附赠 wild；回合切换后 round 递增', () => {
@@ -497,5 +502,57 @@ describe('gems_core 规则边界用例（22 条）', () => {
     const r2 = act(r1.state, second, { type: 'TAKE_THREE', resources: ['res_1', 'res_2', 'res_3'] });
     expect(r2.state.round).toBe(2);
     expect(r2.state.currentSeat).toBe(s.players.find((x) => x.id === first)!.seat);
+  });
+});
+
+describe('AI 难度三档（easy / normal / hard）', () => {
+  type Diff = 'easy' | 'normal' | 'hard';
+  const DIFFS: Diff[] = ['easy', 'normal', 'hard'];
+  function play2(seed: string, diffs: [Diff, Diff]) {
+    const roster = [
+      { id: 'p1', nickname: 'P1', seat: 0 },
+      { id: 'p2', nickname: 'P2', seat: 1 },
+    ];
+    let state = P.setup({ players: roster, config: normalizeConfig({ difficulty: 'normal' }), rngSeed: seed });
+    for (let step = 0; step < 20000; step++) {
+      const end = P.checkGameEnd(state);
+      if (end.ended) return end.rankings as Array<{ playerId: string; rank: number; score: number }>;
+      const pid = P.getTurnInfo(state).activePlayerIds[0];
+      const idx = pid === 'p1' ? 0 : 1;
+      const proxy = { ...state, config: { ...state.config, difficulty: diffs[idx] } };
+      const a = P.pickBotAction(proxy, pid);
+      const r = P.applyAction(state, pid, a);
+      expect(r.valid, `${diffs[idx]} 档 ${pid} 在 ${state.phase} 返回了非法动作 ${JSON.stringify(a)}`).toBe(true);
+      state = r.nextState as typeof state;
+    }
+    throw new Error(`对局未结束：${diffs.join(' vs ')} / ${seed}`);
+  }
+  function avgScores(a: Diff, b: Diff): { a: number; b: number } {
+    let sa = 0;
+    let sb = 0;
+    let n = 0;
+    for (let i = 0; i < 24; i += 1) {
+      for (const swap of [false, true]) {
+        const diffs: [Diff, Diff] = swap ? [b, a] : [a, b];
+        const rk = play2(`ai-diff-${i}`, diffs);
+        const aId = diffs[0] === a ? 'p1' : 'p2';
+        const bId = aId === 'p1' ? 'p2' : 'p1';
+        sa += rk.find((r) => r.playerId === aId)!.score;
+        sb += rk.find((r) => r.playerId === bId)!.score;
+        n += 1;
+      }
+    }
+    return { a: sa / n, b: sb / n };
+  }
+  it('meta 提供三档难度选项，任意非法难度回落 normal', () => {
+    expect(P.meta.configOptions?.difficulty).toEqual(DIFFS);
+    expect(normalizeConfig({ difficulty: 'hard' }).difficulty).toBe('hard');
+    expect(normalizeConfig({ difficulty: 'whatever' }).difficulty).toBe('normal');
+  });
+  it('三档都能合法托管打完 2 人局，平均得分 normal > easy、hard > normal', () => {
+    const ne = avgScores('normal', 'easy');
+    expect(ne.a).toBeGreaterThan(ne.b);
+    const hn = avgScores('hard', 'normal');
+    expect(hn.a).toBeGreaterThan(hn.b);
   });
 });

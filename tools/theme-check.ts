@@ -37,6 +37,9 @@ const GEMS_REQUIRED_UI_KEYS = [
   'game.patron.req', 'game.patron.points', 'game.result.title', 'game.result.sub', 'game.result.again',
   'game.result.back', 'game.result.cards', 'game.result.patrons', 'game.turnTimer', 'game.round',
   'game.ruleHint', 'game.patron.none', 'game.you', 'room.waiting', 'lobby.meta', 'lobby.section',
+  // 五玩法 AI 三档难度（简单 / 中等 / 困难）
+  'game.room.configDifficulty', 'game.room.difficulty.easy', 'game.room.difficulty.normal', 'game.room.difficulty.hard',
+
 ];
 const GEMS_REQUIRED_LOG_TEMPLATES = [
   'TAKE_RESOURCES', 'RESERVE_CARD.board', 'RESERVE_CARD.deck', 'BUY_CARD', 'DISCARD_RESOURCES',
@@ -98,6 +101,9 @@ const GRID_REQUIRED_UI_KEYS = [
   'reason.no_purchase', 'reason.step2', 'reason.obsolete', 'reason.step3', 'reason.end_of_step3_round',
   'toast.notYourTurn', 'toast.notNow', 'toast.selectFirst',
   'err.NOT_YOUR_TURN', 'err.VERSION_CONFLICT', 'err.DUPLICATE_ACTION', 'err.GAME_ALREADY_ENDED', 'err.INVALID_ACTION', 'err.NETWORK', 'err.DEFAULT',
+  // 五玩法 AI 三档难度（简单 / 中等 / 困难）
+  'game.room.configDifficulty', 'game.room.difficulty.easy', 'game.room.difficulty.normal', 'game.room.difficulty.hard',
+
 ];
 const GRID_REQUIRED_LOG_TEMPLATES = [
   'ROUND_START', 'AUCTION_PASS', 'AUCTION_START', 'BID', 'BID_PASS', 'PLANT_WON', 'PLANT_DISCARDED', 'FUEL_DISCARDED',
@@ -115,9 +121,11 @@ const HAB_CARDS = Array.from({ length: 32 }, (_, i) => `card_${String(i + 1).pad
 const HAB_CARD_ART = ['bear', 'bunny', 'cat', 'duck', 'fox', 'hedgehog', 'rabbit', 'squirrel'];
 const HAB_PAWS = ['blue', 'cream', 'green', 'pink', 'purple', 'yellow'];
 const HAB_PAPER = ['laceTop', 'tape', 'tapeMint', 'ribbon', 'flower', 'hexGarden', 'avatar', 'pouch'];
-/** 19 格尖顶蜂窝：5 行 3-4-5-4-3，与原型 data.js / 规则包 CELL_IDS 一致 */
+/** 官方双面蜂窝（与规则包 BOARD_CELLS 一致）：A 面 5-4-5-4-5 共 23 格；B 面 4-3-4-3-4-3-4 共 25 格 */
 const HAB_CELLS = ['A', 'B', 'C', 'D', 'E'].flatMap((row, i) =>
-  Array.from({ length: [3, 4, 5, 4, 3][i] }, (_, j) => `cell_${row}${j + 1}`));
+  Array.from({ length: [5, 4, 5, 4, 5][i] }, (_, j) => `cell_${row}${j + 1}`));
+const HAB_CELLS_ISLAND = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].flatMap((row, i) =>
+  Array.from({ length: [4, 3, 4, 3, 4, 3, 4][i] }, (_, j) => `cell_${row}${j + 1}`));
 const HAB_REQUIRED_UI_KEYS = [
   'lobby.meta', 'lobby.section', 'room.waiting',
   'top.round', 'top.yourTurn', 'top.waiting', 'top.bagLeft', 'top.settling',
@@ -143,6 +151,42 @@ const HAB_REQUIRED_UI_KEYS = [
   'reason.pouch_empty', 'reason.board_full', 'result.you',
   'err.NOT_YOUR_TURN', 'err.WRONG_PHASE', 'err.HAND_FULL', 'err.CARD_NOT_ON_MARKET', 'err.NO_CUBE',
   'err.PENDING_LEFT', 'err.DEFAULT',
+  // S10：小游戏分包（房间/联机/聊天/图鉴/结算/官方规则）新增文案
+  'list.sep', 'game.you', 'top.players', 'top.autoSuffix', 'top.waitingAction', 'top.waitingBot', 'timer.turn',
+  'game.auto.on', 'game.auto.off', 'game.auto.pill', 'rules.btn', 'rules.logTitle',
+  'game.exit.bodySolo',
+  'game.room.title', 'game.room.members', 'game.room.host', 'game.room.bot', 'game.room.you', 'game.room.removeBot',
+  'game.room.configPlayers', 'game.room.configTimeout', 'game.room.minutes', 'game.room.invite',
+  'game.room.sideRiverSub', 'game.room.sideIslandSub', 'game.room.addBot', 'game.room.start', 'game.room.needMore',
+  'game.room.configSide', 'game.room.inviteToast', 'game.room.inviteCopied', 'game.room.inviteSolo',
+  'game.room.shareTitle', 'game.room.hostHint', 'game.room.sideRiverNote', 'game.room.sideIslandNote',
+  'game.remote.title', 'game.remote.codeLabel', 'game.remote.copy', 'game.remote.share', 'game.remote.statusHost',
+  'game.remote.statusGuest', 'game.remote.addBot', 'game.remote.seatEmpty', 'game.remote.ready',
+  'game.remote.readyCancel', 'game.remote.readyDone', 'game.remote.unready', 'game.remote.offline', 'game.remote.you',
+  'game.remote.waitReady', 'game.remote.leave', 'game.remote.leaveTitle', 'game.remote.leaveBody',
+  'game.remote.leaveBodyPlaying', 'game.remote.leaveStay', 'game.remote.shareTitle', 'game.remote.inviteCopied',
+  'game.remote.inviteNone', 'game.remote.copied', 'game.remote.copyFail', 'game.remote.turnWait',
+  'game.remote.turnOffline', 'game.remote.againWait', 'game.remote.hostHint', 'game.remote.memberHint',
+  'game.remote.err.notFound', 'game.remote.err.full', 'game.remote.err.started', 'game.remote.err.ended',
+  'game.remote.err.badCode', 'game.remote.err.notInRoom', 'game.remote.err.network', 'game.remote.err.unknownGame',
+  'game.remote.err.notAllReady', 'game.remote.err.notHost', 'game.remote.err.notStarted', 'game.remote.err.notYourTurn',
+  'game.chat.title', 'game.chat.entry', 'game.chat.placeholder', 'game.chat.send', 'game.chat.empty', 'game.chat.hint',
+  'game.chat.cool', 'game.chat.quick1', 'game.chat.quick2', 'game.chat.quick3', 'game.chat.quick4', 'game.chat.quick5',
+  'game.chat.quick6',
+  'err.GAME_OVER', 'err.GAME_ALREADY_ENDED', 'err.INVALID_ACTION', 'err.NETWORK', 'err.ALREADY_TOOK_CARD',
+  'err.NO_STAGED', 'err.NO_TOKEN', 'err.BAD_CELL', 'err.BAD_ZONE', 'err.CELL_HAS_CUBE', 'err.CARD_NOT_AVAILABLE',
+  'sheet.noName', 'sheet.taken', 'sheet.done',
+  'toast.notYourTurn', 'toast.notNow', 'game.auto.blocked', 'game.auto.started', 'game.auto.resumed', 'rules.close',
+  'market.sub', 'market.taken', 'hand.canPlace', 'zone.canTake', 'zone.empty',
+  'game.cellCant', 'game.cubeDone', 'game.cubeOk',
+  'game.atlas.btn', 'game.atlas.title', 'game.atlas.sub', 'game.atlas.terr', 'game.atlas.zones', 'game.atlas.cards',
+  'game.atlas.terr.grey', 'game.atlas.terr.green', 'game.atlas.terr.brown', 'game.atlas.terr.red',
+  'game.atlas.terr.blue', 'game.atlas.terr.yellow', 'game.atlas.cardRule',
+  'result.detailTitle', 'result.todayDetail', 'result.cardsTitle', 'result.cardsEmpty', 'result.rankDetail',
+  'result.total', 'result.win', 'opp.completed',
+  // 五玩法 AI 三档难度（简单 / 中等 / 困难）
+  'game.room.configDifficulty', 'game.room.difficulty.easy', 'game.room.difficulty.normal', 'game.room.difficulty.hard',
+
 ];
 const HAB_REQUIRED_LOG_TEMPLATES = [
   'ROUND_START', 'TOKENS_TAKEN', 'TOKEN_PLACED', 'PLACEMENT_CONFIRMED', 'CARD_TAKEN',
@@ -190,6 +234,7 @@ const ISLAND_REQUIRED_UI_KEYS = [
   'announce.pass_take', 'announce.pass_build', 'announce.pass_extra', 'announce.pass_sell', 'announce.done',
   'announce.round_start', 'announce.round_end', 'game.traderHint', 'game.captainHint', 'game.storeHint',
   'game.loadSummary', 'rules.1', 'rules.2', 'rules.3', 'rules.4', 'rules.5', 'rules.6', 'result.title',
+  'result.detailTitle', 'result.tiebreakShort',
   'result.reason.colonists', 'result.reason.city12', 'result.reason.vp_pool', 'result.score', 'result.vp',
   'result.buildingVp', 'result.largeBonus', 'result.doubloons', 'result.goodsCount', 'result.tiebreak',
   'result.islandFilled', 'result.buildings', 'result.colonists', 'result.citySpaces', 'result.again',
@@ -210,6 +255,11 @@ const ISLAND_REQUIRED_UI_KEYS = [
   'goods.wharfIdle', 'goods.wharfUnstaffed', 'goods.wharfUsed',
   // Gate 7 修订 2：退出确认 / 烘焙阶段产出被储备耗尽拦截的提示
   'log.produceBlocked', 'game.exit.stay', 'game.exit.auto',
+  // Gate 8 修订：建筑占格数标注（1 格 / 2 格）
+  'game.spaces', 'game.spacesShort',
+  // 五玩法 AI 三档难度（简单 / 中等 / 困难）
+  'game.room.configDifficulty', 'game.room.difficulty.easy', 'game.room.difficulty.normal', 'game.room.difficulty.hard',
+
 ];
 const ISLAND_REQUIRED_LOG_TEMPLATES = [
   'ROUND_START', 'ROLE_SELECTED', 'HACIENDA_TILE', 'TILE_TAKEN', 'TILES_REPLENISHED', 'COLONIST_PLACED',
@@ -625,6 +675,12 @@ for (const dir of dirs) {
             if (!v.terrains?.[t]?.label || !v.terrains?.[t]?.short) err(where, `vocabulary.terrains.${t} 缺失`);
           }
           for (const c of HAB_CARDS) if (!v.cardNames?.[c]) err(where, `vocabulary.cardNames.${c} 缺失`);
+          if (!Array.isArray(v.botNames) || v.botNames.filter((x: unknown) => typeof x === 'string' && x).length < 3) {
+            err(where, 'vocabulary.botNames 缺失（需至少 3 个机器人昵称）');
+          }
+          if (!Array.isArray(v.botChat) || v.botChat.filter((x: unknown) => typeof x === 'string' && x).length < 1) {
+            err(where, 'vocabulary.botChat 缺失');
+          }
           for (const key of HAB_REQUIRED_UI_KEYS) if (!v.ui?.[key]) err(where, `vocabulary.ui.${key} 缺失`);
         }
         for (const key of HAB_REQUIRED_LOG_TEMPLATES) {
@@ -656,6 +712,7 @@ for (const dir of dirs) {
             for (const k of ['boardHex', 'cardFrame', 'cardBack', 'cubeIcon'] as const) {
               packCheckFile(h[k], `habitat.${k}`);
             }
+            for (const s of ['river', 'island'] as const) packCheckFile((h as any).boardBg?.[s], `habitat.boardBg.${s}`);
             if (!h.cellNodes) err(where, 'assets.habitat.cellNodes 缺失');
             else {
               for (const c of HAB_CELLS) {
@@ -663,7 +720,17 @@ for (const dir of dirs) {
                 if (!n || !Number.isFinite(n.x) || !Number.isFinite(n.y)) err(where, `assets.habitat.cellNodes.${c} 缺失或坐标非法`);
               }
               if (Object.keys(h.cellNodes).length !== HAB_CELLS.length) {
-                err(where, `assets.habitat.cellNodes 应恰为 ${HAB_CELLS.length} 格，当前 ${Object.keys(h.cellNodes).length}`);
+                err(where, `assets.habitat.cellNodes 应恰为 ${HAB_CELLS.length} 格（A 面），当前 ${Object.keys(h.cellNodes).length}`);
+              }
+            }
+            if (!h.cellNodesIsland) err(where, 'assets.habitat.cellNodesIsland 缺失');
+            else {
+              for (const c of HAB_CELLS_ISLAND) {
+                const n = h.cellNodesIsland[c];
+                if (!n || !Number.isFinite(n.x) || !Number.isFinite(n.y)) err(where, `assets.habitat.cellNodesIsland.${c} 缺失或坐标非法`);
+              }
+              if (Object.keys(h.cellNodesIsland).length !== HAB_CELLS_ISLAND.length) {
+                err(where, `assets.habitat.cellNodesIsland 应恰为 ${HAB_CELLS_ISLAND.length} 格（B 面），当前 ${Object.keys(h.cellNodesIsland).length}`);
               }
             }
           }

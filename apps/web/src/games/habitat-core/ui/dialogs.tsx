@@ -251,6 +251,7 @@ export function RivalView({
           <HabitatBoard
             theme={theme}
             pv={pv}
+            side={g.boardSide}
             showStaged={false}
             interactive={false}
             selectedTerr={null}

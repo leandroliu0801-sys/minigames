@@ -7,6 +7,7 @@
  */
 import type { GemsAction, GemsConfig, GemsPlayerView, GemsRanking } from '@boardgame/gems-core';
 import type { ValidActionDescriptor } from '@boardgame/engine-core';
+import { mergeIncomingRoom, roomSig } from '../../online/room-sync.ts';
 import type {
   GemsDebugEvent,
   GemsSessionLike,
@@ -82,7 +83,8 @@ export class OnlineGemsSession implements GemsSessionLike {
 
   applyRoom(room: any): void {
     if (!room) return;
-    this.room = room;
+    // 增量事件与本地历史按 seq 合并（move / sync 响应可能只含新事件）
+    this.room = mergeIncomingRoom(this.room, room);
     const serverNow = Number(room.serverNow) || Date.now();
     const diff = serverNow - Date.now();
     if (!this.offsetSet || Math.abs(diff) > 3000) {
@@ -108,9 +110,11 @@ export class OnlineGemsSession implements GemsSessionLike {
 
   get config(): GemsConfig {
     const c = (this.room && this.room.config) || {};
+    const d = String(c.difficulty || '');
     return {
       targetPoints: Number(c.targetPoints) || 15,
       turnTimeoutSeconds: Number(c.turnTimeoutSeconds) || 120,
+      difficulty: d === 'easy' || d === 'hard' || d === 'normal' ? (d as GemsConfig['difficulty']) : 'normal',
     };
   }
 
@@ -213,17 +217,67 @@ export class OnlineGemsSession implements GemsSessionLike {
     if (!this.isSelfTurn()) return { ok: false, errorCode: 'NOT_YOUR_TURN' };
     if (this.submitting) return { ok: true };
     this.submitting = true;
-    // 注意：云函数入参顶层已有 action='move' 字段，游戏操作改用 gameAction 传递，避免键名覆盖
-    Promise.resolve(this.cloud('move', { code: this.code, gameAction: action }, 6000))
+    this.sendMove(action, 0, this.stateVersion);
+    return { ok: true };
+  }
+
+  /**
+   * 发送 move（带事件增量序号 sinceSeq）。
+   *  - BUSY（服务端乐观锁冲突，确定未落库）→ 自动重试；
+   *  - 超时 / 断网（结果未知）→ 先 sync 对账：状态已推进说明动作已生效，直接按成功处理；
+   *    确认没有变化且仍轮到自己才重发，避免一次偶发超时就弹「网络开小差」或丢动作。
+   */
+  private sendMove(action: GemsAction, attempt: number, baseVersion: number): void {
+    Promise.resolve(this.cloud('move', { code: this.code, gameAction: action, sinceSeq: this.seq }, 10000))
       .then((res) => {
-        this.submitting = false;
         if (res && res.room) this.applyRoom(res.room);
         if (res && res.ok) {
+          this.submitting = false;
           this.onUpdateCb();
           return;
         }
-        const code = res && res.error ? String(res.error) : 'NETWORK';
-        this.onErrorCb(code);
+        const err = res && res.error ? String(res.error) : '';
+        if (err === 'BUSY' && attempt < 2) {
+          this.sendMove(action, attempt + 1, baseVersion);
+          return;
+        }
+        if (!err || err === 'BUSY') {
+          this.reconcileMove(action, attempt, baseVersion);
+          return;
+        }
+        this.submitting = false;
+        this.onErrorCb(err);
+        this.onUpdateCb();
+      })
+      .catch(() => this.reconcileMove(action, attempt, baseVersion));
+  }
+
+  /** 提交结果未知（超时/断网）：拉一次 sync 对账，再决定按成功处理还是安全重发 */
+  private reconcileMove(action: GemsAction, attempt: number, baseVersion: number): void {
+    Promise.resolve(this.cloud('sync', { code: this.code, sig: roomSig(this.room), sinceSeq: this.seq }, 6000))
+      .then((res) => {
+        if (res && res.ok && res.room) {
+          this.applyRoom(res.room);
+          if (res.room.stateVersion > baseVersion || res.room.status !== 'playing' || this.ended) {
+            this.submitting = false;
+            this.onUpdateCb();
+            return;
+          }
+          if (this.isSelfTurn() && attempt < 2) {
+            this.sendMove(action, attempt + 1, baseVersion);
+            return;
+          }
+          this.submitting = false;
+          this.onUpdateCb();
+          return;
+        }
+        if (res && res.ok && res.unchanged && attempt < 2) {
+          // 对账确认服务端没有任何变化 → 刚才的动作没生效，重发
+          this.sendMove(action, attempt + 1, baseVersion);
+          return;
+        }
+        this.submitting = false;
+        this.onErrorCb('NETWORK');
         this.onUpdateCb();
       })
       .catch(() => {
@@ -231,7 +285,6 @@ export class OnlineGemsSession implements GemsSessionLike {
         this.onErrorCb('NETWORK');
         this.onUpdateCb();
       });
-    return { ok: true };
   }
 
   /** 联机不本地代打（服务端托管） */

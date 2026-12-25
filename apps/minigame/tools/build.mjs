@@ -34,7 +34,7 @@ const DIST = path.join(APP_ROOT, 'dist');
 const pkg = JSON.parse(fs.readFileSync(path.join(APP_ROOT, 'package.json'), 'utf8'));
 
 /** 当前在 SKILL 里对应的步骤标签，显示在启动页底部 */
-const BUILD_TAG = 'S9：电力公司 grid-core + 输电网/糖果工坊';
+const BUILD_TAG = 'S11：波多黎各 island-core + 喵喵庄园/新大陆总督';
 const APPID = 'wxab54c747c0de7990';
 
 function log(msg) {
@@ -61,8 +61,9 @@ function kb(bytes) {
 
 async function main() {
   log('清理 dist/ …');
-  rmrf(DIST);
+  // 只清空 dist 里的内容，不删 dist 目录本身：开发者工具/云函数上传进程的工作目录若指向 dist，删掉目录会报 `ENOENT: uv_cwd`
   fs.mkdirSync(DIST, { recursive: true });
+  for (const name of fs.readdirSync(DIST)) rmrf(path.join(DIST, name));
 
   // 0) 主题管线：theme:check 校验 + 封面资产物化 + 生成 src/generated/theme-meta.ts
   log('运行主题管线（theme:check 校验 / 封面物化 / 生成 theme-meta.ts）…');
@@ -161,6 +162,52 @@ async function main() {
     log(`复制 grid 分包主题资产 → dist/games/grid/assets（${kb(dirSize(path.join(DIST, 'games/grid/assets')))}）`);
   }
 
+  // 1.8) S10：habitat 玩法分包（独立包，按需加载；不打进主包）
+  log('打包 habitat 分包 src/games/habitat/index.ts → dist/games/habitat/game.js …');
+  await build({
+    entryPoints: [path.join(APP_ROOT, 'src/games/habitat/index.ts')],
+    outfile: path.join(DIST, 'games/habitat/game.js'),
+    bundle: true,
+    format: 'iife',
+    platform: 'browser',
+    target: ['es2019'],
+    minify: false,
+    sourcemap: false,
+    logLevel: 'warning',
+    define: {
+      __APP_VERSION__: JSON.stringify(pkg.version),
+      __BUILD_TAG__: JSON.stringify(BUILD_TAG),
+    },
+  });
+  const habitatAssetsSrc = path.join(APP_ROOT, 'src/games/habitat/assets');
+  if (fs.existsSync(habitatAssetsSrc)) {
+    fs.cpSync(habitatAssetsSrc, path.join(DIST, 'games/habitat/assets'), { recursive: true });
+    log(`复制 habitat 分包主题资产 → dist/games/habitat/assets（${kb(dirSize(path.join(DIST, 'games/habitat/assets')))}）`);
+  }
+
+  // 1.9) S11：island 玩法分包（独立包，按需加载；不打进主包）
+  log('打包 island 分包 src/games/island/index.ts → dist/games/island/game.js …');
+  await build({
+    entryPoints: [path.join(APP_ROOT, 'src/games/island/index.ts')],
+    outfile: path.join(DIST, 'games/island/game.js'),
+    bundle: true,
+    format: 'iife',
+    platform: 'browser',
+    target: ['es2019'],
+    minify: false,
+    sourcemap: false,
+    logLevel: 'warning',
+    define: {
+      __APP_VERSION__: JSON.stringify(pkg.version),
+      __BUILD_TAG__: JSON.stringify(BUILD_TAG),
+    },
+  });
+  const islandAssetsSrc = path.join(APP_ROOT, 'src/games/island/assets');
+  if (fs.existsSync(islandAssetsSrc)) {
+    fs.cpSync(islandAssetsSrc, path.join(DIST, 'games/island/assets'), { recursive: true });
+    log(`复制 island 分包主题资产 → dist/games/island/assets（${kb(dirSize(path.join(DIST, 'games/island/assets')))}）`);
+  }
+
   // 2) 项目配置（devtools 以 dist/ 为项目根）
   const projectConfig = JSON.parse(fs.readFileSync(path.join(APP_ROOT, 'project.config.json'), 'utf8'));
   if (projectConfig.appid !== APPID) {
@@ -180,6 +227,8 @@ async function main() {
     { name: 'gems', root: 'games/gems/' },
     { name: 'gizmos', root: 'games/gizmos/' },
     { name: 'grid', root: 'games/grid/' },
+    { name: 'habitat', root: 'games/habitat/' },
+    { name: 'island', root: 'games/island/' },
   ];
   fs.writeFileSync(path.join(DIST, 'game.json'), `${JSON.stringify(gameConfig, null, 2)}\n`);
   log('写入 dist/game.json（subpackages：' + gameConfig.subpackages.map((x) => `${x.name}@${x.root}`).join(', ') + '）');

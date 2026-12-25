@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>island-ui · 波多黎各（喵喵庄园 / 新大陆总督）主页四页签设计稿</title>
+<style>
+@font-face{font-family:'ZCOOL';src:url('fonts/zcool_kuaile.ttf') format('truetype');font-display:block;}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased;}
+html,body{width:375px;height:812px;overflow:hidden;background:#e9e4da;}
+img{display:block;}
+svg{display:block;}
+
+/* ============================================================ 主题令牌 */
+#app{
+  --font-body:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --font-display:"PingFang SC","Hiragino Sans GB",sans-serif;
+  --r-card:16px; --r-sm:12px;
+  width:375px;height:812px;position:relative;overflow:hidden;
+  display:flex;flex-direction:column;
+  font-family:var(--font-body);color:var(--text);
+}
+/* —— 喵喵庄园 · 奶油草莓茶会 —— */
+#app.t-cat{
+  --font-display:'ZCOOL',"Yuanti SC","PingFang SC",sans-serif;
+  --bg:linear-gradient(160deg,#FFF7EC 0%,#FFE6EE 55%,#FFE9D6 100%);
+  --surface:#FFFDF9; --surface2:#FFF3E8; --text:#5B4636; --muted:#A08A79;
+  --primary:#FF8FA3; --primary-d:#EE6E88; --on-primary:#FFFFFF;
+  --accent:#FFC857; --accent-d:#C98A1E; --success:#7BC47F; --danger:#F28B82;
+  --line:#F6E1D2; --card-line:#FFE3D4; --lip:#F0D6C4; --dash:#E6C8B4;
+  --shadow:rgba(155,110,80,.16); --shadow-sm:rgba(155,110,80,.12); --ring:#FFE1E7; --ring-soft:rgba(255,143,163,.28);
+  --bar-bg:rgba(255,253,249,.94); --bar-line:#FFE3D4; --dock-bg:#FFFDF9;
+  --tab-bg:#FFFDF9; --tab-line:#FFE3D4; --tab-text:#9A8474;
+  --tab-on-bg:linear-gradient(180deg,#FFB7C5 0%,#FF8FA3 100%); --tab-on-text:#fff; --tab-on-line:#fff;
+  --tab-on-lip:#E46D86;
+  --pri-bg:linear-gradient(180deg,#FFA3B4 0%,#FF7F97 100%); --pri-lip:#DE6382; --pri-line:#fff;
+  --picked-bg:linear-gradient(180deg,#FFF9FA 0%,#FFEFF3 100%);
+  --coin-soft:#FFF0CC; --coin-ink:#9A6512;
+  --hint-bg:#FFF4E6; --sea-bg:linear-gradient(160deg,#E6F5FF 0%,#FFF3E4 52%,#FFE4EC 100%);
+  --panel-line:#F7DFCC; --cell-bg:rgba(255,253,249,.9);
+  --ava-bg:linear-gradient(150deg,#FFB0C0,#FF8FA3);
+  --ship-hull:#F7D4B4; --ship-deck:#FFF0DC; --ship-line:#C68B63; --ship-mast:#B07B55; --ship-sail:#FFDCE6; --ship-sail-line:#F09FB3; --ship-flag:#7FB6E8; --ship-slot:#B9825F;
+  --c-prod:#7BC47F; --c-prod-s:#E6F5E3; --c-small:#FF8FA3; --c-small-s:#FFE8EC; --c-large:#F6B26B; --c-large-s:#FFF0DD;
+}
+/* —— 新大陆总督 · 铜版画羊皮纸 —— */
+#app.t-classic{
+  --font-display:"Songti SC","STSong","Noto Serif SC",serif;
+  --font-body:"Songti SC","STSong","Noto Serif SC",serif;
+  --bg:linear-gradient(172deg,#f6ead0 0%,#f0e1c0 48%,#e7d4ad 100%);
+  --surface:#fbf3df; --surface2:#f1e4c6; --text:#33261a; --muted:#8a7458;
+  --primary:#a93c2c; --primary-d:#8b2f22; --on-primary:#fff2d8;
+  --accent:#b06a33; --accent-d:#8a4d1f; --success:#3f7d4f; --danger:#b0402f;
+  --line:#d3b989; --card-line:#d8c093; --lip:#c9ad7c; --dash:#c2a572;
+  --shadow:rgba(60,40,20,.20); --shadow-sm:rgba(60,40,20,.14); --ring:#e6d3ae; --ring-soft:rgba(169,60,44,.22);
+  --bar-bg:rgba(251,243,223,.95); --bar-line:#cdb27f; --dock-bg:#fbf3df;
+  --tab-bg:rgba(251,243,223,.88); --tab-line:#cdb27f; --tab-text:#7d674b;
+  --tab-on-bg:linear-gradient(180deg,#2b4f51 0%,#1d383a 100%); --tab-on-text:#f7ecd2; --tab-on-line:#b8924e;
+  --tab-on-lip:#122426;
+  --pri-bg:linear-gradient(180deg,#bb4936 0%,#a13324 100%); --pri-lip:#78251a; --pri-line:#e0b97e;
+  --picked-bg:linear-gradient(180deg,#fdf6e6 0%,#f7e8c8 100%);
+  --coin-soft:#f3dfb2; --coin-ink:#7a4c10;
+  --hint-bg:#f5e9cd; --sea-bg:linear-gradient(160deg,#dfe6dc 0%,#f1e6c9 55%,#e9d7b0 100%);
+  --panel-line:#cbb182; --cell-bg:rgba(251,243,223,.92);
+  --ava-bg:linear-gradient(150deg,#c4584a,#a93c2c);
+  --ship-hull:#754626; --ship-deck:#c19455; --ship-line:#35200f; --ship-mast:#3a2412; --ship-sail:#f3e4c4; --ship-sail-line:#8a6a3e; --ship-flag:#b0402f; --ship-slot:#e9d3a2;
+  --c-prod:#3f7d4f; --c-prod-s:#e4efdf; --c-small:#a93c2c; --c-small-s:#f3ddd2; --c-large:#c9983a; --c-large-s:#f6e8c6;
+}
+
+#app{background:var(--bg);}
+#app::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:0;}
+#app.t-cat::before{
+  background-image:radial-gradient(rgba(255,150,170,.20) 1.5px, transparent 1.6px);
+  background-size:16px 16px;
+}
+#app.t-cat::after{
+  content:'';position:absolute;width:270px;height:270px;right:-90px;top:-100px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,255,.75) 0%,rgba(255,255,255,0) 68%);pointer-events:none;z-index:0;
+}
+#app.t-classic::before{
+  background-image:radial-gradient(rgba(120,86,40,.12) 1px, transparent 1.1px);
+  background-size:5px 5px;
+}
+.page-frame{display:none;}
+.t-classic .page-frame{display:block;position:absolute;inset:4px;border:2px solid #1d383a;border-radius:16px;pointer-events:none;z-index:1;}
+.t-classic .page-frame::after{content:'';position:absolute;inset:3px;border:1px solid rgba(176,106,51,.6);border-radius:11px;}
+/* ---------- 花边装饰层 ---------- */
+.lace-top{flex:none;height:15px;position:relative;z-index:6;overflow:hidden;}
+.lace-top svg{width:375px;height:15px;display:block;}
+.deco-layer{position:absolute;inset:0;pointer-events:none;z-index:1;}
+.deco-layer svg{width:375px;height:812px;display:block;}
+
+/* ============================================================ 顶栏 */
+.topbar{position:relative;height:54px;padding:6px 12px 0;display:flex;align-items:flex-start;justify-content:space-between;z-index:5;flex:none;}
+.tb-left{display:flex;align-items:center;gap:6px;height:38px;padding:0 10px 0 4px;border-radius:20px;background:var(--bar-bg);border:1.5px solid var(--bar-line);box-shadow:0 2px 0 var(--lip),0 3px 8px var(--shadow-sm);}
+.ava{width:30px;height:30px;border-radius:50%;overflow:hidden;flex:none;display:block;background:var(--ava-bg);border:2px solid #fff;box-shadow:0 0 0 1.5px var(--ring),0 1px 3px var(--shadow);}
+.ava img{width:100%;height:100%;object-fit:cover;display:block;}
+.t-classic .ava{padding:1.5px;border:1.5px solid #7a5528;background:linear-gradient(140deg,#e0bb77 0%,#8e652f 48%,#cda35c 100%);box-shadow:0 0 0 1px #4a3219,0 2px 4px rgba(40,24,8,.35);}
+.t-classic .ava img{border-radius:50%;border:1px solid #5a3d1d;}
+.t-classic .who .sb{font-size:7.5px;letter-spacing:0;}
+.who .nm{display:flex;align-items:center;gap:3px;font-size:11.5px;font-weight:800;line-height:1.15;white-space:nowrap;}
+.who .sb{margin-top:2px;font-size:8.5px;color:var(--muted);line-height:1;white-space:nowrap;letter-spacing:.2px;}
+.crown{width:11px;height:11px;color:var(--accent-d);}
+.mascot{position:absolute;left:50%;top:-2px;transform:translateX(-50%);width:56px;height:56px;border-radius:50%;overflow:hidden;background:var(--surface);border:2.5px solid var(--surface);box-shadow:0 0 0 1.5px var(--bar-line),0 3px 0 var(--lip),0 5px 10px var(--shadow);z-index:6;}
+.t-classic .mascot{box-shadow:0 0 0 2px #1d383a,0 3px 8px var(--shadow);border-color:#f7ecd2;}
+.mascot img{width:100%;height:100%;object-fit:cover;}
+.tb-right{display:flex;align-items:center;gap:5px;height:38px;}
+.chip{display:inline-flex;align-items:center;gap:3px;height:30px;padding:0 8px;border-radius:15px;background:var(--bar-bg);border:1.5px solid var(--bar-line);box-shadow:0 2px 0 var(--lip);font-size:11px;font-weight:800;color:var(--text);}
+.chip svg{width:13px;height:13px;}
+.chip.coin{color:var(--coin-ink);}
+.chip.timer{font-variant-numeric:tabular-nums;}
+.chip.timer svg{color:var(--muted);}
+.chip.menu{width:32px;justify-content:center;padding:0;color:var(--text);}
+
+/* ============================================================ 四页签 */
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:3px 12px 0;height:71px;position:relative;z-index:4;flex:none;}
+.tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:64px;border-radius:16px;background:var(--tab-bg);border:1.5px solid var(--tab-line);box-shadow:0 2px 0 var(--lip),0 4px 8px var(--shadow-sm);color:var(--tab-text);font-family:var(--font-body);}
+.tab .art{width:36px;height:36px;border-radius:11px;overflow:hidden;border:2px solid var(--surface);box-shadow:0 1px 3px var(--shadow);flex:none;}
+.tab .art img{width:100%;height:100%;object-fit:cover;}
+.tab .nm{font-size:11px;font-weight:800;letter-spacing:.6px;line-height:1;}
+.tab.on{background:var(--tab-on-bg);color:var(--tab-on-text);border-color:var(--tab-on-line);box-shadow:0 3px 0 var(--tab-on-lip),0 6px 12px var(--shadow);transform:translateY(-2px);}
+.tab.on .art{border-color:rgba(255,255,255,.92);}
+.tab .reddot{position:absolute;top:5px;right:6px;width:7px;height:7px;border-radius:50%;background:#FF6B7F;border:1.5px solid var(--surface);}
+
+/* ============================================================ 内容区 */
+.content{flex:1;min-height:0;padding:8px 12px 8px;display:flex;flex-direction:column;gap:6px;position:relative;z-index:3;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+.content::-webkit-scrollbar{display:none;}
+.content > *{flex-shrink:0;}
+.sec-head{display:flex;align-items:center;gap:6px;height:24px;flex:none;}
+.sec-ic{width:26px;height:26px;border-radius:9px;overflow:hidden;border:1.5px solid var(--surface);box-shadow:0 1px 3px var(--shadow);flex:none;}
+.sec-ic img{width:100%;height:100%;object-fit:cover;}
+.sec-title{font-family:var(--font-display);font-size:15px;font-weight:700;letter-spacing:.4px;line-height:1;white-space:nowrap;}
+.t-classic .sec-title{letter-spacing:1px;}
+.grow{flex:1;}
+.pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:10px;background:var(--surface2);border:1px solid var(--line);font-size:9px;font-weight:700;color:var(--muted);white-space:nowrap;}
+.pill.pri{background:var(--picked-bg);border-color:var(--primary);color:var(--primary-d);}
+.mini-tip{font-size:8.5px;color:var(--muted);white-space:nowrap;}
+.card{background:var(--surface);border:1.5px solid var(--card-line);border-radius:var(--r-card);box-shadow:0 2px 0 var(--lip),0 4px 8px var(--shadow-sm);}
+
+/* ---------------- 玩家页签 ---------------- */
+.roles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex:none;}
+.rc{position:relative;min-height:128px;border-radius:14px;background:var(--surface);border:1.5px solid var(--card-line);box-shadow:0 2px 0 var(--lip),0 4px 8px var(--shadow-sm);display:flex;flex-direction:column;align-items:center;padding:7px 4px 6px;gap:3px;}
+.rc .art{width:44px;height:44px;border-radius:50%;overflow:hidden;border:2px solid var(--surface);box-shadow:0 0 0 1.5px var(--ring),0 2px 4px var(--shadow);flex:none;}
+.rc .art img{width:100%;height:100%;object-fit:cover;}
+.rc .nm{font-size:10.5px;font-weight:800;letter-spacing:.2px;line-height:1;white-space:nowrap;}
+.rc .rdesc{font-size:7.6px;line-height:1.36;color:var(--muted);text-align:center;padding:1px 1px 0;letter-spacing:.05px;flex:1;}
+.rc .foot{display:flex;align-items:center;justify-content:center;height:17px;gap:3px;}
+.coin-pill{display:inline-flex;align-items:center;gap:1px;height:16px;padding:0 5px 0 2px;border-radius:8px;background:var(--coin-soft);font-size:9.5px;font-weight:800;color:var(--coin-ink);line-height:1;}
+.coin-pill svg{width:12px;height:12px;}
+.state{font-size:8.5px;font-weight:700;color:var(--muted);background:var(--surface2);border-radius:8px;padding:2px 5px;line-height:1;}
+.rc.taken{opacity:.66;}
+.rc.taken .art img{filter:grayscale(.6);}
+.rc.picked{border:2px solid var(--primary);background:var(--picked-bg);box-shadow:0 2px 0 var(--lip),0 0 0 3px var(--ring-soft);}
+.rc .badge{position:absolute;top:-6px;right:-3px;height:17px;padding:0 6px;display:flex;align-items:center;border-radius:9px;background:var(--primary);color:#fff;font-size:8.5px;font-weight:800;border:1.5px solid var(--surface);box-shadow:0 1px 3px var(--shadow);z-index:2;}
+.t-classic .rc .badge{background:var(--primary);border-color:#f7ecd2;}
+.rc.tip{background:var(--surface2);border-style:dashed;justify-content:center;gap:3px;color:var(--muted);text-align:center;}
+.rc.tip svg{width:26px;height:26px;}
+.rc.tip b{font-size:9.5px;color:var(--accent-d);line-height:1.1;}
+.rc.tip span{font-size:8px;line-height:1.2;}
+
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;flex:none;}
+.pc{position:relative;border-radius:16px;background:var(--surface);border:1.5px solid var(--card-line);box-shadow:0 2px 0 var(--lip),0 4px 8px var(--shadow-sm);padding:8px 9px;display:flex;flex-direction:column;gap:6px;}
+.pc.me{border:2px solid var(--primary);background:var(--picked-bg);box-shadow:0 2px 0 var(--lip),0 0 0 3px var(--ring-soft);}
+.pc .top{display:flex;align-items:center;gap:7px;}
+.pc .ava{width:34px;height:34px;font-size:13.5px;}
+.pc .who2{min-width:0;display:flex;flex-direction:column;gap:2px;}
+.pc .nmrow{display:flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;line-height:1.1;white-space:nowrap;}
+.t-me{display:inline-flex;align-items:center;height:15px;padding:0 5px;border-radius:8px;background:var(--primary);color:#fff;font-size:8px;font-weight:800;}
+.t-gov{display:inline-flex;align-items:center;gap:1px;height:15px;padding:0 5px 0 2px;border-radius:8px;background:var(--coin-soft);color:var(--coin-ink);font-size:8px;font-weight:800;}
+.t-gov svg{width:9px;height:9px;}
+.pc .role-line{font-size:8.5px;color:var(--muted);line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pc .stats{display:flex;gap:4px;}
+.stat{flex:1;display:flex;align-items:center;justify-content:center;gap:3px;height:22px;border-radius:8px;background:var(--surface2);font-size:9.5px;font-weight:800;color:var(--text);white-space:nowrap;}
+.stat svg{width:11px;height:11px;}
+.stat.coin{color:var(--coin-ink);background:var(--coin-soft);}
+.pc .row3{display:flex;gap:4px;}
+.mini{flex:1;text-align:center;background:var(--surface2);border-radius:7px;padding:3px 0 3px;line-height:1.25;font-size:8px;color:var(--muted);white-space:nowrap;}
+.mini b{display:block;font-size:10px;font-weight:800;color:var(--text);}
+.hint-bar{display:flex;align-items:center;gap:6px;min-height:30px;padding:5px 9px;border-radius:12px;background:var(--hint-bg);border:1px dashed var(--dash);font-size:9px;line-height:1.4;color:var(--muted);flex:none;}
+.hint-bar svg{width:14px;height:14px;flex:none;color:var(--accent-d);}
+.hint-bar b{color:var(--accent-d);}
+
+/* ---------------- 庄园/岛屿页签 ---------------- */
+.island-panel{position:relative;border-radius:18px;padding:10px;background:var(--sea-bg);border:1.5px solid var(--panel-line);box-shadow:0 2px 0 var(--lip),0 4px 10px var(--shadow-sm);overflow:hidden;flex:none;}
+.island-panel::before{content:'';position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.55) 2px, transparent 2.4px);background-size:22px 22px;opacity:.5;pointer-events:none;}
+.island-panel::after{content:'';position:absolute;right:-30px;top:-40px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.65),rgba(255,255,255,0) 70%);pointer-events:none;}
+.isl-grid{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}
+.cell{position:relative;height:66px;border-radius:12px;background:var(--cell-bg);border:1.5px solid var(--card-line);box-shadow:0 1.5px 0 var(--lip);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;}
+.cell img{width:38px;height:38px;border-radius:10px;object-fit:cover;border:1.5px solid var(--surface);box-shadow:0 1px 2px var(--shadow-sm);}
+.cell .cn{font-size:8.5px;font-weight:700;color:var(--muted);line-height:1;}
+.cell .wk{position:absolute;top:-4px;right:-3px;width:16px;height:16px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;border:1.5px solid var(--surface);box-shadow:0 1px 2px var(--shadow);}
+.cell .wk svg{width:9px;height:9px;}
+.cell.empty{background:transparent;border:1.5px dashed var(--dash);box-shadow:none;}
+.cell.empty .plus{font-size:17px;line-height:1;color:var(--dash);font-weight:700;margin-top:-2px;}
+.cell.empty .cn{color:var(--dash);}
+.town-head .mini-ic{width:14px;height:14px;color:var(--accent-d);}
+.tgrid{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-flow:row dense;gap:6px;flex:none;}
+.tcell{position:relative;height:62px;border-radius:12px;background:var(--surface);border:1.5px solid var(--card-line);box-shadow:0 1.5px 0 var(--lip);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;}
+.tcell img{width:32px;height:32px;border-radius:9px;object-fit:cover;border:1.5px solid var(--surface);box-shadow:0 1px 2px var(--shadow-sm);}
+.tcell .tn{font-size:8.5px;font-weight:700;color:var(--text);line-height:1;white-space:nowrap;}
+.tcell.big{grid-column:span 2;border-color:var(--primary);background:var(--picked-bg);}
+.tcell.big img{width:34px;height:34px;}
+.tcell.big .tl{position:absolute;left:5px;top:4px;font-size:7px;font-weight:800;color:var(--primary-d);letter-spacing:.2px;}
+.tcell.big .wk{position:absolute;top:-4px;right:-3px;width:16px;height:16px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;border:1.5px solid var(--surface);}
+.tcell.big .wk svg{width:9px;height:9px;}
+.tcell.empty{background:transparent;border:1.5px dashed var(--dash);box-shadow:none;}
+.tcell.empty .plus{font-size:15px;line-height:1;color:var(--dash);font-weight:700;}
+.tcell.empty .tn{color:var(--dash);}
+.tip-line{font-size:8.5px;color:var(--muted);text-align:center;line-height:1.4;padding-top:1px;}
+
+/* ---------------- 店铺/城市页签 ---------------- */
+.city-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex:none;}
+.bc{position:relative;height:78px;border-radius:13px;background:var(--surface);border:1.5px solid var(--card-line);box-shadow:0 2px 0 var(--lip),0 3px 6px var(--shadow-sm);display:flex;flex-direction:column;align-items:center;padding:6px 2px 4px;gap:2px;overflow:hidden;}
+.bc .catbar{position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--catc);}
+.bc.production{--catc:var(--c-prod);} .bc.small_violet{--catc:var(--c-small);} .bc.large_violet{--catc:var(--c-large);}
+.bc img{width:38px;height:38px;border-radius:10px;object-fit:cover;border:1.5px solid var(--surface);box-shadow:0 1px 2px var(--shadow-sm);flex:none;}
+.bc .bn{font-size:9.5px;font-weight:800;line-height:1;white-space:nowrap;letter-spacing:-.2px;}
+.bc .bf{display:flex;align-items:center;gap:2px;height:13px;font-size:8.5px;color:var(--muted);line-height:1;}
+.bc .bf b{font-size:9.5px;color:var(--text);font-weight:800;}
+.bc .own{position:absolute;top:0;right:0;height:15px;display:flex;align-items:center;padding:0 5px;border-bottom-left-radius:8px;background:var(--primary);color:#fff;font-size:7.5px;font-weight:800;letter-spacing:.2px;}
+.bc.owned{border-color:var(--primary);background:var(--picked-bg);}
+.bc.sold{filter:grayscale(.72);opacity:.58;}
+.bc.sold .bf b{color:var(--danger);}
+.bc.info{background:var(--surface2);border-style:dashed;justify-content:center;gap:3px;color:var(--muted);text-align:center;}
+.bc.info .ci-ic{width:26px;height:26px;border-radius:8px;overflow:hidden;border:1.5px solid var(--surface);}
+.bc.info .ci-ic img{width:100%;height:100%;border:0;box-shadow:none;border-radius:0;object-fit:cover;}
+.bc.info b{font-size:10px;color:var(--text);line-height:1;}
+.bc.info span{font-size:8px;line-height:1.15;}
+
+/* ---------------- 甜品/货物页签 ---------------- */
+.sup-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;flex:none;}
+.sc{height:62px;border-radius:12px;background:var(--surface);border:1.5px solid var(--card-line);box-shadow:0 2px 0 var(--lip);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding-top:2px;}
+.sc img{width:28px;height:28px;border-radius:8px;object-fit:cover;border:1.5px solid var(--surface);box-shadow:0 1px 2px var(--shadow-sm);}
+.sc .sn{font-size:8.5px;font-weight:700;color:var(--muted);line-height:1;margin-top:1px;}
+.sc .sx{font-size:10.5px;font-weight:800;color:var(--text);line-height:1;}
+.mrow{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;flex:none;}
+.mg{height:68px;border-radius:12px;background:var(--surface);border:1.5px solid var(--card-line);box-shadow:0 2px 0 var(--lip);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;position:relative;}
+.mg img{width:32px;height:32px;border-radius:9px;object-fit:cover;border:1.5px solid var(--surface);box-shadow:0 1px 2px var(--shadow-sm);}
+.mg .mg-n{font-size:8.5px;font-weight:700;color:var(--muted);line-height:1;}
+.mg .mg-x{position:absolute;right:4px;top:4px;min-width:18px;height:16px;padding:0 4px;border-radius:8px;background:var(--primary);color:#fff;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--surface);}
+.mg.zero{opacity:.52;}
+.mg.zero .mg-x{background:var(--muted);}
+/* ---------------- 橱窗 / 货船 场景大图 ---------------- */
+.win-card,.ship-card{position:relative;border-radius:16px;overflow:hidden;border:1.5px solid var(--card-line);box-shadow:0 2px 0 var(--lip),0 4px 10px var(--shadow-sm);background:var(--surface);flex:none;isolation:isolate;}
+.win-card{height:172px;}
+.ship-card{height:128px;}
+.win-card .scene,.ship-card .scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:0;}
+.win-slots{position:absolute;display:flex;align-items:center;justify-content:center;gap:8px;z-index:2;}
+.win-slots.s-cat{left:15%;right:15%;top:26.5%;height:34%;}
+.win-slots.s-classic{left:27%;right:24%;top:63.5%;height:23.5%;}
+.win-slot{flex:1;max-width:58px;height:100%;border-radius:10px;overflow:hidden;background:rgba(255,253,249,.88);border:1.5px solid rgba(255,255,255,.95);box-shadow:0 2px 5px rgba(120,80,50,.28);display:grid;place-items:center;}
+.win-slot img{width:86%;height:86%;object-fit:cover;border-radius:8px;}
+.win-slot.empty{background:rgba(255,253,249,.42);border:1.5px dashed rgba(184,132,102,.75);box-shadow:none;color:rgba(184,132,102,.85);font-size:18px;font-weight:700;line-height:1;}
+.t-classic .win-slot{background:rgba(248,238,214,.92);border-color:#e9d5ac;box-shadow:0 2px 4px rgba(40,24,8,.35);}
+.t-classic .win-slot img{border-radius:6px;}
+.t-classic .win-slot.empty{background:rgba(248,238,214,.4);border:1.5px dashed rgba(110,78,40,.7);color:rgba(110,78,40,.75);}
+.ship-list{display:flex;flex-direction:column;gap:7px;flex:none;}
+.sh-head{position:absolute;left:9px;top:7px;display:inline-flex;align-items:center;gap:4px;height:21px;padding:0 9px 0 8px;border-radius:11px;background:rgba(255,253,249,.92);border:1px solid rgba(255,255,255,.95);box-shadow:0 1px 3px rgba(120,80,50,.2);font-size:9.5px;font-weight:800;color:var(--text);z-index:2;white-space:nowrap;}
+.sh-head .shno{color:var(--accent-d);}
+.sh-head .sh-tag{font-weight:700;color:var(--muted);}
+.sh-head .sh-c{margin-left:1px;font-weight:800;font-variant-numeric:tabular-nums;}
+.t-classic .sh-head{background:rgba(251,243,223,.94);border-color:#cdb27f;box-shadow:0 1px 2px rgba(40,24,8,.3);}
+.sh-slots{position:absolute;display:flex;align-items:center;justify-content:center;gap:4px;z-index:2;}
+.sh-slots.s-cat{left:18%;right:14%;top:56.5%;height:25%;}
+.sh-slots.s-classic{left:24%;right:20%;top:75%;height:21.5%;}
+.sh-slot{height:100%;aspect-ratio:1 / 1;border-radius:6px;overflow:hidden;background:#f8e8cf;border:1.4px solid #fff;box-shadow:0 1px 2px rgba(60,40,20,.35);flex:0 0 auto;display:grid;place-items:center;}
+.sh-slot img{width:100%;height:100%;object-fit:cover;}
+.sh-slot.empty{background:rgba(255,253,249,.34);border:1.3px dashed rgba(122,82,52,.75);box-shadow:none;}
+.t-classic .sh-slot{background:#f6ead0;border-color:#f6ead0;box-shadow:0 1px 1px rgba(20,10,0,.45);}
+.t-classic .sh-slot.empty{background:rgba(255,244,220,.22);border:1.3px dashed rgba(246,234,208,.85);}
+.price{border-radius:14px;background:var(--surface);border:1.5px solid var(--card-line);box-shadow:0 2px 0 var(--lip),0 3px 6px var(--shadow-sm);overflow:hidden;flex:none;}
+.pr{display:grid;grid-template-columns:1.25fr 0.7fr 0.7fr 1fr;align-items:center;height:27px;padding:0 9px;gap:4px;border-top:1px dashed var(--line);font-size:9.5px;}
+.pr.head{height:22px;border-top:0;background:var(--surface2);font-size:8.5px;font-weight:800;color:var(--muted);letter-spacing:.3px;}
+.pr .pg{display:flex;align-items:center;gap:5px;font-weight:700;white-space:nowrap;}
+.pr .pg img{width:20px;height:20px;border-radius:6px;object-fit:cover;border:1.5px solid var(--surface);box-shadow:0 1px 2px var(--shadow-sm);}
+.pr .num{display:flex;align-items:center;gap:2px;font-weight:800;font-variant-numeric:tabular-nums;}
+.pr .num svg{width:11px;height:11px;}
+.pr .num.mut{color:var(--muted);font-weight:700;}
+.pr .sell{display:inline-flex;align-items:center;gap:2px;height:18px;padding:0 6px 0 3px;border-radius:9px;background:var(--coin-soft);color:var(--coin-ink);font-size:9.5px;font-weight:800;justify-self:start;}
+.pr .sell svg{width:11px;height:11px;}
+.pr .sell.zero{background:var(--surface2);color:var(--muted);}
+.pr .pg .sub{font-weight:600;color:var(--muted);font-size:8.5px;}
+
+/* ============================================================ 底部行动条 */
+.dock{flex:none;height:64px;margin:0 12px 8px;padding:0 9px;border-radius:22px;background:var(--dock-bg);border:1.5px solid var(--bar-line);box-shadow:0 3px 0 var(--lip),0 6px 14px var(--shadow);display:flex;align-items:center;position:relative;z-index:4;}
+.t-classic .dock{border-color:#1d383a;box-shadow:0 0 0 1px #b8924e inset,0 3px 10px var(--shadow);}
+.side{width:44px;display:flex;flex-direction:column;align-items:center;gap:2px;flex:none;}
+.rbtn{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--surface2);border:1.5px solid var(--line);box-shadow:0 1.5px 0 var(--lip);color:var(--text);}
+.rbtn svg{width:17px;height:17px;}
+.cap{font-size:8px;color:var(--muted);letter-spacing:.2px;line-height:1;white-space:nowrap;}
+.primary{flex:1;margin:0 8px;height:46px;border-radius:23px;background:var(--pri-bg);color:var(--on-primary);border:1.5px solid var(--pri-line);box-shadow:0 3px 0 var(--pri-lip),0 5px 10px var(--shadow);display:flex;align-items:center;justify-content:center;gap:6px;font-family:var(--font-display);font-size:15.5px;font-weight:700;letter-spacing:1px;}
+.primary svg{width:17px;height:17px;flex:none;}
+.t-classic .primary{letter-spacing:2px;font-weight:700;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data.js"></script>
+<script>
+(function(){
+  var q = new URLSearchParams(location.search);
+  var theme = q.get('theme') === 'classic' ? 'classic' : 'cat';
+  var screen = q.get('screen') || 'players';
+  var D = window.ISLAND_UI_DATA[theme];
+  var T = theme === 'cat' ? 'cat' : 'classic';
+
+  /* ------------------------------------------------------------ 图标 */
+  var IC = {
+    coin:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.3" fill="#F8CE5B" stroke="#D89A2B" stroke-width="2"/><circle cx="12" cy="12" r="6.1" fill="none" stroke="#EDB645" stroke-width="1.2"/><path d="M12 8.1l1.2 2.5 2.75.4-2 1.95.47 2.75L12 14.4l-2.42 1.3.47-2.75-2-1.95 2.75-.4z" fill="#FFF6D6"/></svg>',
+    clock:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7.2v5.3l3.5 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    menu:'<svg viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18.5" cy="12" r="2"/></g></svg>',
+    crown:'<svg viewBox="0 0 24 24"><path d="M3.5 17.5L2.4 8.2l5.3 4.1L12 4.6l4.3 7.7 5.3-4.1-1.1 9.3z" fill="currentColor"/><rect x="3.5" y="18.6" width="17" height="2.6" rx="1.3" fill="currentColor"/></svg>',
+    star:'<svg viewBox="0 0 24 24"><path d="M12 3.2l2.7 5.6 6.1.85-4.45 4.25 1.1 6.1L12 17l-5.45 3 1.1-6.1L3.2 9.65l6.1-.85z" fill="currentColor"/></svg>',
+    worker:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8.2" r="4.2" fill="currentColor"/><path d="M4.2 20.2c.9-4.2 3.9-6.5 7.8-6.5s6.9 2.3 7.8 6.5z" fill="currentColor"/></svg>',
+    gear:'<svg viewBox="0 0 24 24"><path d="M12 8.7a3.3 3.3 0 100 6.6 3.3 3.3 0 000-6.6zm8.2 4.6l-1.8-.5c0-.3.05-.55.05-.8s-.02-.5-.05-.8l1.8-.5-.9-2.2-1.8.55c-.35-.45-.75-.85-1.2-1.2l.55-1.8-2.2-.9-.5 1.8c-.3-.05-.55-.05-.8-.05s-.5.02-.8.05l-.5-1.8-2.2.9.55 1.8c-.45.35-.85.75-1.2 1.2l-1.8-.55-.9 2.2 1.8.5c-.03.3-.05.55-.05.8s.02.5.05.8l-1.8.5.9 2.2 1.8-.55c.35.45.75.85 1.2 1.2l-.55 1.8 2.2.9.5-1.8c.3.05.55.05.8.05s.5-.02.8-.05l.5 1.8 2.2-.9-.55-1.8c.45-.35.85-.75 1.2-1.2l1.8.55z" fill="currentColor"/></svg>',
+    book:'<svg viewBox="0 0 24 24"><path d="M5 5.2A1.7 1.7 0 016.7 3.5H19v14.2H6.7A1.7 1.7 0 005 19.4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 19.4a1.7 1.7 0 011.7-1.7H19v2.8H6.7A1.7 1.7 0 015 19.4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 8h6.5M9 11.2h4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    log:'<svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 8.2h7M8.5 12h7M8.5 15.8h4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+    info:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.3" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M12 10.8v5.4" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.35" fill="currentColor"/></svg>',
+    check:'<svg viewBox="0 0 24 24"><path d="M4.5 12.6l5 5L19.5 6.8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    ship:'<svg viewBox="0 0 24 24"><path d="M3.6 15.2h16.8l-2.4 4.6H6z" fill="currentColor"/><path d="M11.2 3.6v10.2H6.5zM13 6.4v7.4h4.6z" fill="currentColor"/></svg>',
+    town:'<svg viewBox="0 0 24 24"><path d="M3 20V11l4-3 4 3v9H3zm9 0V6.5l4.5-3 4.5 3V20h-9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6.4 14h1.6M6.6 17h1.2M15.4 10.5h2.2M15.4 14h2.2M15.4 17.2h2.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'
+  };
+
+  function art(group, name){ return '../../assets/art/' + theme + '/' + group + '/' + name + '.jpg'; }
+  function ic(name, cls){ return '<span class="' + (cls||'') + '">' + IC[name] + '</span>'; }
+  function svgInline(name, style){ return (IC[name]||'').replace('<svg ', '<svg style="' + (style||'') + '" '); }
+
+  /* ------------------------------------------------------------ 设计稿数据（同一局面：第 3 圈 · 选角阶段 · 4 人） */
+  var NAMES = theme === 'classic'
+    ? { me:'唐·布丁', captain:'卡洛斯船长', trader:'埃尔南商人', artisan:'迭戈建筑师' }
+    : { me:'布丁店长', captain:'布丁船长', trader:'奶油商人', artisan:'方糖建筑师' };
+  var PLAYERS = [
+    { me:true,  gov:true,  key:'me',      ava:'avatar_me',       role:'已选 管家猫 · 待确认', coin:7, vp:'12', island:8, city:8, workers:6 },
+    { me:false, gov:false, key:'captain', ava:'avatar_captain',  role:'已选 船长猫',        coin:6, vp:'?',  island:7, city:6, workers:5 },
+    { me:false, gov:false, key:'trader',  ava:'avatar_merchant', role:'已选 叫卖猫',        coin:5, vp:'?',  island:9, city:5, workers:7 },
+    { me:false, gov:false, key:'artisan', ava:'avatar_artisan',  role:'已选 建筑猫',        coin:4, vp:'?',  island:6, city:4, workers:4 }
+  ];
+  /* 角色卡状态：picked=我已选待确认；taken=被他人选走；free=可选（带卡上金币） */
+  var ROLE_STATE = {
+    role_settler:{ s:'free', coins:2 },
+    role_mayor:{ s:'picked', coins:0 },
+    role_builder:{ s:'free', coins:1 },
+    role_craftsman:{ s:'free', coins:0 },
+    role_trader:{ s:'taken', by:NAMES.trader, coins:3 },
+    role_captain:{ s:'taken', by:NAMES.captain, coins:0 },
+    role_prospector:{ s:'free', coins:1 }
+  };
+  var ISLAND_CELLS = [
+    ['plant_corn',1],['plant_corn',1],['plant_corn',1],['plant_indigo',1],
+    ['plant_indigo',0],['plant_sugar',1],['plant_tobacco',0],['quarry',1],
+    [null,0],[null,0],[null,0],[null,0]
+  ];
+  var TOWN_CELLS = ['bld_small_sugar','bld_small_indigo','bld_coffee','bld_harbor','bld_city_hall','bld_office','bld_small_market',null,null,null,null];
+  var OWNED = { bld_small_sugar:1, bld_small_indigo:1, bld_coffee:1, bld_harbor:1, bld_office:1, bld_small_market:1, bld_city_hall:1 };
+  var SOLD = { bld_university:1, bld_fortress:1, bld_wharf:1 };
+  var SUPPLY = { good_corn:10, good_indigo:8, good_sugar:7, good_tobacco:9, good_coffee:6 };
+  var MINE = { good_corn:2, good_indigo:1, good_sugar:0, good_tobacco:1, good_coffee:0 };
+  var TRADE = ['good_sugar','good_indigo','good_sugar',null];
+  var SHIPS = [
+    { no:'①', good:'good_indigo', n:3, cap:4 },
+    { no:'②', good:null, n:0, cap:5 },
+    { no:'③', good:'good_coffee', n:2, cap:6 }
+  ];
+  var PRICE_BASE = { good_corn:0, good_indigo:1, good_sugar:2, good_tobacco:3, good_coffee:4 };
+  var PRICE_BONUS = { good_corn:0, good_indigo:1, good_sugar:1, good_tobacco:0, good_coffee:0 };
+
+  function bld(id){ return D.buildings.filter(function(b){return b.id===id;})[0]; }
+  function role(id){ return D.roles.filter(function(r){return r.id===id;})[0]; }
+  function good(id){ return D.goods.filter(function(g){return g.id===id;})[0]; }
+  function tile(id){ return D.tiles.filter(function(t){return t.id===id;})[0]; }
+
+  /* ------------------------------------------------------------ 顶栏 + 页签 + 底栏 */
+  function topbar(){
+    return '<header class="topbar">'
+      + '<div class="tb-left">'
+      +   '<div class="ava"><img src="' + art('avatars','avatar_me') + '" alt=""></div>'
+      +   '<div class="who"><div class="nm">' + NAMES.me + ' '
+      +     '<span class="t-gov">' + svgInline('crown') + '值日总督</span></div>'
+      +     '<div class="sb">' + D.title + ' · 第 3 圈 · 选角</div></div>'
+      + '</div>'
+      + '<div class="mascot"><img src="' + art('misc','mascot') + '" alt=""></div>'
+      + '<div class="tb-right">'
+      +   '<span class="chip coin">' + svgInline('coin') + '<b>7</b></span>'
+      +   '<span class="chip timer">' + svgInline('clock') + '<b>1:59</b></span>'
+      +   '<span class="chip menu">' + svgInline('menu') + '</span>'
+      + '</div>'
+      + '</header>';
+  }
+  function tabs(active){
+    var list = [
+      ['players','tab_players','players'],
+      ['island','tab_island','island'],
+      ['city','tab_city','city'],
+      ['goods','tab_goods','goods']
+    ];
+    return '<nav class="tabs">' + list.map(function(t){
+      var on = t[0]===active;
+      return '<div class="tab' + (on?' on':'') + '">'
+        + '<span class="art"><img src="' + art('tabs', t[1]) + '" alt=""></span>'
+        + '<span class="nm">' + D.tabs[t[2]] + '</span>'
+        + (t[0]==='players' && !on ? '<span class="reddot"></span>' : '')
+        + '</div>';
+    }).join('') + '</nav>';
+  }
+  function dock(){
+    return '<footer class="dock">'
+      + '<div class="side"><div class="rbtn">' + IC.book + '</div><span class="cap">玩法速览</span></div>'
+      + '<div class="primary">' + svgInline('check') + '<span>' + D.ui.chooseRole + '</span></div>'
+      + '<div class="side"><div class="rbtn">' + IC.log + '</div><span class="cap">对局记录</span></div>'
+      + '</footer>';
+  }
+
+  /* ------------------------------------------------------------ ① 玩家页签 */
+  function screenPlayers(){
+    var rolesHtml = D.roles.map(function(r){
+      var st = ROLE_STATE[r.id] || { s:'free', coins:0 };
+      var rdesc = '<div class="rdesc">' + r.desc + '</div>';
+      if (st.s === 'picked') {
+        return '<div class="rc picked"><span class="badge">已选</span>'
+          + '<div class="art"><img src="' + art('roles', r.id) + '" alt=""></div>'
+          + '<div class="nm">' + r.label + '</div>'
+          + rdesc
+          + '<div class="foot"><span class="state" style="background:transparent;color:var(--primary-d)">待确认</span></div></div>';
+      }
+      if (st.s === 'taken') {
+        return '<div class="rc taken">'
+          + '<div class="art"><img src="' + art('roles', r.id) + '" alt=""></div>'
+          + '<div class="nm">' + r.label + '</div>'
+          + rdesc
+          + '<div class="foot"><span class="state">' + st.by + ' 已选</span></div></div>';
+      }
+      return '<div class="rc">'
+        + '<div class="art"><img src="' + art('roles', r.id) + '" alt=""></div>'
+        + '<div class="nm">' + r.label + '</div>'
+        + rdesc
+        + '<div class="foot"><span class="coin-pill">' + svgInline('coin') + st.coins + '</span></div></div>';
+    }).join('');
+    var tipCard = '<div class="rc tip">' + IC.coin + '<b>选角拿金币</b><span>每圈每人 1 次<br>金币随卡一并拿走</span></div>';
+
+    // 角色名映射（玩家卡副标题）
+    var roleNames = { '已选 管家猫 · 待确认':'管家猫', '已选 船长猫':'船长猫', '已选 叫卖猫':'叫卖猫', '已选 建筑猫':'建筑猫' };
+    if (theme === 'classic') {
+      roleNames = { '已选 管家猫 · 待确认':'市长', '已选 船长猫':'船长', '已选 叫卖猫':'商人', '已选 建筑猫':'建筑师' };
+    }
+    var playersHtml = PLAYERS.map(function(p){
+      var rn = roleNames[p.role] || p.role;
+      var pname = NAMES[p.key];
+      return '<div class="pc' + (p.me?' me':'') + '">'
+        + '<div class="top">'
+        +   '<div class="ava"><img src="' + art('avatars', p.ava) + '" alt=""></div>'
+        +   '<div class="who2"><div class="nmrow">' + pname
+        +     (p.me ? '<span class="t-me">你</span>' : '')
+        +     (p.gov ? '<span class="t-gov">' + svgInline('crown') + '总督</span>' : '')
+        +   '</div><div class="role-line">' + D.terms.role + ' · ' + rn + (p.me ? '（待确认）' : '') + '</div></div>'
+        + '</div>'
+        + '<div class="stats">'
+        +   '<span class="stat coin">' + svgInline('coin') + p.coin + '</span>'
+        +   '<span class="stat">' + svgInline('star') + p.vp + '</span>'
+        + '</div>'
+        + '<div class="row3">'
+        +   '<div class="mini">' + D.terms.island + '<b>' + p.island + '/12</b></div>'
+        +   '<div class="mini">' + D.terms.city + '<b>' + p.city + '/12</b></div>'
+        +   '<div class="mini">' + D.terms.colonist + '<b>' + p.workers + '</b></div>'
+        + '</div>'
+        + '</div>';
+    }).join('');
+
+    return '<main class="content">'
+      + '<div class="sec-head"><div class="sec-title">本圈' + D.terms.role + '</div><span class="pill pri">选角 1/3 · 第 3 圈</span><span class="grow"></span><span class="pill">' + D.tabs.players + ' 4 人</span></div>'
+      + '<div class="roles">' + rolesHtml + tipCard + '</div>'
+      + '<div class="sec-head"><div class="sec-title">同桌' + D.tabs.players + '</div><span class="pill">值日' + D.terms.governor + '：你</span><span class="grow"></span><span class="mini-tip">点卡片看 ' + D.terms.island + ' / ' + D.terms.city + '</span></div>'
+      + '<div class="pgrid">' + playersHtml + '</div>'
+      + '<div class="hint-bar">' + IC.info + '<span>先点一张职业卡选中，再按下方按钮确认 <b>「' + D.ui.chooseRole + '」</b>；卡上的金币会一并拿走。' + D.terms.vp + '只有本人可见，其他' + D.tabs.players + '显示 <b>?</b>。</span></div>'
+      + '</main>';
+  }
+
+  /* ------------------------------------------------------------ ② 庄园/岛屿页签 */
+  function screenIsland(){
+    var cells = ISLAND_CELLS.map(function(c){
+      if (!c[0]) {
+        return '<div class="cell empty"><span class="plus">+</span><span class="cn">空位</span></div>';
+      }
+      var t = tile(c[0]);
+      return '<div class="cell"><img src="' + art('tiles', c[0]) + '" alt="">'
+        + '<span class="cn">' + t.short + '</span>'
+        + (c[1] ? '<span class="wk">' + IC.worker + '</span>' : '')
+        + '</div>';
+    }).join('');
+
+    var townHtml = TOWN_CELLS.map(function(id){
+      if (!id) return '<div class="tcell empty"><span class="plus">+</span><span class="tn">空位</span></div>';
+      var b = bld(id);
+      if (b.spaces === 2) {
+        return '<div class="tcell big"><span class="tl">占 2 格</span><img src="' + art('buildings', id) + '" alt="">'
+          + '<span class="tn">' + b.short + '</span><span class="wk">' + IC.worker + '</span></div>';
+      }
+      return '<div class="tcell"><img src="' + art('buildings', id) + '" alt=""><span class="tn">' + b.short + '</span></div>';
+    }).join('');
+
+    return '<main class="content">'
+      + '<div class="sec-head"><div class="sec-ic"><img src="' + art('tabs','tab_island') + '" alt=""></div>'
+      +   '<div class="sec-title">我的' + D.terms.island + '</div><span class="pill">田块 8/12</span><span class="grow"></span>'
+      +   '<span class="pill pri">' + D.terms.colonist + ' 6</span></div>'
+      + '<div class="island-panel"><div class="isl-grid">' + cells + '</div></div>'
+      + '<div class="sec-head town-head"><span class="sec-ic" style="display:grid;place-items:center;background:var(--surface2)">' + IC.town + '</span>'
+      +   '<div class="sec-title">我的' + D.terms.city + '</div><span class="pill">' + D.terms.city + '格 8/12 · 空 4 格</span><span class="grow"></span>'
+      +   '<span class="mini-tip">已建 8 间</span></div>'
+      + '<div class="tgrid">' + townHtml + '</div>'
+      + '<div class="tip-line">点岛屿场景看明牌与牌堆 · 点' + D.terms.city + '格里的铺子看能力与造价</div>'
+      + '</main>';
+  }
+
+  /* ------------------------------------------------------------ ③ 店铺/城市页签 */
+  function screenCity(){
+    var cards = D.buildings.map(function(b){
+      var owned = !!OWNED[b.id];
+      var sold = !!SOLD[b.id];
+      var remain = owned ? 0 : (sold ? 0 : ((b.id.charCodeAt(b.id.length-1) + D.buildings.indexOf(b)) % 3) + 1);
+      var cls = 'bc ' + b.cat + (owned ? ' owned' : '') + (sold ? ' sold' : '');
+      var foot = sold ? '<b>售罄</b>' : (owned ? '<span>已拥有</span>' : '余量 <b>×' + remain + '</b>');
+      return '<div class="' + cls + '">'
+        + '<span class="catbar"></span>'
+        + (owned ? '<span class="own">已拥有</span>' : '')
+        + '<img src="' + art('buildings', b.id) + '" alt="">'
+        + '<div class="bn">' + b.short + '</div>'
+        + '<div class="bf">' + foot + '</div>'
+        + '</div>';
+    }).join('');
+    var infoTile = '<div class="bc info"><span class="ci-ic"><img src="' + art('tabs','tab_island') + '" alt=""></span>'
+      + '<b>我的' + D.terms.city + ' 8/12</b><span>已建 8 间 · 去「' + D.tabs.island + '」看</span></div>';
+    var legend = '<span><b>生产</b> · <b>小公共</b> · <b>大公共（占 2 格）</b></span>';
+    return '<main class="content">'
+      + '<div class="sec-head"><div class="sec-ic"><img src="' + art('tabs','tab_city') + '" alt=""></div>'
+      +   '<div class="sec-title">' + D.terms.building + ' · ' + D.terms.stock + '</div><span class="grow"></span>'
+      +   '<span class="pill pri">有货 20 / 23</span></div>'
+      + '<div class="hint-bar">' + IC.info + '<span>' + D.ui.stockHint + '；' + D.ui.stockLegend + '<br>左侧色条：' + legend + '</span></div>'
+      + '<div class="city-grid">' + cards + infoTile + '</div>'
+      + '</main>';
+  }
+
+  /* ------------------------------------------------------------ ④ 甜品/货物页签 */
+  function screenGoods(){
+    var sup = D.goods.map(function(g){
+      return '<div class="sc"><img src="' + art('goods', g.id) + '" alt=""><span class="sn">' + g.short + '</span><span class="sx">×' + SUPPLY[g.id] + '</span></div>';
+    }).join('');
+    var mine = D.goods.map(function(g){
+      var n = MINE[g.id];
+      return '<div class="mg' + (n ? '' : ' zero') + '"><span class="mg-x">×' + n + '</span>'
+        + '<img src="' + art('goods', g.id) + '" alt=""><span class="mg-n">' + g.short + '</span></div>';
+    }).join('');
+    var tradeSlots = TRADE.map(function(id){
+      if (!id) return '<div class="win-slot empty">+</div>';
+      return '<div class="win-slot"><img src="' + art('goods', id) + '" alt=""></div>';
+    }).join('');
+    var tradeCount = TRADE.filter(function(x){ return !!x; }).length;
+    var winCard = '<section class="win-card">'
+      + '<img class="scene" src="' + art('scenes','shop_window') + '" alt="">'
+      + '<div class="win-slots s-' + theme + '">' + tradeSlots + '</div>'
+      + '</section>';
+    var ships = SHIPS.map(function(s){
+      var g = s.good ? good(s.good) : null;
+      var slots = '';
+      for (var i = 0; i < s.cap; i++) {
+        if (i < s.n && g) slots += '<span class="sh-slot"><img src="' + art('goods', g.id) + '" alt=""></span>';
+        else slots += '<span class="sh-slot empty"></span>';
+      }
+      return '<section class="ship-card">'
+        + '<img class="scene" src="' + art('scenes','ship') + '" alt="">'
+        + '<div class="sh-head"><span class="shno">' + D.terms.cargoShip + ' ' + s.no + '</span><span class="sh-tag">' + (g ? g.short : '空船') + '</span><span class="sh-c">' + s.n + '/' + s.cap + '</span></div>'
+        + '<div class="sh-slots s-' + theme + '">' + slots + '</div>'
+        + '</section>';
+    }).join('');
+    var prices = '<div class="pr head"><span>今日行情</span><span>基价</span><span>加成</span><span>我的卖价</span></div>'
+      + D.goods.map(function(g){
+        var base = PRICE_BASE[g.id], bonus = PRICE_BONUS[g.id], sell = base + bonus;
+        return '<div class="pr">'
+          + '<span class="pg"><img src="' + art('goods', g.id) + '" alt="">' + g.label + '</span>'
+          + '<span class="num mut">' + svgInline('coin') + base + '</span>'
+          + '<span class="num mut">' + (bonus ? '+' + bonus : '—') + '</span>'
+          + '<span class="sell' + (sell ? '' : ' zero') + '">' + svgInline('coin') + (sell ? sell : '不可卖') + '</span>'
+          + '</div>';
+      }).join('');
+
+    return '<main class="content">'
+      + '<div class="sec-head"><div class="sec-title">' + D.terms.supply + '</div><span class="pill">5 种 · 共 40</span><span class="grow"></span><span class="mini-tip">公共储备 · 先到先得</span></div>'
+      + '<div class="sup-row">' + sup + '</div>'
+      + '<div class="sec-head"><div class="sec-title">我的' + D.terms.goods + '</div><span class="pill pri">' + D.terms.doubloon + ' 4 · ' + D.terms.vp + ' 2</span><span class="grow"></span><span class="mini-tip">卖 / 装船用</span></div>'
+      + '<div class="mrow">' + mine + '</div>'
+      + '<div class="sec-head"><div class="sec-title">' + D.terms.tradingHouse + '</div><span class="pill pri">' + tradeCount + ' / 4</span><span class="grow"></span><span class="mini-tip">满 4 份即收摊 · 卖货拿' + D.terms.doubloon + '</span></div>'
+      + winCard
+      + '<div class="sec-head"><div class="sec-title">' + D.terms.cargoShip + '</div><span class="pill">3 艘 · 载量 4 / 5 / 6</span><span class="grow"></span><span class="mini-tip">按载量装货 · 满船离港结算</span></div>'
+      + '<div class="ship-list">' + ships + '</div>'
+      + '<div class="price">' + prices + '</div>'
+      + '</main>';
+  }
+
+  /* ------------------------------------------------------------ 花边装饰层（页签背景） */
+  function flowerAt(x, y, s, petal, line, center, n){
+    var out = '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">';
+    n = n || 5;
+    for (var i = 0; i < n; i++) {
+      var a = (i * (360 / n) - 90) * Math.PI / 180;
+      out += '<ellipse cx="' + (Math.cos(a) * 3.3).toFixed(2) + '" cy="' + (Math.sin(a) * 3.3).toFixed(2) + '" rx="2.7" ry="3.05" fill="' + petal + '" stroke="' + line + '" stroke-width=".7"/>';
+    }
+    out += '<circle r="2.15" fill="' + center + '"/><circle cx="-.6" cy="-.6" r=".7" fill="#fff" opacity=".7"/></g>';
+    return out;
+  }
+  function catLaceSvg(){
+    var s = '<svg viewBox="0 0 375 15" xmlns="http://www.w3.org/2000/svg">'
+      + '<defs><linearGradient id="lgcat" x1="0" y1="0" x2="1" y2="0">'
+      + '<stop offset="0" stop-color="#FFE4EB"/><stop offset=".28" stop-color="#FFF2DC"/><stop offset=".55" stop-color="#E7F3FC"/><stop offset=".8" stop-color="#EAF5E4"/><stop offset="1" stop-color="#FFE6EC"/>'
+      + '</linearGradient></defs>';
+    var d = 'M0 0 H375 V10';
+    for (var x = 375; x > 0; x -= 12) d += ' q -6 6 -12 0';
+    d += ' Z';
+    s += '<path d="' + d + '" fill="url(#lgcat)"/>';
+    for (var sx = 6; sx < 375; sx += 12) s += '<circle cx="' + sx + '" cy="10.1" r=".95" fill="#fff" opacity=".85"/>';
+    var kinds = ['star','heart','flower','dot','sparkle','leaf','heart','flower','dot','star','heart','dot','flower','sparkle','leaf','heart'];
+    for (var i = 0; i < kinds.length; i++) {
+      var ix = 14 + i * 23.2, iy = 7.4, k = kinds[i];
+      if (k === 'star') s += '<g transform="translate(' + ix + ' ' + iy + ')"><path d="M0 -4.5 L1.3 -1.4 L4.6 -1 L2.1 1.3 L2.8 4.5 L0 2.8 L-2.8 4.5 L-2.1 1.3 L-4.6 -1 L-1.3 -1.4 Z" fill="#F7C65A" stroke="#E3A93F" stroke-width=".55" stroke-linejoin="round"/></g>';
+      else if (k === 'heart') s += '<g transform="translate(' + ix + ' ' + iy + ')"><path d="M0 3.9 C-4.5 .7 -4.5 -3.3 -1.9 -3.7 C-.7 -4 0 -2.9 0 -2.3 C0 -2.9 .7 -4 1.9 -3.7 C4.5 -3.3 4.5 .7 0 3.9 Z" fill="#FF9BAE" stroke="#F27F97" stroke-width=".45"/><circle cx="-1.4" cy="-1.8" r=".7" fill="#fff" opacity=".7"/></g>';
+      else if (k === 'flower') s += flowerAt(ix, iy, 0.88, '#FFF7F9', '#F3A6B7', '#F8C75C');
+      else if (k === 'sparkle') s += '<g transform="translate(' + ix + ' ' + iy + ')"><path d="M0 -4.3 L1.1 -1.1 L4.3 0 L1.1 1.1 L0 4.3 L-1.1 1.1 L-4.3 0 L-1.1 -1.1 Z" fill="#9CC3DD"/></g>';
+      else if (k === 'leaf') s += '<g transform="translate(' + ix + ' ' + iy + ')"><path d="M0 .4 C-1 -2.6 -3.5 -3 -4.4 -1.7 C-3.5 -.4 -1 .6 0 .4 Z" fill="#A6CE9B"/><path d="M0 .4 C1 -2.6 3.5 -3 4.4 -1.7 C3.5 -.4 1 .6 0 .4 Z" fill="#BCDBB1"/><path d="M0 -3.8 L0 1.4" stroke="#8DBB82" stroke-width=".7" stroke-linecap="round"/></g>';
+      else { var cols = ['#F7C65A','#9CC3DD','#A6CE9B','#FFB3C4']; s += '<g transform="translate(' + ix + ' ' + iy + ')"><circle r="2.4" fill="' + cols[i % cols.length] + '"/><circle cx="-.7" cy="-.7" r=".7" fill="#fff" opacity=".55"/></g>'; }
+    }
+    s += '</svg>';
+    return s;
+  }
+  function catSprigSvg(){
+    var g = '';
+    g += '<path d="M4 76 C10 60 22 48 40 40" fill="none" stroke="#B7D8AB" stroke-width="2.2" stroke-linecap="round"/>';
+    g += '<path d="M17 64 C8 58 8 47 16 44 C23 49 23 59 17 64 Z" fill="#C4E2B9" stroke="#9EC793" stroke-width=".8"/>';
+    g += '<path d="M30 53 C40 51 46 55 46 62 C38 64 31 60 30 53 Z" fill="#B2D8A6" stroke="#9EC793" stroke-width=".8"/>';
+    g += flowerAt(47, 33, 1.85, '#FFF4F7', '#F1A2B3', '#F8C75C');
+    g += flowerAt(24, 49, 1.3, '#FFEEF4', '#F1A2B3', '#F8C75C');
+    g += flowerAt(62, 50, 0.95, '#FFE4EC', '#F1A2B3', '#F8C75C');
+    g += '<circle cx="68" cy="24" r="2.2" fill="#FFD0DC"/><circle cx="12" cy="70" r="1.8" fill="#FFE3A8"/><circle cx="57" cy="68" r="1.6" fill="#CDE4F7"/>';
+    g += '<path d="M70 35 C66 32 66 28 68.5 27.5 C70 27.3 70.6 28.3 70.6 28.8 C70.6 28.3 71.2 27.3 72.7 27.5 C75.2 28 75.2 32 70 35 Z" fill="#FFB3C4"/>';
+    g += '<path d="M33 18 l1.2 2.6 2.8.3-2.1 2 .5 2.8-2.4-1.4-2.4 1.4.5-2.8-2.1-2 2.8-.3z" fill="#F7C65A" opacity=".9"/>';
+    return g;
+  }
+  function catDecoSvg(){
+    return '<svg viewBox="0 0 375 812" xmlns="http://www.w3.org/2000/svg">'
+      + '<defs><pattern id="catConfetti" width="58" height="58" patternUnits="userSpaceOnUse">'
+      +   '<path d="M11 14 C8 11.8 8 9 9.8 8.6 C10.8 8.4 11.4 9.2 11.4 9.6 C11.4 9.2 12 8.4 13 8.6 C14.8 9 14.8 11.8 11 14 Z" fill="#FFD3DE"/>'
+      +   '<path d="M40 38 l1.5 3.2 3.5.4-2.6 2.4.6 3.5-3-1.8-3 1.8.6-3.5-2.6-2.4 3.5-.4z" fill="#FFE8B8"/>'
+      +   '<circle cx="34" cy="10" r="1.5" fill="#FFD9E2"/><circle cx="12" cy="44" r="1.3" fill="#D8EBFA"/>'
+      +   '<path d="M48 14 l1 2.1 2.3.2-1.7 1.6.4 2.3-2-1.2-2 1.2.4-2.3-1.7-1.6 2.3-.2z" fill="#D6EFCF" opacity=".9"/>'
+      + '</pattern></defs>'
+      + '<rect width="375" height="812" fill="url(#catConfetti)" opacity=".8"/>'
+      + '<g opacity=".92"><g transform="translate(1 662)">' + catSprigSvg() + '</g>'
+      + '<g transform="translate(374 662) scale(-1 1)">' + catSprigSvg() + '</g></g>'
+      + '</svg>';
+  }
+  function classicLaceSvg(){
+    var s = '<svg viewBox="0 0 375 15" xmlns="http://www.w3.org/2000/svg">';
+    s += '<path d="M8 7.2 H367 M8 14 H367" stroke="#8a5d33" stroke-width=".7" opacity=".5"/>';
+    var kinds = ['diamond','rosette','ring','fleur','dot','rosette','diamond','ring','dot','fleur','rosette','diamond'];
+    for (var i = 0; i < kinds.length; i++) {
+      var ix = 18 + i * 30.8, iy = 10.6, k = kinds[i];
+      if (k === 'diamond') s += '<g transform="translate(' + ix + ' ' + iy + ')"><path d="M0 -3.4 L2.5 0 L0 3.4 L-2.5 0 Z" fill="#a93c2c" opacity=".78"/><circle r=".7" fill="#f5e9cd"/></g>';
+      else if (k === 'rosette') s += '<g transform="translate(' + ix + ' ' + iy + ')"><circle r="1.3" cx="1.8" fill="#b06a33" opacity=".62"/><circle r="1.3" cx="-1.8" fill="#b06a33" opacity=".62"/><circle r="1.3" cy="1.8" fill="#b06a33" opacity=".62"/><circle r="1.3" cy="-1.8" fill="#b06a33" opacity=".62"/><circle r="1.1" fill="#8a4d1f"/></g>';
+      else if (k === 'ring') s += '<g transform="translate(' + ix + ' ' + iy + ')"><circle r="2.7" fill="none" stroke="#8a5d33" stroke-width=".9"/><circle r=".9" fill="#8a5d33"/></g>';
+      else if (k === 'fleur') s += '<g transform="translate(' + ix + ' ' + iy + ') scale(.78)"><path d="M0 4 C-3.5 2 -4 -1.5 -2.2 -3 C-1 -4 0 -3 0 -1.6 C0 -3 1 -4 2.2 -3 C4 -1.5 3.5 2 0 4 Z" fill="#8a4d1f" opacity=".72"/><circle cx="-3.3" cy="2.6" r="1.1" fill="#b06a33" opacity=".7"/><circle cx="3.3" cy="2.6" r="1.1" fill="#b06a33" opacity=".7"/></g>';
+      else s += '<g transform="translate(' + ix + ' ' + iy + ')"><circle r="1.1" fill="#8a5d33" opacity=".6"/><circle cx="-3" r=".8" fill="#8a5d33" opacity=".45"/><circle cx="3" r=".8" fill="#8a5d33" opacity=".45"/></g>';
+      if (i < kinds.length - 1) s += '<circle cx="' + (ix + 15.4) + '" cy="' + iy + '" r=".8" fill="#8a5d33" opacity=".5"/>';
+    }
+    s += '</svg>';
+    return s;
+  }
+  function classicFlourishSvg(){
+    var g = '';
+    g += '<g fill="none" stroke="#7a5228" stroke-width="1.5" stroke-linecap="round" opacity=".72">'
+      +   '<path d="M4 74 C4 56 12 42 28 34"/>'
+      +   '<path d="M28 34 C40 28 50 34 49 43 C48 50 40 51 36 46 C33 42 37 38 41 41"/>'
+      +   '<path d="M12 60 C4 58 1 50 6 45 C11 42 16 47 13 52"/>'
+      +   '<path d="M18 72 C28 74 37 69 39 61"/>'
+      + '</g>';
+    g += '<circle cx="54" cy="28" r="1.8" fill="#b06a33" opacity=".7"/><circle cx="6" cy="38" r="1.5" fill="#b06a33" opacity=".6"/><circle cx="44" cy="70" r="1.4" fill="#b06a33" opacity=".55"/>';
+    g += '<path d="M30 22 l1.5 3.4 3.6.4-2.7 2.5.7 3.6-3.1-1.8-3.1 1.8.7-3.6-2.7-2.5 3.6-.4z" fill="#b06a33" opacity=".55"/>';
+    return g;
+  }
+  function classicDecoSvg(){
+    var cx = 298, cy = 592, R = 62, pts = '';
+    for (var i = 0; i < 16; i++) {
+      var a = i * 22.5 * Math.PI / 180;
+      var rr = i % 2 === 0 ? R - 11 : 13;
+      pts += (i === 0 ? 'M' : 'L') + (cx + Math.cos(a) * rr).toFixed(1) + ' ' + (cy + Math.sin(a) * rr).toFixed(1) + ' ';
+    }
+    var rose = '<g fill="none" stroke="#1d383a" opacity=".15">'
+      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" stroke-width="1.6"/>'
+      + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (R - 7) + '" stroke-width="1" stroke-dasharray="2 3"/>'
+      + '<circle cx="' + cx + '" cy="' + cy + '" r="20" stroke-width="1.1"/>'
+      + '<path d="' + pts + 'Z" stroke-width="1.1"/>'
+      + '<path d="M' + (cx - R + 4) + ' ' + cy + ' H' + (cx + R - 4) + ' M' + cx + ' ' + (cy - R + 4) + ' V' + (cy + R - 4) + '" stroke-width=".9"/>'
+      + '</g>';
+    return '<svg viewBox="0 0 375 812" xmlns="http://www.w3.org/2000/svg">'
+      + '<defs><pattern id="clGrain" width="46" height="46" patternUnits="userSpaceOnUse">'
+      +   '<path d="M23 18.5 l2.8 4.5 2.8-4.5-2.8-4.5z" fill="none" stroke="#8a5d33" stroke-width=".8" opacity=".55"/>'
+      +   '<circle cx="10" cy="35" r="1" fill="#8a5d33" opacity=".55"/><circle cx="38" cy="10" r=".9" fill="#8a5d33" opacity=".5"/>'
+      +   '<path d="M14 18 c2-3 6-3 8 0" fill="none" stroke="#8a5d33" stroke-width=".7" opacity=".45"/>'
+      + '</pattern></defs>'
+      + '<rect width="375" height="812" fill="url(#clGrain)" opacity=".55"/>'
+      + rose
+      + '<g opacity=".9"><g transform="translate(1 662)">' + classicFlourishSvg() + '</g>'
+      + '<g transform="translate(374 662) scale(-1 1)">' + classicFlourishSvg() + '</g></g>'
+      + '</svg>';
+  }
+
+  var body = screen === 'island' ? screenIsland() : screen === 'city' ? screenCity() : screen === 'goods' ? screenGoods() : screenPlayers();
+  var app = document.getElementById('app');
+  app.className = 't-' + T;
+  app.setAttribute('data-screen', screen);
+  app.setAttribute('data-theme', T);
+  app.innerHTML = '<div class="page-frame"></div>'
+    + '<div class="deco-layer">' + (theme === 'classic' ? classicDecoSvg() : catDecoSvg()) + '</div>'
+    + '<div class="lace-top">' + (theme === 'classic' ? classicLaceSvg() : catLaceSvg()) + '</div>'
+    + topbar() + tabs(screen) + body + dock();
+  var sc = q.get('scroll');
+  if (sc) {
+    var ct = app.querySelector('.content');
+    if (ct) ct.scrollTop = sc === 'bottom' ? ct.scrollHeight : (parseInt(sc, 10) || 0);
+  }
+})();
+</script>
+</body>
+</html>

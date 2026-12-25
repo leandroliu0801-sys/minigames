@@ -163,6 +163,8 @@ export type GameMountHost = {
   getLaunchContext?(): GameLaunchContext;
   /** S7：复制文本到剪贴板（复制房号用）；无能力返回 false */
   copyText?(text: string): boolean;
+  /** S11：顶部右侧为微信胶囊让出的宽度（设计 px；无胶囊/取不到为 0） */
+  getCapsuleRightDesign?(): number;
 };
 
 export type GameRendererInstance = {

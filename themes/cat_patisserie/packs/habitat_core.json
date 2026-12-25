@@ -108,8 +108,8 @@
       "game.takeCard": "领取这张卡",
       "game.tryCube": "尝试放动物",
       "game.waitConfirm": "先确认放置地形，再放动物",
-      "game.rules.title": "玩法速览 · 喵喵林间",
-      "game.rules.body": "取一篮 → 暂放 → 确认 → 招待猫猫",
+      "game.rules.title": "玩法速览 · {title}",
+      "game.rules.body": "每回合：取一篮点心 → 逐枚摆进花园 → 确认放置 → 可领卡 / 放猫咪标记 → 结束回合",
       "game.log.title": "对局记录",
       "game.exit.title": "离开花园？",
       "game.exit.body": "进度会保留",
@@ -160,11 +160,11 @@
       "game.exit.stay": "继续对局",
       "game.exit.auto": "托管本局",
       "game.exit.leave": "离开房间",
-      "game.rules.p1": "1. 每回合必做：从下方 5 篮中取一篮（恰好 3 枚），把 3 枚依次暂放到花园格上（可随时撤回重摆）；3 枚都放好后点「确认放置」才固定。可放空位，或叠放成：抹茶树冠（绿片叠在 1–2 枚饼干树干上，树干可叠树干至 2 层）、奶油山丘（灰片叠灰至 3 层）、草莓小屋（红片叠在恰好 1 枚红/棕/灰片上，2 层、红在顶；单放 1 枚红只是红片、不算小屋）。蓝莓溪流与蛋糕田野不可叠。",
-      "game.rules.p2": "2. 可选：每回合领 1 张动物卡（待客栏上限 4 张）；确认放置后可把猫咪标记放上已拼出的栖息地。卡面图案带爪印的那一格就是动物居住格——图案拼成后标记落在那一格（图案可旋转 6 向、爪印格随之旋转；树/山高度须与卡示一致，小屋须为 2 层红顶；居住格不能已有标记，其余格可与别的栖息地共用）。",
-      "game.rules.p3": "3. 标记放上后不撤回；一枚地形点心可同属多个栖息地；地形确认放置后不可再挪动。",
-      "game.rules.p4": "4. 结算：树/山高 1/2/3 = 1/3/7 分（孤山 0 分）；每片 ≥2 连蛋糕田野 5 分；草莓小屋被 ≥3 种顶层色包围每座 5 分（单放红片不计）；最长蓝莓溪流 2/3/4/5/6 = 2/5/8/11/15（之后每枚 +4）；每张动物卡按最顶端空格计分。",
-      "game.rules.p5": "5. 终局：布袋空或有人花园剩 ≤2 空格，本轮走完结算。",
+      "game.rules.p1": "1. 回合必做：从下方点心篮中取一篮（恰好 3 枚地形点心），逐枚摆进自己的花园——可放空格，也可按叠放规则叠在已有地形上。摆放时可随时撤回重摆；3 枚都摆好后点「确认放置」固定下来。已确认的地形点心永不移动。",
+      "game.rules.p2": "2. 叠放规则：奶油山丘（灰）可叠在灰上，至多 3 层；抹茶树冠（绿）只能叠在 1～2 层饼干树干（棕）上；饼干树干可叠在树干上至 2 层；草莓小屋（红）必须叠在恰好 1 枚红/棕/灰片上，恰 2 层且红在顶；蓝莓溪流（蓝）与蛋糕田野（黄）不能叠在别的片上，也不能被叠。",
+      "game.rules.p3": "3. 可选行动（自己的回合内、任意时机与顺序，可与摆放穿插）：每回合至多领养 1 张动物卡（未完成的动物卡最多 4 张）；可多次把猫咪标记放上已拼好的小窝。暂放尚未确认时不能放猫咪标记。",
+      "game.rules.p4": "4. 栖息地：卡面图案可旋转 6 个方向（不可翻面）；每格的叠层高度与顶端地形都须与卡面一致（带小屋图标 = 2 层红顶）。带爪印的格子是动物居住格：拼成后标记落在这一格，该格必须没有标记；其余格可与其他动物共用。",
+      "game.rules.p5": "5. 计分与终局：奶油山丘、抹茶树冠按 1/2/3 层得 1/3/7 绒球（孤立的山丘 0 分）；≥2 片相连的蛋糕田野每片 5 分；被 ≥3 种不同顶色（不含小屋自身红顶）包围的草莓小屋每座 5 分；奶油河（A 面）取最长连通溪流：2/3/4/5/6 枚 = 2/5/8/11/15 绒球，超过后每枚 +4；布丁岛（B 面）每组连通的非溪流格 5 分；动物卡按剩余方块数对应卡面分值。布袋取空或有人花园剩 ≤2 空格时触发终局，本轮走完结算；总分高者胜，平局比已放方块数，仍平并列。",
       "game.log.empty": "还没有记录",
       "auto.banner": "托管中 · 系统会帮你行动",
       "auto.return": "接管回来",
@@ -186,8 +186,167 @@
       "err.CARD_NOT_ON_MARKET": "这张卡已经被领走啦",
       "err.NO_CUBE": "这张卡没有待放的猫咪标记了",
       "err.PENDING_LEFT": "还有地形没确认放置",
-      "err.DEFAULT": "操作没成功，再试一次"
-    }
+      "err.DEFAULT": "操作没成功，再试一次",
+      "list.sep": "、",
+      "game.you": "我",
+      "top.players": "{n} 人局",
+      "top.autoSuffix": "（托管）",
+      "top.waitingAction": "等待 {player} · {phase}",
+      "top.waitingBot": "等待 {player} 托管行动…",
+      "timer.turn": "行动倒计时",
+      "game.auto.on": "开启托管",
+      "game.auto.off": "取消托管",
+      "game.auto.pill": "托管中 · 点此接管",
+      "rules.btn": "规则",
+      "rules.logTitle": "对局记录",
+      "game.exit.bodySolo": "离开后本局进度不会保存哦",
+      "game.room.title": "开局准备",
+      "game.room.members": "{n}/{max} 位玩家",
+      "game.room.host": "房主",
+      "game.room.bot": "机器人",
+      "game.room.you": "你",
+      "game.room.removeBot": "移除",
+      "game.room.configPlayers": "对局人数",
+      "game.room.configTimeout": "每回合时间",
+      "game.room.difficulty.hard": "困难",
+      "game.room.difficulty.normal": "中等",
+      "game.room.difficulty.easy": "简单",
+      "game.room.configDifficulty": "AI 难度",
+      "game.room.minutes": "{min} 分钟",
+      "game.room.invite": "邀请好友",
+      "game.room.sideRiverSub": "A 面 · 23 格",
+      "game.room.sideIslandSub": "B 面 · 25 格",
+      "game.remote.codeLabel": "房间房号",
+      "game.remote.copy": "复制",
+      "game.remote.share": "分享",
+      "game.remote.statusHost": "你是房主",
+      "game.remote.statusGuest": "等候房主开始",
+      "game.remote.addBot": "添加机器人",
+      "game.remote.seatEmpty": "空位",
+      "game.remote.ready": "准备",
+      "game.remote.readyCancel": "取消准备",
+      "game.remote.readyDone": "已准备",
+      "game.remote.unready": "未准备",
+      "game.remote.offline": "离线",
+      "game.remote.you": "（你）",
+      "game.remote.waitReady": "等好友准备…",
+      "game.remote.leave": "离开",
+      "game.remote.leaveTitle": "要离开房间吗？",
+      "game.remote.leaveBody": "离开后会空出你的座位哦",
+      "game.remote.leaveBodyPlaying": "离开后由助手帮你托管，回来还能继续～",
+      "game.remote.leaveStay": "再待会儿",
+      "game.remote.shareTitle": "{title} 联机开局！房号 {code}，快来入座～",
+      "game.remote.inviteCopied": "邀请已复制：房号 {code}",
+      "game.remote.inviteNone": "房号 {code}，把房号告诉好友就能加入啦",
+      "game.remote.copied": "房号 {code} 已复制，快发给好友吧～",
+      "game.remote.copyFail": "复制失败，手动记一下房号吧",
+      "game.remote.turnWait": "等 {player} 行动中…",
+      "game.remote.turnOffline": "{player} 暂时离线，稍等片刻",
+      "game.remote.againWait": "等房主开始下一局…",
+      "game.remote.err.notFound": "没找到这个房间，检查一下房号吧",
+      "game.remote.err.full": "房间已经坐满啦",
+      "game.remote.err.started": "这一局已经开始啦，等下一局吧",
+      "game.remote.err.ended": "这一局已经结束啦",
+      "game.remote.err.badCode": "房号格式不对，要 6 位数字哦",
+      "game.remote.err.notInRoom": "你不在这个房间里啦",
+      "game.remote.err.network": "网络开小差了，稍后再试",
+      "game.remote.err.unknownGame": "这个房间的玩法还没开放",
+      "game.remote.err.notAllReady": "还有好友没准备好呢",
+      "game.remote.err.notHost": "只有房主才能开始哦",
+      "game.remote.err.notStarted": "这局还没开始呢",
+      "game.remote.err.notYourTurn": "还没轮到你哦",
+      "game.chat.title": "局内聊天",
+      "game.chat.entry": "聊天",
+      "game.chat.placeholder": "说点什么…",
+      "game.chat.send": "发送",
+      "game.chat.empty": "还没有人说话，先打个招呼吧～",
+      "game.chat.hint": "仅同桌可见 · 一句最多 30 字 · 5 秒内只能发一条",
+      "game.chat.cool": "{n}s 后可发送",
+      "err.GAME_OVER": "对局已结束",
+      "err.GAME_ALREADY_ENDED": "对局已结束",
+      "err.INVALID_ACTION": "操作无效",
+      "err.NETWORK": "网络异常，请检查连接",
+      "sheet.noName": "No.{no} · {name}",
+      "result.todayDetail": "我的得分明细",
+      "toast.notYourTurn": "还没轮到你哦",
+      "toast.notNow": "先把眼前这一步完成吧",
+      "game.auto.blocked": "托管中，点「接管回来」就能自己操作哦",
+      "game.auto.started": "时间到啦，先由托管帮你行动～",
+      "game.auto.resumed": "欢迎回来，交还给你啦！",
+      "rules.close": "知道啦",
+      "game.room.addBot": "添加机器人",
+      "game.room.start": "开始对局",
+      "game.room.needMore": "至少再来 1 位玩家",
+      "game.room.configSide": "花园地图",
+      "game.room.inviteToast": "邀请卡片已备好，快发给好友吧～",
+      "game.room.inviteCopied": "邀请口令已复制，快发给好友吧",
+      "game.room.inviteSolo": "好友对战马上就来，先和猫猫们练练手吧～",
+      "game.room.shareTitle": "来喵喵林间和我一起款待小动物吧！",
+      "game.room.hostHint": "选好人数与花园地图，添加机器人或邀请好友，就能开始对局～",
+      "game.room.sideRiverNote": "奶油河：5-4-5-4-5 共 23 格，溪流按最长连通计分",
+      "game.room.sideIslandNote": "布丁岛：4-3-4-3-4-3-4 共 25 格，溪流按「非溪流格」分组计分",
+      "game.remote.title": "联机花园",
+      "game.remote.hostHint": "把房号告诉好友，或加几位机器人；全员准备好就开始～",
+      "game.remote.memberHint": "等房主开始～先点下面的「准备」打个招呼吧",
+      "game.chat.quick1": "加油呀～",
+      "game.chat.quick2": "这篮我要啦！",
+      "game.chat.quick3": "好漂亮的窝！",
+      "game.chat.quick4": "等等我呀～",
+      "game.chat.quick5": "太厉害了！",
+      "game.chat.quick6": "喵呜～",
+      "err.ALREADY_TOOK_CARD": "本回合已经领过动物卡啦",
+      "err.NO_STAGED": "还没有暂放的地形点心",
+      "err.NO_TOKEN": "没有这枚地形点心了",
+      "err.BAD_CELL": "这不是花园里的格子",
+      "err.BAD_ZONE": "这一篮已经空啦",
+      "err.CELL_HAS_CUBE": "这里住着小动物，不能再放点心",
+      "err.CARD_NOT_AVAILABLE": "这张卡已经被领走啦",
+      "market.sub": "可领养 {n} 张明卡",
+      "market.taken": "已领",
+      "hand.canPlace": "可放",
+      "zone.canTake": "可拿",
+      "zone.empty": "空篮",
+      "game.cellCant": "这里不能放哦",
+      "game.cubeDone": "小窝满员啦！",
+      "game.cubeOk": "住进新家啦！",
+      "game.atlas.btn": "图鉴",
+      "game.atlas.title": "花园图鉴",
+      "game.atlas.sub": "六种地形点心 · 五个点心篮 · 八种动物卡",
+      "game.atlas.terr": "六种地形",
+      "game.atlas.zones": "五个点心篮",
+      "game.atlas.cards": "动物卡图版",
+      "game.atlas.terr.grey": "奶油山丘：叠 1/2/3 层 = 1/3/7 绒球；周围 6 格没有山丘（孤立）则 0 分。",
+      "game.atlas.terr.green": "抹茶树冠：绿片只能叠在 1～2 层饼干树干（棕）上；每棵树按 1/2/3 层得 1/3/7 绒球。",
+      "game.atlas.terr.brown": "饼干树干：可放在空位或 1 层树干上（至多 2 层）；上面有树冠才成树。",
+      "game.atlas.terr.red": "草莓小屋：红片必须叠在恰好 1 枚红/棕/灰片上（恰 2 层、红在顶）；被 ≥3 种不同顶色包围（不含自身）每座 5 绒球。",
+      "game.atlas.terr.blue": "蓝莓溪流：不可叠。奶油河（A 面）：最长连通溪流 2/3/4/5/6 枚 = 2/5/8/11/15，超过每枚 +4；单枚 0 分。布丁岛（B 面）：每组连通的非溪流格（含空格）5 分。",
+      "game.atlas.terr.yellow": "蛋糕田野：不可叠。≥2 片相连的田野，每片 5 绒球。",
+      "game.atlas.cardRule": "动物卡：图案可旋转 6 向（不可翻面）；爪印格是居住格，须没有标记；每张卡按剩余方块数对应卡面分值。",
+      "sheet.taken": "已领走",
+      "sheet.done": "已完成",
+      "result.detailTitle": "我的绒球明细",
+      "result.cardsTitle": "动物卡得分",
+      "result.cardsEmpty": "本次没有动物卡得分",
+      "result.rankDetail": "第 {rank} 名 · 共 {total} 人",
+      "result.total": "合计 {n} 绒球",
+      "result.totalLabel": "合计",
+      "result.win": "花园优胜！",
+      "opp.completed": "已完成的动物卡",
+      "game.remote.settings": "房间设置"
+    },
+    "botNames": [
+      "布丁",
+      "奶盖",
+      "可可"
+    ],
+    "botChat": [
+      "大家好呀～",
+      "这篮点心看起来不错！",
+      "我要给小动物搭个漂亮小窝～",
+      "哎呀，慢了一步～",
+      "喵呜～",
+      "加油加油！"
+    ]
   },
   "logTemplates": {
     "ROUND_START": "—— 第 {round} 轮 ——",
@@ -310,25 +469,37 @@
         "avatar": "assets/habitat_core/bitmaps/brand/avatar-cat.png",
         "pouch": "assets/habitat_core/bitmaps/brand/pouch.png"
       },
+      "boardBg": {
+        "river": "assets/habitat_core/bitmaps/decor/board-bg-river.jpg",
+        "island": "assets/habitat_core/bitmaps/decor/board-bg-island.jpg"
+      },
       "boardHex": "assets/habitat_core/board/boardHex.svg",
       "cardFrame": "assets/habitat_core/cards/frame.svg",
       "cardBack": "assets/habitat_core/cards/back.svg",
       "cubeIcon": "assets/habitat_core/bitmaps/paws/paw_pink.png",
       "cellNodes": {
         "cell_A1": {
-          "x": 100.13,
+          "x": 36.04,
           "y": 41
         },
         "cell_A2": {
-          "x": 164.21,
+          "x": 100.13,
           "y": 41
         },
         "cell_A3": {
+          "x": 164.21,
+          "y": 41
+        },
+        "cell_A4": {
           "x": 228.3,
           "y": 41
         },
+        "cell_A5": {
+          "x": 292.38,
+          "y": 41
+        },
         "cell_B1": {
-          "x": 68.09,
+          "x": 68.08,
           "y": 96.5
         },
         "cell_B2": {
@@ -336,7 +507,7 @@
           "y": 96.5
         },
         "cell_B3": {
-          "x": 196.26,
+          "x": 196.25,
           "y": 96.5
         },
         "cell_B4": {
@@ -360,11 +531,11 @@
           "y": 152
         },
         "cell_C5": {
-          "x": 292.39,
+          "x": 292.38,
           "y": 152
         },
         "cell_D1": {
-          "x": 68.09,
+          "x": 68.08,
           "y": 207.5
         },
         "cell_D2": {
@@ -372,7 +543,7 @@
           "y": 207.5
         },
         "cell_D3": {
-          "x": 196.26,
+          "x": 196.25,
           "y": 207.5
         },
         "cell_D4": {
@@ -380,18 +551,129 @@
           "y": 207.5
         },
         "cell_E1": {
-          "x": 100.13,
+          "x": 36.04,
           "y": 263
         },
         "cell_E2": {
-          "x": 164.21,
+          "x": 100.13,
           "y": 263
         },
         "cell_E3": {
+          "x": 164.21,
+          "y": 263
+        },
+        "cell_E4": {
           "x": 228.3,
           "y": 263
+        },
+        "cell_E5": {
+          "x": 292.38,
+          "y": 263
+        }
+      },
+      "cellNodesIsland": {
+        "cell_A1": {
+          "x": 68.09,
+          "y": 41
+        },
+        "cell_A2": {
+          "x": 132.18,
+          "y": 41
+        },
+        "cell_A3": {
+          "x": 196.26,
+          "y": 41
+        },
+        "cell_A4": {
+          "x": 260.35,
+          "y": 41
+        },
+        "cell_B1": {
+          "x": 100.13,
+          "y": 96.5
+        },
+        "cell_B2": {
+          "x": 164.22,
+          "y": 96.5
+        },
+        "cell_B3": {
+          "x": 228.3,
+          "y": 96.5
+        },
+        "cell_C1": {
+          "x": 68.09,
+          "y": 152
+        },
+        "cell_C2": {
+          "x": 132.18,
+          "y": 152
+        },
+        "cell_C3": {
+          "x": 196.26,
+          "y": 152
+        },
+        "cell_C4": {
+          "x": 260.35,
+          "y": 152
+        },
+        "cell_D1": {
+          "x": 100.13,
+          "y": 207.5
+        },
+        "cell_D2": {
+          "x": 164.22,
+          "y": 207.5
+        },
+        "cell_D3": {
+          "x": 228.3,
+          "y": 207.5
+        },
+        "cell_E1": {
+          "x": 68.09,
+          "y": 263
+        },
+        "cell_E2": {
+          "x": 132.18,
+          "y": 263
+        },
+        "cell_E3": {
+          "x": 196.26,
+          "y": 263
+        },
+        "cell_E4": {
+          "x": 260.35,
+          "y": 263
+        },
+        "cell_F1": {
+          "x": 100.13,
+          "y": 318.5
+        },
+        "cell_F2": {
+          "x": 164.22,
+          "y": 318.5
+        },
+        "cell_F3": {
+          "x": 228.3,
+          "y": 318.5
+        },
+        "cell_G1": {
+          "x": 68.09,
+          "y": 374
+        },
+        "cell_G2": {
+          "x": 132.18,
+          "y": 374
+        },
+        "cell_G3": {
+          "x": 196.26,
+          "y": 374
+        },
+        "cell_G4": {
+          "x": 260.35,
+          "y": 374
         }
       }
-    }
+    },
+    "roomScene": "assets/habitat_core/room/scene.jpg"
   }
 }

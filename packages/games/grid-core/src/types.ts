@@ -41,6 +41,8 @@ export interface GridBoardDef {
   links: GridLinkDef[];
 }
 
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
 export interface GridConfig {
   mapId: MapId;
   turnTimeoutSeconds: 60 | 120 | 180 | 300;
@@ -49,6 +51,8 @@ export interface GridConfig {
   regionsMode: 'auto' | 'manual';
   /** 自选模式下的在玩区域（去重升序）；auto 模式为空数组 */
   regions: RegionId[];
+  /** AI 难度：easy = 原版托管策略；normal = 正常智力；hard = 高智力 */
+  difficulty: Difficulty;
 }
 
 export interface GridPlayerState {

@@ -52,8 +52,12 @@ export type Phase =
   | 'CAPTAIN_STORE'
   | 'GAME_OVER';
 
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
 export interface IslandConfig {
   turnTimeoutSeconds: number;
+  /** AI 难度：easy = 原版托管策略；normal = 正常智力；hard = 高智力 */
+  difficulty: Difficulty;
 }
 
 export interface BuildingDef {

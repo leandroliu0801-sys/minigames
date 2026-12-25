@@ -20,18 +20,23 @@ import {
   buildingCapacity, buildingSpaces, buildingSupplyCount, roleQuotaFor,
 } from './data';
 import type {
-  BuildableItem, BuilderState, CaptainState, CargoShipState, CraftsmanState, GoodId, IslandAction,
+  BuildableItem, BuilderState, CaptainState, CargoShipState, CraftsmanState, Difficulty, GoodId, IslandAction,
   IslandConfig, IslandHints, IslandPlayerState, IslandPlayerView, IslandPlayerViewEntry, IslandRoleState,
   IslandState, IslandTileId, LoadOption, MayorState, PlantationId, RoleId, SellableItem, SettlerState,
   TraderState,
 } from './types';
 
 const VALID_TIMEOUTS: readonly number[] = TURN_TIMEOUT_OPTIONS;
+export const VALID_DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard'];
 
 export function normalizeConfig(raw: unknown): IslandConfig {
   const src = (raw ?? {}) as Partial<IslandConfig>;
   const t = Number(src.turnTimeoutSeconds);
-  return { turnTimeoutSeconds: VALID_TIMEOUTS.includes(t) ? t : DEFAULT_TURN_TIMEOUT };
+  const df = String((src as Record<string, unknown>).difficulty ?? '');
+  return {
+    turnTimeoutSeconds: VALID_TIMEOUTS.includes(t) ? t : DEFAULT_TURN_TIMEOUT,
+    difficulty: (VALID_DIFFICULTIES as string[]).includes(df) ? (df as Difficulty) : DEFAULT_CONFIG.difficulty,
+  };
 }
 
 /* ------------------------------------------------------------ pure helpers */
@@ -1702,7 +1707,7 @@ function builderValue(state: IslandState, p: IslandPlayerState, id: keyof typeof
   }
 }
 
-export function pickBotAction(state: IslandState, actorId: string): IslandAction {
+function pickBotActionEasy(state: IslandState, actorId: string): IslandAction {
   const seat = state.players.findIndex((p) => p.id === actorId);
   const firstValid = (): IslandAction | null => {
     const va = getValidActions(state, actorId);
@@ -1904,6 +1909,299 @@ export function pickBotAction(state: IslandState, actorId: string): IslandAction
 }
 
 /* ==========================================================================
+ * bot AI（中等 / 困难档）：比 easy 档更重视现金流、生产链与建筑协同，
+ * 困难档还会按对手需求做 plantations / 角色 / 装货层面的卡位。
+ * ========================================================================== */
+
+function builderValueSmart(state: IslandState, p: IslandPlayerState, id: keyof typeof BUILDINGS, level: number): number {
+  const def = BUILDINGS[id];
+  let val = builderValue(state, p, id);
+  if (level < 2) return val;
+  // 生产建筑：按对应种植园（含已驻守）与产能缺口加权
+  for (const g of GOOD_IDS) {
+    const list = PRODUCTION_BUILDINGS_BY_GOOD[g] || [];
+    if (!list.some((b) => b === id)) continue;
+    const t = PLANT_OF_GOOD[g];
+    const staffedPlant = p.staffed.plantations[t] ?? 0;
+    const rawPlant = p.island.plantations[t] ?? 0;
+    val += Math.min(staffedPlant, 2) * 0.4 + (rawPlant > 0 ? 0.3 : -0.25);
+    if (def.cat === 'production') val += 0.5;
+  }
+  const free = CITY_SPACES - p.citySpacesUsed;
+  if (def.cat === 'large_violet') {
+    if (free <= def.spaces + 1) val += 1.1; // 城格快满时大建筑更省格
+    else if (free >= 7) val -= 0.3;
+  }
+  if (def.cat === 'small_violet' && free <= 2) val += 0.3;
+  if (level >= 3 && def.cat === 'production') {
+    // 有对应驻守生产建筑时，同系小建筑连锁更值钱
+    if (ownedBuilding(p, id)) val -= 2; // 不会重复出现，仅保底
+  }
+  return val;
+}
+
+/** 困难档：估算把某块种植园让给对手的收益（对手已有驻守产能却缺这类种植园）。 */
+function opponentDenyPlantation(state: IslandState, me: IslandPlayerState, tile: PlantationId, good: GoodId): number {
+  let worst = 0;
+  for (const o of state.players) {
+    if (o.id === me.id) continue;
+    let staffedCap = 0;
+    for (const bid of PRODUCTION_BUILDINGS_BY_GOOD[good] || []) {
+      const b = ownedBuilding(o, bid);
+      if (b && b.colonists > 0) staffedCap += b.colonists;
+    }
+    const havePlant = o.island.plantations[tile] ?? 0;
+    const staffedPlant = o.staffed.plantations[tile] ?? 0;
+    const demand = staffedCap - staffedPlant + (havePlant === 0 ? 0.4 : 0);
+    if (demand > 0) worst = Math.max(worst, Math.min(demand, 3));
+  }
+  return worst;
+}
+
+function pickBotActionSmart(state: IslandState, actorId: string, difficulty: 'normal' | 'hard'): IslandAction {
+  const level = difficulty === 'hard' ? 3 : 2;
+  const seat = state.players.findIndex((p) => p.id === actorId);
+  const firstValid = (): IslandAction | null => {
+    const va = getValidActions(state, actorId);
+    return va.length ? va[0].action : null;
+  };
+  if (seat < 0) return firstValid() as IslandAction;
+  const p = state.players[seat];
+  const n = state.players.length;
+  const opponents = state.players.filter((x) => x.id !== actorId);
+  let action: IslandAction | null = null;
+  try {
+    switch (state.phase) {
+      case 'ROLE_SELECT': {
+        const inPlay = PLAYER_COUNT_RULES[n].roleTypesInPlay.filter((r) => state.roles[r].selectedBy === null);
+        const free = ISLAND_SPACES - islandFilled(p);
+        const bl = buildableList(state, p);
+        let best: RoleId | null = null;
+        let bestScore = -1e9;
+        for (const role of inPlay) {
+          let s = 0;
+          if (role === 'role_settler') {
+            s = free >= 1 ? 5.5 + Math.min(free, 5) * 0.35 : 0.5;
+            if (free >= 1 && p.buildings.length > 0) s += 0.8;
+            if (level >= 3) {
+              // 有可取的采石场/急需的种植园时更值
+              const hasQuarry = state.quarrySupply > 0 && p.island.quarries < 2 && p.doubloons >= 5;
+              if (free >= 1 && hasQuarry) s += 0.6;
+            }
+          } else if (role === 'role_mayor') {
+            const T = totalColonists(p);
+            const C = totalCircles(p);
+            const gap = Math.max(0, C - T);
+            s = 2.2 + gap * 0.75 + (state.colonistShip >= n ? 1.2 : 0) - (state.colonistSupply < 2 * n ? 2 : 0);
+          } else if (role === 'role_builder') {
+            let bestNet = 0;
+            for (const item of bl) {
+              const val = builderValueSmart(state, p, item.buildingId, level);
+              bestNet = Math.max(bestNet, val - item.cost * 0.4);
+            }
+            s = 1 + (bl.length ? 2.4 + Math.min(bestNet, 6) : 0) + (p.doubloons >= 8 ? 0.8 : 0) - (p.doubloons < 4 ? 1 : 0);
+            if (islandFilled(p) < 4 && !p.buildings.some((b) => BUILDINGS[b.id].cat === 'production')) s -= 0.8;
+          } else if (role === 'role_craftsman') {
+            const raw = rawProductionFor(p);
+            let income = 0;
+            let kinds = 0;
+            for (const g of GOOD_IDS) {
+              const r = raw[g] || 0;
+              if (r <= 0) continue;
+              kinds += 1;
+              const usable = Math.min(r, state.goodsSupply[g] ?? 0);
+              income += usable * (GOOD_PRICE[g] / 3 + 0.6);
+            }
+            const hasProd = p.buildings.some((b) => BUILDINGS[b.id].cat === 'production' && b.colonists > 0);
+            s = 0.5 + income + (kinds >= 2 && hasStaffed(p, 'bld_factory') ? 2 : 0) - (!hasProd ? 3 : 0);
+          } else if (role === 'role_trader') {
+            const sl = sellableList(state, p);
+            const maxPrice = sl.reduce((a, x) => Math.max(a, x.price), 0);
+            s =
+              0.5 +
+              (maxPrice > 0 && state.tradingHouse.length < TRADING_HOUSE_CAPACITY ? maxPrice * 0.8 : 0) +
+              (state.tradingHouse.length >= 1 && state.tradingHouse.length <= 2 ? 0.4 : 0);
+          } else if (role === 'role_captain') {
+            const held = goodsCount(p);
+            let oppHeld = 0;
+            for (const o of opponents) oppHeld += goodsCount(o);
+            s = 1 + (held >= 3 ? held * 0.4 : 0) + (hasStaffed(p, 'bld_wharf') ? 1.5 : 0) - (held === 0 ? 1.2 : 0);
+          } else if (role === 'role_prospector') {
+            s = 1.5 + (p.doubloons < 4 ? 1.6 : 0) + state.roles[role].doubloons * 0.5;
+          }
+          s += state.roles[role].doubloons * (level >= 3 ? 0.55 : 0.4);
+          if (s > bestScore + 1e-9) {
+            bestScore = s;
+            best = role;
+          }
+        }
+        action = { type: 'SELECT_ROLE', role: best || inPlay[0] };
+        break;
+      }
+      case 'SETTLER_HACIENDA': {
+        const free = ISLAND_SPACES - islandFilled(p);
+        let draw = false;
+        if (free >= 2) draw = true;
+        else if (free === 1) {
+          const raw = rawProductionFor(p);
+          for (const g of GOOD_IDS) {
+            const t = PLANT_OF_GOOD[g];
+            if ((p.island.plantations[t] || 0) > (p.staffed.plantations[t] || 0) && raw[g] > 0) {
+              draw = true;
+              break;
+            }
+          }
+        }
+        action = { type: 'SETTLER_HACIENDA', draw };
+        break;
+      }
+      case 'SETTLER_PICK': {
+        const opts = settlerPickOptions(state, p);
+        let best: IslandTileId | null = null;
+        let bestScore = -1e9;
+        for (const t of opts) {
+          let s = 0;
+          if (t === 'plant_corn') {
+            const unstaffed = (p.island.plantations.plant_corn || 0) - (p.staffed.plantations.plant_corn || 0);
+            s = p.island.plantations.plant_corn === 0 && unstaffed === 0 ? 7.4 : 4.2;
+          } else if (t === 'quarry') {
+            s = 6.2 + (p.doubloons >= 6 || p.buildings.length >= 1 ? 1.8 : 0);
+            if (p.staffed.quarries + p.island.quarries >= 3) s = 4;
+            if (p.island.quarries < 2 && p.doubloons >= 5) s += 0.8;
+            if (p.buildings.length >= 3 && p.doubloons < 5) s -= 0.8;
+          } else {
+            const pt = t as PlantationId;
+            const g = GOOD_OF_PLANT[pt];
+            const owned = productionBuildingsOwned(p, g);
+            const unstaffed = (p.island.plantations[pt] || 0) - (p.staffed.plantations[pt] || 0);
+            if (owned) {
+              let cols = 0;
+              for (const bid of PRODUCTION_BUILDINGS_BY_GOOD[g]) {
+                const b = ownedBuilding(p, bid);
+                if (b && b.colonists) cols += b.colonists;
+              }
+              s = 6 + (cols - (p.staffed.plantations[pt] || 0)) + (unstaffed > 0 ? 0.8 : 0);
+            } else if (unstaffed === 0) {
+              s = 3 + (p.doubloons >= 3 ? 0.4 : 0);
+            } else s = 2;
+            if (level >= 3) s += opponentDenyPlantation(state, p, pt, g) * 1.5;
+          }
+          if (s > bestScore + 1e-9) {
+            bestScore = s;
+            best = t;
+          }
+        }
+        action = { type: 'SETTLER_PICK', tile: best };
+        break;
+      }
+      case 'MAYOR_TAKE': {
+        action = { type: 'MAYOR_TAKE', take: state.colonistShip > 0 };
+        break;
+      }
+      case 'MAYOR_PLACE': {
+        action = suggestMayorPlacement(state, p);
+        break;
+      }
+      case 'BUILDER': {
+        const list = buildableList(state, p);
+        if (!list.length) {
+          action = { type: 'BUILDER_PASS' };
+          break;
+        }
+        let best: BuildableItem | null = null;
+        let bestNet = -1e9;
+        let allLow = true;
+        const costWeight = 0.2;
+        for (const item of list) {
+          const val = builderValueSmart(state, p, item.buildingId, level);
+          const net = val - item.cost * costWeight;
+          if (p.doubloons - item.cost >= 1 || val >= 4) allLow = false;
+          if (net > bestNet + 1e-9) {
+            bestNet = net;
+            best = item;
+          }
+        }
+        const minNet = 0.1;
+        if (allLow || bestNet <= minNet || !best) action = { type: 'BUILDER_PASS' };
+        else action = { type: 'BUILDER_BUILD', buildingId: best.buildingId };
+        break;
+      }
+      case 'CRAFTSMAN': {
+        const rs = state.roleState as CraftsmanState;
+        const opts = craftsmanOptions(state, rs, p);
+        if (!opts.length) {
+          action = { type: 'CRAFTSMAN_EXTRA', good: null };
+          break;
+        }
+        opts.sort((a, b) => {
+          const sa = GOOD_PRICE[a] + Math.min(4, state.goodsSupply[a] ?? 0) * 0.2;
+          const sb = GOOD_PRICE[b] + Math.min(4, state.goodsSupply[b] ?? 0) * 0.2;
+          return sb - sa || state.goodsSupply[a] - state.goodsSupply[b];
+        });
+        action = { type: 'CRAFTSMAN_EXTRA', good: opts[0] };
+        break;
+      }
+      case 'TRADER': {
+        const sl = sellableList(state, p);
+        if (!sl.length) {
+          action = { type: 'TRADER_SELL', good: null };
+          break;
+        }
+        sl.sort((a, b) => b.price - a.price || GOOD_IDS.indexOf(a.good) - GOOD_IDS.indexOf(b.good));
+        const top = sl[0];
+        if (top.price === 0 && state.tradingHouse.length < 3) action = { type: 'TRADER_SELL', good: null };
+        else action = { type: 'TRADER_SELL', good: top.good };
+        break;
+      }
+      case 'CAPTAIN': {
+        const loads = legalLoadOptions(state, p).slice();
+        const oppHold = (good: GoodId): number => {
+          let c = 0;
+          for (const o of opponents) c += o.goods[good] ?? 0;
+          return c;
+        };
+        loads.sort((a, b) => {
+          if (b.vp !== a.vp) return b.vp - a.vp;
+          if (level >= 3) {
+            const d = oppHold(a.good) - oppHold(b.good);
+            if (d !== 0) return d;
+          }
+          return (
+            (b.kind === 'wharf' ? 1 : 0) - (a.kind === 'wharf' ? 1 : 0) ||
+            b.count - a.count ||
+            (a.shipIndex == null ? -1 : a.shipIndex) - (b.shipIndex == null ? -1 : b.shipIndex)
+          );
+        });
+        const top = loads[0];
+        if (!top) {
+          action = firstValid();
+          break;
+        }
+        if (top.kind === 'ship') action = { type: 'CAPTAIN_LOAD', good: top.good, shipIndex: top.shipIndex as number };
+        else action = { type: 'CAPTAIN_WHARF', good: top.good };
+        break;
+      }
+      case 'CAPTAIN_STORE': {
+        action = suggestCaptainStore(state, p);
+        break;
+      }
+      default:
+        action = firstValid();
+    }
+  } catch (e) {
+    action = firstValid();
+  }
+  if (!action) action = firstValid();
+  return action as IslandAction;
+}
+
+export function pickBotAction(state: IslandState, actorId: string): IslandAction {
+  const difficulty: Difficulty = state.config?.difficulty ?? 'normal';
+  if (difficulty === 'easy') return pickBotActionEasy(state, actorId);
+  return pickBotActionSmart(state, actorId, difficulty);
+}
+
+/* ==========================================================================
  * checkInvariants (12 conservation / consistency rules; tests run after every step)
  * ========================================================================== */
 
@@ -2066,7 +2364,7 @@ const plugin: GamePlugin<IslandState, IslandAction, IslandConfig, IslandPlayerVi
     maxPlayers: MAX_PLAYERS,
     defaultSkinId: DEFAULT_SKIN_ID,
     defaultConfig: { ...DEFAULT_CONFIG },
-    configOptions: { turnTimeoutSeconds: TURN_TIMEOUT_OPTIONS },
+    configOptions: { turnTimeoutSeconds: TURN_TIMEOUT_OPTIONS, difficulty: VALID_DIFFICULTIES },
   },
   normalizeConfig,
   setup,

@@ -912,6 +912,500 @@ function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
+/* ========================================================================== *
+ * S10：habitat（自然和弦）分包资产物化 + 游戏内主题数据
+ * ========================================================================== */
+
+const HABITAT_TERRAINS = ['terr_grey', 'terr_blue', 'terr_brown', 'terr_green', 'terr_yellow', 'terr_red'];
+/** 按 pack.assets 里的键名取栅格化宽度（只对 SVG 生效；位图原样复制） */
+const HABITAT_ASSET_WIDTHS = {
+  logo: 360,
+  background: 750,
+  boardHex: 400,
+  cardFrame: 480,
+  cardBack: 240,
+  emptySlot: 160,
+  terrainHexes: 128,
+  terrainIcons: 96,
+  terrainChips: 128,
+  cardArtPool: 192,
+  pawIcons: 64,
+  cubeIcon: 64,
+  laceTop: 600,
+  tape: 96,
+  tapeMint: 96,
+  ribbon: 300,
+  flower: 120,
+  hexGarden: 400,
+  boardBg: 1100,
+  avatar: 160,
+  pouch: 160,
+};
+/** 棋盘几何数据不物化，原样进生成数据 */
+const HABITAT_PASSTHROUGH_ASSETS = ['cellNodes', 'cellNodesIsland'];
+const HABITAT_ASSET_PREFIX = 'assets/habitat_core/';
+const HARD_HABITAT_COLORS = {
+  terrain: {
+    terr_grey: { main: '#E3B778', soft: '#F7E9CF' },
+    terr_blue: { main: '#8E9BFF', soft: '#E4E7FF' },
+    terr_brown: { main: '#9C6B4E', soft: '#EBD9C9' },
+    terr_green: { main: '#9BD48A', soft: '#E2F1D9' },
+    terr_yellow: { main: '#FFE08A', soft: '#FFF4D2' },
+    terr_red: { main: '#FF7A93', soft: '#FFE1E7' },
+  },
+  player: ['#B8483A', '#3C6DA4', '#4D8A4F', '#D2A32E'],
+  playerSoft: ['#F2D7CF', '#D7E1EE', '#D9E7D0', '#F4E8C2'],
+};
+
+/**
+ * S10：habitat 分包的资产物化 + 游戏内主题数据（src/generated/habitat-theme-data.ts）
+ *  - 把两套主题 packs/habitat_core.json 的 pack.assets 物化到 src/games/habitat/assets/<themeId>/；
+ *    cellNodes / cellNodesIsland 为棋盘几何数据，原样保留；
+ *  - 汇总词汇（ui / terms / terrains / cardNames / botNames / botChat / scoreUnit）、日志模板、
+ *    地形/玩家色、资产路径表（dist 相对路径）；缺 key 一律回退默认主题 pack 并记入告警。
+ *  只被 habitat 分包（src/games/habitat/*）消费，不进主包。
+ */
+function runHabitatSubpackagePipeline(manifests, defaultId, warn) {
+  const outputs = [];
+  const assetsRoot = path.join(APP_ROOT, 'src/games/habitat/assets');
+  fs.rmSync(assetsRoot, { recursive: true, force: true });
+  fs.mkdirSync(assetsRoot, { recursive: true });
+
+  const cache = new Map();
+  const materializeOne = (themeId, srcRel, width) => {
+    const key = `${themeId}|${srcRel}|${width}`;
+    if (cache.has(key)) return cache.get(key);
+    const srcAbs = path.join(REPO_ROOT, 'themes', themeId, srcRel);
+    const rel = srcRel.startsWith(HABITAT_ASSET_PREFIX) ? srcRel.slice(HABITAT_ASSET_PREFIX.length) : srcRel.replace(/^[^/]+\//, '');
+    const ext = path.extname(rel).toLowerCase();
+    const outRel = ext === '.svg' ? `${rel.slice(0, -4)}.png` : rel;
+    const dstAbs = path.join(assetsRoot, themeId, outRel);
+    const out = materializeAsset(srcAbs, dstAbs, { width });
+    const distRel = `games/habitat/assets/${themeId}/${outRel}`;
+    outputs.push({ themeId, gameId: 'habitat_core', asset: distRel, from: `themes/${themeId}/${srcRel}`, ...out });
+    cache.set(key, distRel);
+    return distRel;
+  };
+
+  const mapAssets = (themeId, node, key) => {
+    if (HABITAT_PASSTHROUGH_ASSETS.indexOf(key) >= 0) return node;
+    if (typeof node === 'string') return node ? materializeOne(themeId, node, HABITAT_ASSET_WIDTHS[key] || 128) : '';
+    if (node && typeof node === 'object') {
+      const out = {};
+      for (const k of Object.keys(node)) out[k] = mapAssets(themeId, node[k], k);
+      return out;
+    }
+    return node;
+  };
+
+  const readPack = (themeId) => {
+    const file = path.join(REPO_ROOT, 'themes', themeId, 'packs/habitat_core.json');
+    return fs.existsSync(file) ? readJson(file) : null;
+  };
+  const defaultPack = readPack(defaultId);
+  if (!defaultPack) throw new Error(`[theme-pipeline] 找不到默认主题 ${defaultId} 的 packs/habitat_core.json`);
+
+  const habitatThemes = {};
+  const order = [];
+  for (const id of THEME_IDS) {
+    const manifest = manifests[id];
+    if (!manifest) continue;
+    const pack = readPack(id);
+    if (!pack) {
+      warn(`${id} 缺少 packs/habitat_core.json，habitat 分包该主题回退默认主题数据`);
+      continue;
+    }
+    const ownWarn = (label) => {
+      warn(`${id} 的 habitat_core pack 缺少 ${label}，已回退默认主题 ${defaultId}`);
+    };
+
+    const V = pack.vocabulary || {};
+    const DV = defaultPack.vocabulary || {};
+    const pick = (label, getter, fallback) => {
+      const own = getter(V);
+      if (own !== undefined && own !== null && own !== '') return own;
+      ownWarn(`vocabulary.${label}`);
+      const def = getter(DV);
+      return def !== undefined && def !== null && def !== '' ? def : fallback;
+    };
+
+    const ownUi = V.ui || {};
+    const defUi = DV.ui || {};
+    const ui = { ...defUi, ...ownUi };
+    for (const k of Object.keys(defUi)) {
+      if (ownUi[k] === undefined) ownWarn(`vocabulary.ui["${k}"]`);
+    }
+    const ownLog = pack.logTemplates || {};
+    const defLog = defaultPack.logTemplates || {};
+    const logTemplates = { ...defLog, ...ownLog };
+    for (const k of Object.keys(defLog)) {
+      if (ownLog[k] === undefined) ownWarn(`logTemplates.${k}`);
+    }
+
+    const ownColor = (pack.tokens && pack.tokens.color) || {};
+    const defColor = (defaultPack.tokens && defaultPack.tokens.color) || {};
+    const terrainColors = {};
+    for (const t of HABITAT_TERRAINS) {
+      const own = ownColor.terrain && ownColor.terrain[t];
+      if (own && own.main && own.soft) {
+        terrainColors[t] = { main: String(own.main), soft: String(own.soft) };
+      } else {
+        ownWarn(`tokens.color.terrain.${t}`);
+        const def = defColor.terrain && defColor.terrain[t];
+        terrainColors[t] = def ? { main: String(def.main), soft: String(def.soft) } : { ...HARD_HABITAT_COLORS.terrain[t] };
+      }
+    }
+    const pickPlayerColors = (label) => {
+      const own = ownColor[label];
+      const def = defColor[label];
+      const hard = HARD_HABITAT_COLORS[label];
+      if (Array.isArray(own) && own.length === 4 && own.every((x) => typeof x === 'string' && x)) return own.map(String);
+      ownWarn(`tokens.color.${label}`);
+      return Array.isArray(def) && def.length === 4 ? def.map(String) : hard.slice();
+    };
+    const playerColors = pickPlayerColors('player');
+    const playerSoft = pickPlayerColors('playerSoft');
+
+    let srcPack = pack;
+    let assetTheme = id;
+    if (!pack.assets || !Object.keys(pack.assets).length) {
+      ownWarn('assets');
+      srcPack = defaultPack;
+      assetTheme = defaultId;
+    }
+    const assets = mapAssets(assetTheme, srcPack.assets || {}, '');
+
+    habitatThemes[id] = {
+      themeId: id,
+      gameTitle: pick('gameTitle', (v) => v.gameTitle, id),
+      scoreUnit: pick('scoreUnit', (v) => v.scoreUnit, ''),
+      terms: pick('terms', (v) => v.terms, {}),
+      terrains: pick('terrains', (v) => v.terrains, {}),
+      cardNames: pick('cardNames', (v) => v.cardNames, {}),
+      botNames: pick('botNames', (v) => v.botNames, ['布丁', '奶盖', '可可']),
+      botChat: pick('botChat', (v) => v.botChat, ['大家好呀～']),
+      ui,
+      logTemplates,
+      terrainColors,
+      playerColors,
+      playerSoft,
+      assets,
+    };
+    order.push(id);
+    log(`habitat 分包管线 ${id}: 物化资产 ${[...cache.keys()].filter((k) => k.startsWith(`${assetTheme}|`)).length} 项引用 → src/games/habitat/assets/${id}（词表 ${Object.keys(ui).length} 条，动物卡 ${Object.keys(habitatThemes[id].cardNames).length} 张）`);
+  }
+
+  const generatedDir = path.join(APP_ROOT, 'src/generated');
+  fs.mkdirSync(generatedDir, { recursive: true });
+  const file = path.join(generatedDir, 'habitat-theme-data.ts');
+  const content = `/* AUTO-GENERATED by apps/minigame/tools/theme-pipeline.mjs — 不要手改。运行 npm run build:minigame 重新生成。 */
+/* 数据来源：themes/{${order.join(',')}}/packs/habitat_core.json（仅被 habitat 分包消费，不进主包） */
+export type HabitatTerrainColor = { main: string; soft: string };
+export type HabitatThemeData = {
+  themeId: string;
+  gameTitle: string;
+  scoreUnit: string;
+  terms: Record<string, string>;
+  terrains: Record<string, { label: string; short: string }>;
+  cardNames: Record<string, string>;
+  botNames: string[];
+  botChat: string[];
+  ui: Record<string, string>;
+  logTemplates: Record<string, string>;
+  terrainColors: Record<string, HabitatTerrainColor>;
+  playerColors: string[];
+  playerSoft: string[];
+  assets: Record<string, any>;
+};
+export const HABITAT_THEME_ORDER: string[] = ${JSON.stringify(order)};
+export const HABITAT_THEME_DATA: Record<string, HabitatThemeData> = ${JSON.stringify(habitatThemes, null, 2)};
+`;
+  fs.writeFileSync(file, content);
+  const gOutputs = outputs.filter((o) => o.asset.startsWith('games/habitat/assets/'));
+  const totalBytes = gOutputs.reduce((n, o) => n + o.bytes, 0);
+  log(`生成 src/generated/habitat-theme-data.ts（${(fs.statSync(file).size / 1024).toFixed(1)} KB，${order.length} 套主题，物化 habitat 资产 ${gOutputs.length} 个文件共 ${(totalBytes / 1024).toFixed(1)} KB）`);
+  return { outputs, warnings: [], order };
+}
+
+/* ========================================================================== *
+ * S11：island（喵喵庄园 / 新大陆总督）分包资产物化 + 游戏内主题数据
+ * ========================================================================== */
+
+const ISLAND_GOODS = ['good_corn', 'good_indigo', 'good_sugar', 'good_tobacco', 'good_coffee'];
+const ISLAND_TILES = ['plant_corn', 'plant_indigo', 'plant_sugar', 'plant_tobacco', 'plant_coffee', 'quarry'];
+/** 按 pack.assets 里的键名取栅格化宽度（只对 SVG 生效） */
+const ISLAND_ASSET_WIDTHS = {
+  logo: 360,
+  background: 750,
+  goodsIcons: 128,
+  tileIcons: 128,
+  buildingIcons: 128,
+  roleIcons: 128,
+  ships: 420,
+  misc: 96,
+};
+const ISLAND_ASSET_PREFIX = 'assets/island_core/';
+/** 设计稿美术（specs/island-ui/assets/art 的 92 张插画）中界面直接用到的小图与大场景图，复制进分包（不含与 pack 图标重复的卡面） */
+const ISLAND_ART_THEME_KEY = { cat_patisserie: 'cat', classic_grid: 'classic' };
+const ISLAND_ART_FILES = {
+  tabs: { players: 'tabs/tab_players.jpg', island: 'tabs/tab_island.jpg', city: 'tabs/tab_city.jpg', goods: 'tabs/tab_goods.jpg' },
+  avatars: { me: 'avatars/avatar_me.jpg', captain: 'avatars/avatar_captain.jpg', merchant: 'avatars/avatar_merchant.jpg', artisan: 'avatars/avatar_artisan.jpg' },
+  scenes: { shopWindow: 'scenes/shop_window.jpg', ship: 'scenes/ship.jpg' },
+  mascot: 'misc/mascot.jpg',
+  drawerBg: 'misc/drawer_bg.jpg',
+};
+const HARD_ISLAND_COLORS = {
+  goods: {
+    good_corn: { main: '#FFD66B', soft: '#FFF3CF' },
+    good_indigo: { main: '#8E9BFF', soft: '#E4E7FF' },
+    good_sugar: { main: '#FF9FB2', soft: '#FFE3E9' },
+    good_tobacco: { main: '#C98B5A', soft: '#F3E0CE' },
+    good_coffee: { main: '#8C6248', soft: '#E6D5C7' },
+  },
+  tiles: {
+    plant_corn: { main: '#FFD66B', soft: '#FFF3CF' },
+    plant_indigo: { main: '#8E9BFF', soft: '#E4E7FF' },
+    plant_sugar: { main: '#FF9FB2', soft: '#FFE3E9' },
+    plant_tobacco: { main: '#C98B5A', soft: '#F3E0CE' },
+    plant_coffee: { main: '#8C6248', soft: '#E6D5C7' },
+    quarry: { main: '#C9AE8E', soft: '#F0E3D0' },
+  },
+  player: ['#F2AFC0', '#F4B49B', '#9CC3DD', '#A6CE9B'],
+  playerSoft: ['#FDE9EE', '#FDE6DD', '#E3F0F8', '#E4F1DF'],
+};
+
+/**
+ * S11：island 分包的资产物化 + 游戏内主题数据（src/generated/island-theme-data.ts）
+ *  - 把两套主题 packs/island_core.json 的 pack.assets（logo/背景/船/杂项 13 个 SVG）物化到 src/games/island/assets/<themeId>/；
+ *  - 货物 / 田块 / 建筑 / 职业图标改用设计稿美术包 specs/island-ui/assets/art/<key>/{goods,tiles,buildings,roles}/<id>.jpg
+ *    （384px JPEG 按 192px q84 缩图入包），旧 SVG 线稿仅在同 id 缺美术时兜底；
+ *  - 设计稿界面美术 tabs / avatars / scenes / mascot 原样复制到 assets/<themeId>/art/；
+ *  - 汇总词汇（ui / terms / goods / islandTiles / buildings / roles / botNames / botChat / scoreUnit）、
+ *    日志模板、甜品/田块/玩家配色与界面调色板（tokens.color.ui）、资产路径表（dist 相对路径）。
+ *  只被 island 分包（src/games/island/*）消费，不进主包。
+ */
+function runIslandSubpackagePipeline(manifests, defaultId, warn) {
+  const outputs = [];
+  const assetsRoot = path.join(APP_ROOT, 'src/games/island/assets');
+  fs.rmSync(assetsRoot, { recursive: true, force: true });
+  fs.mkdirSync(assetsRoot, { recursive: true });
+
+  const cache = new Map();
+  const materializeOne = (themeId, srcRel, width) => {
+    const key = `${themeId}|${srcRel}|${width}`;
+    if (cache.has(key)) return cache.get(key);
+    const srcAbs = path.join(REPO_ROOT, 'themes', themeId, srcRel);
+    const rel = srcRel.startsWith(ISLAND_ASSET_PREFIX) ? srcRel.slice(ISLAND_ASSET_PREFIX.length) : srcRel.replace(/^[^/]+\//, '');
+    const ext = path.extname(rel).toLowerCase();
+    const outRel = ext === '.svg' ? `${rel.slice(0, -4)}.png` : rel;
+    const dstAbs = path.join(assetsRoot, themeId, outRel);
+    const out = materializeAsset(srcAbs, dstAbs, { width });
+    const distRel = `games/island/assets/${themeId}/${outRel}`;
+    outputs.push({ themeId, gameId: 'island_core', asset: distRel, from: `themes/${themeId}/${srcRel}`, ...out });
+    cache.set(key, distRel);
+    return distRel;
+  };
+
+  const mapAssets = (themeId, node, key) => {
+    if (typeof node === 'string') return node ? materializeOne(themeId, node, ISLAND_ASSET_WIDTHS[key] || 128) : '';
+    if (node && typeof node === 'object') {
+      const out = {};
+      for (const k of Object.keys(node)) out[k] = mapAssets(themeId, node[k], k);
+      return out;
+    }
+    return node;
+  };
+
+  const readPack = (themeId) => {
+    const file = path.join(REPO_ROOT, 'themes', themeId, 'packs/island_core.json');
+    return fs.existsSync(file) ? readJson(file) : null;
+  };
+  const defaultPack = readPack(defaultId);
+  if (!defaultPack) throw new Error(`[theme-pipeline] 找不到默认主题 ${defaultId} 的 packs/island_core.json`);
+
+  const islandThemes = {};
+  const order = [];
+  for (const id of THEME_IDS) {
+    const manifest = manifests[id];
+    if (!manifest) continue;
+    const pack = readPack(id);
+    if (!pack) {
+      warn(`${id} 缺少 packs/island_core.json，island 分包该主题回退默认主题数据`);
+      continue;
+    }
+    const ownWarn = (label) => {
+      warn(`${id} 的 island_core pack 缺少 ${label}，已回退默认主题 ${defaultId}`);
+    };
+
+    const V = pack.vocabulary || {};
+    const DV = defaultPack.vocabulary || {};
+    const pick = (label, getter, fallback) => {
+      const own = getter(V);
+      if (own !== undefined && own !== null && own !== '') return own;
+      ownWarn(`vocabulary.${label}`);
+      const def = getter(DV);
+      return def !== undefined && def !== null && def !== '' ? def : fallback;
+    };
+
+    const ownUi = V.ui || {};
+    const defUi = DV.ui || {};
+    const ui = { ...defUi, ...ownUi };
+    for (const k of Object.keys(defUi)) {
+      if (ownUi[k] === undefined) ownWarn(`vocabulary.ui["${k}"]`);
+    }
+    const ownLog = pack.logTemplates || {};
+    const defLog = defaultPack.logTemplates || {};
+    const logTemplates = { ...defLog, ...ownLog };
+    for (const k of Object.keys(defLog)) {
+      if (ownLog[k] === undefined) ownWarn(`logTemplates.${k}`);
+    }
+
+    const ownColor = (pack.tokens && pack.tokens.color) || {};
+    const defColor = (defaultPack.tokens && defaultPack.tokens.color) || {};
+    const pickColors = (group, ids, hard) => {
+      const out = {};
+      for (const g of ids) {
+        const own = ownColor[group] && ownColor[group][g];
+        if (own && own.main && own.soft) {
+          out[g] = { main: String(own.main), soft: String(own.soft) };
+        } else {
+          ownWarn(`tokens.color.${group}.${g}`);
+          const def = defColor[group] && defColor[group][g];
+          out[g] = def ? { main: String(def.main), soft: String(def.soft) } : { ...hard[g] };
+        }
+      }
+      return out;
+    };
+    const goodsColors = pickColors('goods', ISLAND_GOODS, HARD_ISLAND_COLORS.goods);
+    const tileColors = pickColors('tiles', ISLAND_TILES, HARD_ISLAND_COLORS.tiles);
+    const pickPlayerColors = (label) => {
+      const own = ownColor[label];
+      const def = defColor[label];
+      const hard = HARD_ISLAND_COLORS[label];
+      if (Array.isArray(own) && own.length === 4 && own.every((x) => typeof x === 'string' && x)) return own.map(String);
+      ownWarn(`tokens.color.${label}`);
+      return Array.isArray(def) && def.length === 4 ? def.map(String) : hard.slice();
+    };
+    const playerColors = pickPlayerColors('player');
+    const playerSoft = pickPlayerColors('playerSoft');
+    const uiColors = {};
+    const rawUiColors = { ...(defColor.ui || {}), ...(ownColor.ui || {}) };
+    for (const k of Object.keys(rawUiColors)) uiColors[k] = String(rawUiColors[k]);
+
+    let srcPack = pack;
+    let assetTheme = id;
+    if (!pack.assets || !Object.keys(pack.assets).length) {
+      ownWarn('assets');
+      srcPack = defaultPack;
+      assetTheme = defaultId;
+    }
+    // 设计稿界面美术：tabs / avatars / scenes / mascot + 货物/田块/建筑/职业图标（jpg；缺文件则留空由旧 SVG 或渲染器兜底）
+    const artKey = ISLAND_ART_THEME_KEY[id] || id;
+    const artSrcRoot = path.join(REPO_ROOT, 'specs/island-ui/assets/art', artKey);
+    const copyArt = (rel, opts) => {
+      if (!rel) return '';
+      const srcAbs = path.join(artSrcRoot, rel);
+      if (!fs.existsSync(srcAbs)) return '';
+      const outRel = `art/${rel}`;
+      const dstAbs = path.join(assetsRoot, id, outRel);
+      const out = materializeAsset(srcAbs, dstAbs, opts || { width: 0 });
+      outputs.push({ themeId: id, gameId: 'island_core', asset: `games/island/assets/${id}/${outRel}`, from: `specs/island-ui/assets/art/${artKey}/${rel}`, ...out });
+      return `games/island/assets/${id}/${outRel}`;
+    };
+    // 先算图标美术：pack.assets 里的 goodsIcons/tileIcons/buildingIcons/roleIcons 各 id 对应 art/<artKey>/<group>/<id>.jpg
+    // 全部 id 都有美术时不再物化旧 SVG（省包体）；缺失的 id 继续用 pack 里的旧 SVG 栅格化兜底
+    const rawPackAssets = { ...(srcPack.assets || {}) };
+    const ICON_ART_GROUPS = [
+      ['goodsIcons', 'goods'],
+      ['tileIcons', 'tiles'],
+      ['buildingIcons', 'buildings'],
+      ['roleIcons', 'roles'],
+    ];
+    const artIconMap = {};
+    for (const [group, dir] of ICON_ART_GROUPS) {
+      const ids = Object.keys(rawPackAssets[group] || {});
+      const own = {};
+      for (const gid of ids) {
+        const p = copyArt(`${dir}/${gid}.jpg`, { maxSide: 192, quality: 84 });
+        if (p) own[gid] = p;
+      }
+      artIconMap[group] = own;
+      if (ids.length && Object.keys(own).length === ids.length) delete rawPackAssets[group];
+    }
+    const assets = mapAssets(assetTheme, rawPackAssets, '');
+    for (const [group] of ICON_ART_GROUPS) {
+      const old = assets[group] && typeof assets[group] === 'object' ? assets[group] : {};
+      assets[group] = { ...old, ...artIconMap[group] };
+    }
+    const art = { tabs: {}, avatars: {}, scenes: {} };
+    for (const k of Object.keys(ISLAND_ART_FILES.tabs)) art.tabs[k] = copyArt(ISLAND_ART_FILES.tabs[k]);
+    for (const k of Object.keys(ISLAND_ART_FILES.avatars)) art.avatars[k] = copyArt(ISLAND_ART_FILES.avatars[k]);
+    for (const k of Object.keys(ISLAND_ART_FILES.scenes)) art.scenes[k] = copyArt(ISLAND_ART_FILES.scenes[k]);
+    art.mascot = copyArt(ISLAND_ART_FILES.mascot);
+    art.drawerBg = copyArt(ISLAND_ART_FILES.drawerBg);
+    if (assets && typeof assets === 'object') assets.art = art;
+
+    islandThemes[id] = {
+      themeId: id,
+      gameTitle: pick('gameTitle', (v) => v.gameTitle, id),
+      scoreUnit: pick('scoreUnit', (v) => v.scoreUnit, ''),
+      terms: pick('terms', (v) => v.terms, {}),
+      goods: pick('goods', (v) => v.goods, {}),
+      islandTiles: pick('islandTiles', (v) => v.islandTiles, {}),
+      buildings: pick('buildings', (v) => v.buildings, {}),
+      roles: pick('roles', (v) => v.roles, {}),
+      botNames: pick('botNames', (v) => v.botNames, ['布丁船长', '奶油商人', '方糖建筑师']),
+      botChat: pick('botChat', (v) => v.botChat, ['大家好呀～']),
+      ui,
+      logTemplates,
+      goodsColors,
+      tileColors,
+      playerColors,
+      playerSoft,
+      uiColors,
+      assets,
+    };
+    order.push(id);
+    log(`island 分包管线 ${id}: 物化资产 ${[...cache.keys()].filter((k) => k.startsWith(`${assetTheme}|`)).length} 项引用 → src/games/island/assets/${id}（词表 ${Object.keys(ui).length} 条，店铺 ${Object.keys(islandThemes[id].buildings).length} 间，界面色 ${Object.keys(uiColors).length} 项）`);
+  }
+
+  const generatedDir = path.join(APP_ROOT, 'src/generated');
+  fs.mkdirSync(generatedDir, { recursive: true });
+  const file = path.join(generatedDir, 'island-theme-data.ts');
+  const content = `/* AUTO-GENERATED by apps/minigame/tools/theme-pipeline.mjs — 不要手改。运行 npm run build:minigame 重新生成。 */
+/* 数据来源：themes/{${order.join(',')}}/packs/island_core.json（仅被 island 分包消费，不进主包） */
+export type IslandColorPair = { main: string; soft: string };
+export type IslandLabelDesc = { label: string; short: string; desc?: string };
+export type IslandThemeData = {
+  themeId: string;
+  gameTitle: string;
+  scoreUnit: string;
+  terms: Record<string, string>;
+  goods: Record<string, { label: string; short: string }>;
+  islandTiles: Record<string, { label: string; short: string }>;
+  buildings: Record<string, IslandLabelDesc>;
+  roles: Record<string, IslandLabelDesc>;
+  botNames: string[];
+  botChat: string[];
+  ui: Record<string, string>;
+  logTemplates: Record<string, string>;
+  goodsColors: Record<string, IslandColorPair>;
+  tileColors: Record<string, IslandColorPair>;
+  playerColors: string[];
+  playerSoft: string[];
+  uiColors: Record<string, string>;
+  assets: Record<string, any>;
+};
+export const ISLAND_THEME_ORDER: string[] = ${JSON.stringify(order)};
+export const ISLAND_THEME_DATA: Record<string, IslandThemeData> = ${JSON.stringify(islandThemes, null, 2)};
+`;
+  fs.writeFileSync(file, content);
+  const gOutputs = outputs.filter((o) => o.asset.startsWith('games/island/assets/'));
+  const totalBytes = gOutputs.reduce((n, o) => n + o.bytes, 0);
+  log(`生成 src/generated/island-theme-data.ts（${(fs.statSync(file).size / 1024).toFixed(1)} KB，${order.length} 套主题，物化 island 资产 ${gOutputs.length} 个文件共 ${(totalBytes / 1024).toFixed(1)} KB）`);
+  return { outputs, warnings: [], order };
+}
+
 function log(msg) {
   console.log(`[theme-pipeline] ${msg}`);
 }
@@ -1097,9 +1591,13 @@ export function runThemePipeline() {
   const gizmos = runGizmosSubpackagePipeline(manifests, defaultId, warn);
   // 6) S9：grid 分包资产物化 + 游戏内主题数据（src/generated/grid-theme-data.ts）
   const grid = runGridSubpackagePipeline(manifests, defaultId, warn);
+  // 7) S10：habitat 分包资产物化 + 游戏内主题数据（src/generated/habitat-theme-data.ts）
+  const habitat = runHabitatSubpackagePipeline(manifests, defaultId, warn);
+  // 8) S11：island 分包资产物化 + 游戏内主题数据（src/generated/island-theme-data.ts）
+  const island = runIslandSubpackagePipeline(manifests, defaultId, warn);
 
   log(`theme:check 完成：${themeOrder.length} 套主题，${warnings.length} 条缺 key 告警${warnings.length ? '（已回退默认主题/兜底值）' : ''}`);
-  return { defaultThemeId: defaultId, themeOrder, themes, outputs, warnings, gems, gizmos, grid };
+  return { defaultThemeId: defaultId, themeOrder, themes, outputs, warnings, gems, gizmos, grid, habitat, island };
 }
 
 // 直接运行（node tools/theme-pipeline.mjs）时执行管线，便于单独验证

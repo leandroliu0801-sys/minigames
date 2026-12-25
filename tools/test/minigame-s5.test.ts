@@ -21,12 +21,18 @@ const ROOT = path.resolve(__dirname, '../..');
  * 1) 注册表
  * -------------------------------------------------------------------------- */
 describe('S5 玩法注册表', () => {
-  it('登记 2 主题 × 5 桌游：gems_core / gizmos_core / grid_core 可玩，其余 soon', () => {
+  it('登记 2 主题 × 5 桌游：gems_core / gizmos_core / grid_core / habitat_core 可玩，其余 soon', () => {
     expect(GAME_REGISTRY.map((g) => g.gameId)).toEqual(['gems_core', 'grid_core', 'habitat_core', 'island_core', 'gizmos_core']);
     expect(isGamePlayable('gems_core')).toBe(true);
     expect(isGamePlayable('gizmos_core')).toBe(true);
     expect(isGamePlayable('grid_core')).toBe(true);
-    for (const id of ['habitat_core', 'island_core', 'unknown']) expect(isGamePlayable(id)).toBe(false);
+    expect(isGamePlayable('habitat_core')).toBe(true);
+    expect(isGamePlayable('island_core')).toBe(true);
+    expect(isGamePlayable('unknown')).toBe(false);
+    const habitat = getGameEntry('habitat_core');
+    expect(habitat && habitat.subpackage).toBe('habitat');
+    expect(habitat && habitat.root).toBe('games/habitat/');
+    expect(habitat && habitat.entry).toBe('game.js');
     const gems = getGameEntry('gems_core');
     expect(gems && gems.subpackage).toBe('gems');
     expect(gems && gems.root).toBe('games/gems/');
@@ -39,12 +45,18 @@ describe('S5 玩法注册表', () => {
     expect(grid && grid.subpackage).toBe('grid');
     expect(grid && grid.root).toBe('games/grid/');
     expect(grid && grid.entry).toBe('game.js');
+    const island = getGameEntry('island_core');
+    expect(island && island.subpackage).toBe('island');
+    expect(island && island.root).toBe('games/island/');
+    expect(island && island.entry).toBe('game.js');
   });
 
   it('subpackageConfigs 只导出可玩玩法（game.json subpackages）', () => {
     expect(subpackageConfigs()).toEqual([
       { name: 'gems', root: 'games/gems/' },
       { name: 'grid', root: 'games/grid/' },
+      { name: 'habitat', root: 'games/habitat/' },
+      { name: 'island', root: 'games/island/' },
       { name: 'gizmos', root: 'games/gizmos/' },
     ]);
   });

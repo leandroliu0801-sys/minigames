@@ -469,6 +469,7 @@ export function HabitatGameScreen({
             <HabitatBoard
               theme={theme}
               pv={me}
+              side={g.boardSide}
               showStaged
               interactive={myPlace}
               selectedTerr={selectedTerr}

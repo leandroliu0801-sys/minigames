@@ -162,11 +162,11 @@ describe('S6 主题词表扩展', () => {
     'PATRON_NOT_FOUND', 'NOT_YOUR_TURN', 'GAME_OVER', 'INVALID_ACTION',
   ];
 
-  it('两主题词表条数一致（S6 起 138 条，S7 联机文案后 178 条）；S6 新增 key 齐全且互不相同；错误码各有独立文案', () => {
+  it('两主题词表条数一致（S6 起 138 条，S7 联机文案后 178 条、S11 结算页词条后 182 条、AI 难度后 186 条、S13 围坐房间页「房间设置」后 187 条）；S6 新增 key 齐全且互不相同；错误码各有独立文案', () => {
     const cat = new GemsTheme('cat_patisserie');
     const cls = new GemsTheme('classic_grid');
-    expect(Object.keys(cat.data.ui).length).toBe(178);
-    expect(Object.keys(cls.data.ui).length).toBe(178);
+    expect(Object.keys(cat.data.ui).length).toBe(187);
+    expect(Object.keys(cls.data.ui).length).toBe(187);
     expect(Object.keys(cat.data.ui).sort()).toEqual(Object.keys(cls.data.ui).sort());
 
     const extraKeys = [

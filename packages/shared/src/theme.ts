@@ -41,6 +41,10 @@ export interface ThemeVocabulary {
   cities?: Record<string, string>;
   /** v3.1：habitat_core 六色地形词表（键 = terr_*） */
   terrains?: Record<string, { label: string; short: string }>;
+  /** v3.1：habitat_core 机器人昵称池 */
+  botNames?: string[];
+  /** v3.1：habitat_core 机器人局内闲聊句池 */
+  botChat?: string[];
   /** v3.3：island_core 货物词表（键 = good_*，5 键） */
   goods?: Record<string, { label: string; short: string }>;
   /** v3.3：island_core 岛屿板块词表（键 = plant_* / quarry，6 键） */
@@ -155,8 +159,10 @@ export interface ThemeAssets {
     cardBack?: string;
     /** 动物方块图标（爪印） */
     cubeIcon?: string;
-    /** 蜂窝格位坐标（与 boardHex 的 viewBox 同一坐标系） */
+    /** 蜂窝格位坐标（A 面 river：23 格；与 boardHex 的 viewBox 同一坐标系） */
     cellNodes?: Record<string, { x: number; y: number }>;
+    /** 蜂窝格位坐标（B 面 island：25 格） */
+    cellNodesIsland?: Record<string, { x: number; y: number }>;
   };
   // ---- v3.3 island_core 槽位（全部可选，旧玩法不填行为不变）----
   /** 货物图标（键 = good_*） */

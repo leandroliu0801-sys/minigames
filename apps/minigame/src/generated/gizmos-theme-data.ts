@@ -250,9 +250,9 @@ export const GIZMOS_THEME_DATA: Record<string, GizmosThemeData> = {
       "game.room.needMore": "至少再来 1 位玩家",
       "game.room.configTimeout": "每回合时间",
       "game.room.configDifficulty": "AI 难度",
-      "game.room.difficulty.easy": "学徒",
-      "game.room.difficulty.normal": "熟手",
-      "game.room.difficulty.hard": "大师",
+      "game.room.difficulty.easy": "简单",
+      "game.room.difficulty.normal": "中等",
+      "game.room.difficulty.hard": "困难",
       "game.room.minutes": "{min} 分钟",
       "game.room.hostHint": "你是店长，安排好糖屋伙伴就能开张啦～",
       "game.room.playerHint": "等店长安排座位，一起开张～",
@@ -373,6 +373,12 @@ export const GIZMOS_THEME_DATA: Record<string, GizmosThemeData> = {
       "game.result.rank": "第 {rank} 名",
       "game.result.champion": "冠军",
       "game.result.tie": "并列第一，共同获胜！",
+      "game.result.win": "糖屋大赢家！",
+      "game.result.detailTitle": "我的得分明细",
+      "game.result.totalLabel": "总甜心值",
+      "game.result.cardPoints": "卡牌得分",
+      "game.result.bonusPoints": "奖励得分",
+      "game.result.filed": "档案 {n} 张",
       "game.remote.title": "联机糖屋",
       "game.remote.codeLabel": "房间房号",
       "game.remote.copy": "复制",
@@ -453,7 +459,8 @@ export const GIZMOS_THEME_DATA: Record<string, GizmosThemeData> = {
       "game.freeBuild.title": "免费建造：挑 1 张 1 级发明",
       "game.freeBuild.skip": "这次不建了",
       "game.card.costAny": "需要 {n} 颗爆珠（任意组合）",
-      "game.my.gems": "我的爆珠"
+      "game.my.gems": "我的爆珠",
+      "game.remote.settings": "房间设置"
     },
     "logTemplates": {
       "PICK_GEM": "{player} 挑选了 1 颗{color}",
@@ -644,7 +651,8 @@ export const GIZMOS_THEME_DATA: Record<string, GizmosThemeData> = {
         "emptySlot": "games/gizmos/assets/cat_patisserie/decor/empty-slot.png",
         "victory": "games/gizmos/assets/cat_patisserie/decor/victory.png",
         "archive": "games/gizmos/assets/cat_patisserie/decor/archive.jpg"
-      }
+      },
+      "roomScene": "games/gizmos/assets/cat_patisserie/room/scene.jpg"
     }
   },
   "classic_grid": {
@@ -877,9 +885,9 @@ export const GIZMOS_THEME_DATA: Record<string, GizmosThemeData> = {
       "game.room.needMore": "至少再来 1 位玩家",
       "game.room.configTimeout": "每回合时间",
       "game.room.configDifficulty": "AI 难度",
-      "game.room.difficulty.easy": "轻松",
-      "game.room.difficulty.normal": "标准",
-      "game.room.difficulty.hard": "挑战",
+      "game.room.difficulty.easy": "简单",
+      "game.room.difficulty.normal": "中等",
+      "game.room.difficulty.hard": "困难",
       "game.room.minutes": "{min} 分钟",
       "game.room.hostHint": "你是坊主，安排好人手就能开工啦～",
       "game.room.playerHint": "等坊主安排人手，一起开工～",
@@ -1000,6 +1008,12 @@ export const GIZMOS_THEME_DATA: Record<string, GizmosThemeData> = {
       "game.result.rank": "第 {rank} 名",
       "game.result.champion": "冠军",
       "game.result.tie": "并列第一，共同获胜！",
+      "game.result.win": "工坊大赢家！",
+      "game.result.detailTitle": "我的得分明细",
+      "game.result.totalLabel": "总声望",
+      "game.result.cardPoints": "卡牌得分",
+      "game.result.bonusPoints": "奖励得分",
+      "game.result.filed": "档案 {n} 张",
       "game.remote.title": "联机工坊",
       "game.remote.codeLabel": "房间房号",
       "game.remote.copy": "复制",
@@ -1080,7 +1094,8 @@ export const GIZMOS_THEME_DATA: Record<string, GizmosThemeData> = {
       "game.freeBuild.title": "免费建造：挑 1 张 1 级造物",
       "game.freeBuild.skip": "这次不建了",
       "game.card.costAny": "需要 {n} 颗爆珠（任意组合）",
-      "game.my.gems": "我的爆珠"
+      "game.my.gems": "我的爆珠",
+      "game.remote.settings": "房间设置"
     },
     "logTemplates": {
       "PICK_GEM": "{player} 拿取了 1 颗{color}",
@@ -1159,7 +1174,8 @@ export const GIZMOS_THEME_DATA: Record<string, GizmosThemeData> = {
         "star": "games/gizmos/assets/classic_grid/decor/star.png",
         "emptySlot": "games/gizmos/assets/classic_grid/decor/empty-slot.png",
         "victory": "games/gizmos/assets/classic_grid/decor/victory.png"
-      }
+      },
+      "roomScene": "games/gizmos/assets/classic_grid/room/scene.jpg"
     }
   }
 };

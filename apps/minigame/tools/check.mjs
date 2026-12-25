@@ -244,9 +244,95 @@ function main() {
     }
   }
 
+  // 4.10) S10：habitat 分包（自然和弦）+ 主包隔离 + 云端注册
+  const habSp = subpackages.find((sp) => sp && sp.name === 'habitat');
+  if (!habSp) fail('game.json 的 subpackages 缺少 habitat 分包（应含 { name: "habitat", root: "games/habitat/" }）');
+  else if (habSp.root !== 'games/habitat/') fail(`habitat 分包 root 应为 games/habitat/，实际 ${habSp.root}`);
+  const habEntry = path.join(DIST, 'games/habitat/game.js');
+  if (!fs.existsSync(habEntry)) {
+    fail('缺少 habitat 分包入口 dist/games/habitat/game.js');
+  } else {
+    const hbCode = fs.readFileSync(habEntry, 'utf8');
+    for (const marker of ['ANIMAL_CARDS', 'habitat_core', 'HabitatSession', 'OnlineHabitatSession', 'createHabitatRenderer', '__bghHabitatDebug', 'renderScreen', 'onKeyboardConfirm', 'online:side', 'chat:quick', 'sheet:atlas', 'game.cubeOk', 'game.remote.title', 'online:start', 'online:ready', 'online:addBot', 'leaveOnlineAndExit', 'rematch', 'shortenSelfTimer', '__BGH_GAME_MODULES__']) {
+      if (hbCode.indexOf(marker) < 0) fail(`habitat 分包代码缺少 S10 标记 ${marker}`);
+    }
+  }
+  for (const themeId of ['cat_patisserie', 'classic_grid']) {
+    const dir = path.join(DIST, 'games/habitat/assets', themeId);
+    if (!fs.existsSync(dir)) {
+      fail(`缺少 habitat 分包主题资产 dist/games/habitat/assets/${themeId}`);
+      continue;
+    }
+    const n = (function countFiles(d) {
+      let c = 0;
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) c += e.isDirectory() ? countFiles(path.join(d, e.name)) : 1;
+      return c;
+    })(dir);
+    if (n < 35) fail(`habitat 分包主题资产 ${themeId} 只有 ${n} 个文件（预期两套主题各 41 个）`);
+    for (const side of ['river', 'island']) {
+      const bgFile = path.join(dir, 'bitmaps/decor', `board-bg-${side}.jpg`);
+      if (!fs.existsSync(bgFile)) fail(`habitat 分包主题资产 ${themeId} 缺少花园背景 ${bgFile}`);
+    }
+  }
+  {
+    const rcPath = path.join(DIST, 'cloudfunctions/game/room-core.js');
+    if (fs.existsSync(rcPath)) {
+      const rc = fs.readFileSync(rcPath, 'utf8');
+      for (const marker of ['habitat_core', 'ANIMAL_CARDS']) {
+        if (rc.indexOf(marker) < 0) fail(`云函数房间内核 dist/cloudfunctions/game/room-core.js 缺少 S10 标记 ${marker}（应注册 habitat_core 内核）`);
+      }
+    }
+  }
+
+  // 4.11) S11：island 分包（喵喵庄园 / 新大陆总督）+ 主包隔离 + 云端注册
+  const islSp = subpackages.find((sp) => sp && sp.name === 'island');
+  if (!islSp) fail('game.json 的 subpackages 缺少 island 分包（应含 { name: "island", root: "games/island/" }）');
+  else if (islSp.root !== 'games/island/') fail(`island 分包 root 应为 games/island/，实际 ${islSp.root}`);
+  const islEntry = path.join(DIST, 'games/island/game.js');
+  if (!fs.existsSync(islEntry)) {
+    fail('缺少 island 分包入口 dist/games/island/game.js');
+  } else {
+    const isCode = fs.readFileSync(islEntry, 'utf8');
+    for (const marker of ['ISLAND_THEME_DATA', 'island_core', 'IslandSession', 'OnlineIslandSession', 'createIslandRenderer', '__bghIslandDebug', 'renderScreen', 'onKeyboardConfirm', 'chat:quick', 'game.rules.body', 'bldcat.', 'game.remote.title', 'online:start', 'online:ready', 'online:addBot', 'leaveOnlineAndExit', 'rematch', 'shortenSelfTimer', '__BGH_GAME_MODULES__']) {
+      if (isCode.indexOf(marker) < 0) fail(`island 分包代码缺少 S11 标记 ${marker}`);
+    }
+  }
+  for (const themeId of ['cat_patisserie', 'classic_grid']) {
+    const dir = path.join(DIST, 'games/island/assets', themeId);
+    if (!fs.existsSync(dir)) {
+      fail(`缺少 island 分包主题资产 dist/games/island/assets/${themeId}`);
+      continue;
+    }
+    let pngN = 0;
+    let allN = 0;
+    (function countFiles(d) {
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+        if (e.isDirectory()) countFiles(path.join(d, e.name));
+        else {
+          allN += 1;
+          if (e.name.toLowerCase().endsWith('.png')) pngN += 1;
+        }
+      }
+    })(dir);
+    if (pngN < 13) fail(`island 分包主题资产 ${themeId} 只有 ${pngN} 张 PNG（预期两套主题各 13 张：logo/背景/船/杂项）`);
+    if (allN < 65) fail(`island 分包主题资产 ${themeId} 只有 ${allN} 个文件（预期 13 PNG + 52 张设计稿美术 JPG：界面 11 + 货物/田块/建筑/职业 41）`);
+    for (const rel of ['art/tabs/tab_players.jpg', 'art/tabs/tab_island.jpg', 'art/tabs/tab_city.jpg', 'art/tabs/tab_goods.jpg', 'art/avatars/avatar_me.jpg', 'art/avatars/avatar_captain.jpg', 'art/avatars/avatar_merchant.jpg', 'art/avatars/avatar_artisan.jpg', 'art/scenes/shop_window.jpg', 'art/scenes/ship.jpg', 'art/misc/mascot.jpg', 'art/goods/good_corn.jpg', 'art/tiles/plant_corn.jpg', 'art/buildings/bld_hacienda.jpg', 'art/roles/role_settler.jpg']) {
+      if (!fs.existsSync(path.join(dir, rel))) fail(`island 分包主题资产 ${themeId} 缺少界面美术 ${rel}`);
+    }
+  }
+  {
+    const rcPath = path.join(DIST, 'cloudfunctions/game/room-core.js');
+    if (fs.existsSync(rcPath)) {
+      const rc = fs.readFileSync(rcPath, 'utf8');
+      for (const marker of ['island_core', 'SELECT_ROLE', 'CAPTAIN_LOAD']) {
+        if (rc.indexOf(marker) < 0) fail(`云函数房间内核 dist/cloudfunctions/game/room-core.js 缺少 S11 标记 ${marker}（应注册 island_core 内核）`);
+      }
+    }
+  }
+
   if (fs.existsSync(path.join(DIST, 'game.js'))) {
     const mainCode = fs.readFileSync(path.join(DIST, 'game.js'), 'utf8');
-    const forbidden = ['gemsCorePlugin', 'pickBotAction', 'TAKE_THREE', 'bgh-gems-', 'GEMS_THEME_DATA', 'buildGemsFixtures', 'createGemsRenderer', 'ALL_CARDS', 'GemsSession', 'createGemsSession', 'gizmosCorePlugin', 'GIZMOS_THEME_DATA', 'createGizmosRenderer', 'GizmosSession', 'OnlineGizmosSession', 'gizmos_core.cat_patisserie', 'gridCorePlugin', 'GRID_THEME_DATA', 'createGridRenderer', 'GridSession', 'OnlineGridSession', 'grid_core.cat_patisserie'];
+    const forbidden = ['gemsCorePlugin', 'pickBotAction', 'TAKE_THREE', 'bgh-gems-', 'GEMS_THEME_DATA', 'buildGemsFixtures', 'createGemsRenderer', 'ALL_CARDS', 'GemsSession', 'createGemsSession', 'gizmosCorePlugin', 'GIZMOS_THEME_DATA', 'createGizmosRenderer', 'GizmosSession', 'OnlineGizmosSession', 'gizmos_core.cat_patisserie', 'gridCorePlugin', 'GRID_THEME_DATA', 'createGridRenderer', 'GridSession', 'OnlineGridSession', 'grid_core.cat_patisserie', 'ANIMAL_CARDS', 'HABITAT_THEME_DATA', 'createHabitatRenderer', 'HabitatSession', 'OnlineHabitatSession', 'habitat_core.cat_patisserie', 'ISLAND_THEME_DATA', 'createIslandRenderer', 'IslandSession', 'OnlineIslandSession', 'island_core.cat_patisserie', 'ISLAND_SPACES', 'islandCorePlugin'];
     for (const marker of forbidden) {
       if (mainCode.indexOf(marker) >= 0) fail(`主包 dist/game.js 不应包含 gems/gizmos 内核或分包代码（发现标记 ${marker}）`);
     }

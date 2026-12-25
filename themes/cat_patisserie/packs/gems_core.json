@@ -78,6 +78,10 @@
       "game.room.needMore": "至少再来 1 位玩家",
       "game.room.configTarget": "目标美味星",
       "game.room.configTimeout": "每回合时间",
+      "game.room.difficulty.hard": "困难",
+      "game.room.difficulty.normal": "中等",
+      "game.room.difficulty.easy": "简单",
+      "game.room.configDifficulty": "AI 难度",
       "game.room.minutes": "{min} 分钟",
       "game.room.targetOption": "{points} {unit}",
       "game.room.hostHint": "你是店长，安排好猫猫伙伴就能开张啦～",
@@ -202,6 +206,10 @@
       "game.result.line": "{player}：{card} {cardPoints} {unit} + {patron} {patronPoints} {unit}",
       "game.result.tieChampion": "本局出现并列冠军，共同获胜！",
       "game.result.tieBreak": "同分时，已购甜品更少的一方胜出",
+      "game.result.win": "甜品屋大赢家！",
+      "game.result.score": "总美味星",
+      "game.result.cardPoints": "甜品得分",
+      "game.result.patronPoints": "美食家得分",
       "game.remote.title": "联机甜品屋",
       "game.remote.codeLabel": "房间房号",
       "game.remote.copy": "复制",
@@ -241,7 +249,8 @@
       "game.remote.err.notAllReady": "还有小伙伴没准备好呢",
       "game.remote.err.notHost": "只有店长才能开张哦",
       "game.remote.err.notStarted": "这局还没开始呢",
-      "game.remote.err.notYourTurn": "还没轮到你哦"
+      "game.remote.err.notYourTurn": "还没轮到你哦",
+      "game.remote.settings": "房间设置"
     },
     "botNames": [
       "小满",
@@ -369,7 +378,8 @@
       "emptySlot": "assets/gems_core/decor/empty-slot.svg",
       "star": "assets/gems_core/decor/star.svg",
       "victory": "assets/gems_core/decor/victory.svg"
-    }
+    },
+    "roomScene": "assets/gems_core/room/scene.jpg"
   },
   "isDefault": true
 }

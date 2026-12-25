@@ -1,11 +1,13 @@
 import { useMemo, type ReactNode } from 'react';
-import { CELL_IDS, habitatCoreInternals, type HabitatPlayerView } from '@boardgame/habitat-core';
+import { habitatCoreInternals, type BoardSide, type HabitatPlayerView } from '@boardgame/habitat-core';
 import type { ThemeApi } from '../../../theme/ThemeContext';
 import { boardGeometry, habitatAssets, hexPoints } from './helpers';
 
 interface HabitatBoardProps {
   theme: ThemeApi;
   pv: HabitatPlayerView;
+  /** board side (river = A 23 cells, island = B 25 cells) */
+  side?: BoardSide;
   /** show staged (unconfirmed) tokens of this player (only the local player on the main board) */
   showStaged: boolean;
   /** allow click interactions (local player's placement phase) */
@@ -20,6 +22,7 @@ interface HabitatBoardProps {
 export function HabitatBoard({
   theme,
   pv,
+  side = 'river',
   showStaged,
   interactive,
   selectedTerr,
@@ -28,7 +31,7 @@ export function HabitatBoard({
   onUndoAt,
 }: HabitatBoardProps) {
   const assets = habitatAssets(theme);
-  const geo = useMemo(() => boardGeometry(assets), [assets]);
+  const geo = useMemo(() => boardGeometry(assets, side), [assets, side]);
   const hexes = assets.terrainHexes ?? {};
   const pawRel = assets.pawIcons?.pink;
   const pawSrc = pawRel ? theme.asset(pawRel) : '';
@@ -36,7 +39,7 @@ export function HabitatBoard({
   const { canStackOn } = habitatCoreInternals;
 
   const body: ReactNode[] = [];
-  for (const cid of CELL_IDS) {
+  for (const cid of Object.keys(pv.board)) {
     const c = nodes[cid];
     if (!c) continue;
     const cell = pv.board[cid] ?? { top: null, height: 0, cube: false };

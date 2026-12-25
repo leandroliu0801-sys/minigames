@@ -27,7 +27,10 @@ import {
   rrPathOn,
   strokeRRon,
 } from '../../platform/style.ts';
+import { rkBigBtn, rkCells, rkChips, rkConfetti, rkDash, rkFit, rkFoot, rkGhostBtn, rkMedallion, rkOf, rkPanel, rkPanelHeader, rkRankRow, rkRibbon, rkStar, rkStatDraw, rkStatW, rkWrapStats, type RkChip, type RkStat } from '../../platform/result-kit.ts';
 import type { ThemeRuntime } from '../../theme/index.ts';
+import { mergeIncomingRoom, roomSig } from '../../online/room-sync.ts';
+import { drawOnlineRoomScene, type RoomCfgRow } from '../../online/room-scene.ts';
 import type {
   GameLaunchContext,
   GameMountHost,
@@ -971,12 +974,14 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
     const names = gtheme.botNames.filter(Boolean).slice(0, 3);
     return names.length ? names : ['机器人 1', '机器人 2', '机器人 3'];
   };
-  const META_OPTS = (((gemsCorePlugin as any).meta || {}).configOptions || {}) as { targetPoints?: number[]; turnTimeoutSeconds?: number[] };
+  const META_OPTS = (((gemsCorePlugin as any).meta || {}).configOptions || {}) as { targetPoints?: number[]; turnTimeoutSeconds?: number[]; difficulty?: string[] };
   const TARGET_OPTIONS: number[] = Array.isArray(META_OPTS.targetPoints) && META_OPTS.targetPoints.length ? META_OPTS.targetPoints.slice() : [12, 15, 18];
   const TIMEOUT_OPTIONS: number[] = Array.isArray(META_OPTS.turnTimeoutSeconds) && META_OPTS.turnTimeoutSeconds.length ? META_OPTS.turnTimeoutSeconds.slice() : [60, 120, 180, 300];
+  const DIFF_OPTIONS: string[] = Array.isArray(META_OPTS.difficulty) && META_OPTS.difficulty.length ? META_OPTS.difficulty.slice() : ['easy', 'normal', 'hard'];
   let roomBots: string[] = roomBotPool();
   let roomTarget = 15;
   let roomTimeout = 120;
+  let roomDifficulty = 'normal';
   // 占位会话：准备页阶段不使用；点「开始游戏」时按房间选择重建（2~4 席 + 目标分 / 每回合时间）
   let session: GemsSessionLike = createGemsSession({ selfName, botNames: roomBots.slice(), playerCount: roomBots.length + 1 });
 
@@ -1006,7 +1011,11 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
   let onlineSyncing = false;
   let onlineBusy = false;
   let onlineLeaveOpen = false;
+  /** S12 围坐房间页：房间设置抽屉是否展开 */
+  let roomCfgOpen = false;
   let onlineNetWarned = false;
+  /** 连续 sync 失败次数：偶发一次超时先不打扰玩家，连续失败才提示（避免「网络开小差」刷屏） */
+  let onlineSyncFails = 0;
   let onlineExpireSyncAt = 0;
   let onlineChatSeen = -1;
 
@@ -1023,6 +1032,8 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
   let discardSel: Partial<Record<ResourceId, number>> = {};
   let patronChoice: string | null = null;
   let toast: { msg: string; until: number } | null = null;
+  /** 刚进入结算页时清掉局内残留 toast（结算页自身的 toast 不受影响） */
+  let lastEnded = false;
   let toastTimer: any = 0;
   let aiTimer: any = 0;
   let aiRetries = 0;
@@ -1313,7 +1324,7 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
       selfName,
       botNames: roomBots.slice(),
       playerCount: roomBots.length + 1,
-      config: { targetPoints: roomTarget, turnTimeoutSeconds: roomTimeout },
+      config: { targetPoints: roomTarget, turnTimeoutSeconds: roomTimeout, difficulty: roomDifficulty as any },
     });
     mode = 'game';
     lastVersion = -1;
@@ -1498,6 +1509,7 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
 
   function resetAllUi(): void {
     resetTransient();
+    lastEnded = false;
     logOpen = false;
     logScroll = 0;
     logMaxScroll = 0;
@@ -3009,8 +3021,9 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
   /* ---------- 结算页 ---------- */
 
   function drawResult(c: any, th: GemsTheme, k: Tok, api: GameSlotApi, v: GemsPlayerView, vx: number, vy: number, vw: number, vh: number): void {
-    // 整屏主题背景渐变（与主包对局屏底一致）
+    const p = rkOf(api.theme);
     const T = api.theme;
+    // 整屏主题背景渐变（与主包对局屏底一致）
     if (T.bgStops && T.bgStops.length) {
       const g = c.createLinearGradient(vx, vy, vx + vw * 0.42, vy + vh);
       for (const stop of T.bgStops) g.addColorStop(stop.at, stop.color);
@@ -3019,15 +3032,12 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
       c.fillStyle = T.bg;
     }
     c.fillRect(vx, vy, vw, vh);
-
     hit(api, 'result:block', vx, vy, vw, vh, noop);
 
     const ranks = (session.rankings || []).slice().sort((a, b) => a.rank - b.rank || b.score - a.score);
-    const me = v.players.find((p) => p.id === session.selfId) || null;
-    const meRow = ranks.find((r) => r.playerId === session.selfId) || ranks[0];
-    const selfName = me ? me.nickname : session.playerName(session.selfId);
-    const scoreUnit = th.scoreUnit;
-    const terms = th.data.terms || {};
+    const me = v.players.find((pp) => pp.id === session.selfId) || null;
+    const myEntry = ranks.find((r) => r.playerId === session.selfId) || ranks[0];
+    const total = v.players.length;
     const minutes = Math.max(1, Math.round((Date.now() - session.startedAt) / 60000));
     const totalRounds = v.round;
     const d = (pid: string) => {
@@ -3041,190 +3051,161 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
       ? BONUS_RES.filter((id) => (me.bonuses?.[id] ?? 0) > 0).map((id) => `${th.resLabel(id)}×${me.bonuses[id]}`).join(' ') || th.t('game.assets.none')
       : th.t('game.assets.none');
     const tieChampion = ranks.filter((r) => r.rank === 1).length > 1;
-    const sameScoreOther = ranks.some((r) => r.playerId !== session.selfId && meRow && r.score === meRow.score);
+    const sameScoreOther = ranks.some((r) => r.playerId !== session.selfId && myEntry && r.score === myEntry.score);
+    const isWin = !!myEntry && myEntry.rank === 1;
 
-    // 本局小结（文本 + 自动折行）
-    const summaryLines: Array<{ icon: string | null; text: string }> = [
-      { icon: 'clock', text: th.t('game.result.duration', { minutes, rounds: totalRounds }) },
-      {
-        icon: 'star',
-        text: th.t('game.result.line', {
-          player: selfName,
-          card: terms.card || '',
-          patron: terms.patron || '',
-          cardPoints: myDetails.cardPoints,
-          patronPoints: myDetails.patronPoints,
-          unit: scoreUnit,
-        }),
-      },
-      { icon: 'paw', text: `${th.t('game.result.cards', { cards: myDetails.cards })} · ${th.t('game.result.patrons', { patrons: myPatrons })}` },
-      { icon: 'sparkle', text: `${th.t('game.assets.bonus')}：${bonusText}` },
-    ];
-    if (tieChampion) summaryLines.push({ icon: 'heart', text: th.t('game.result.tieChampion') });
-    if (sameScoreOther) summaryLines.push({ icon: 'star', text: th.t('game.result.tieBreak') });
+    const CX = 18;
+    const CW = DESIGN_W - 36;
+    const foot = rkFoot(api.layout.usableBottom);
+    const tb = api.layout.topbar;
 
-    const SX = 18;
-    const SW = DESIGN_W - 36;
-    const lineMaxW = SW - 30 - 16;
-    const wrapped: Array<{ icon: string | null; lines: string[] }> = [];
-    let summaryH = 30 + 8;
-    for (const ln of summaryLines) {
-      body(c, 10.8, 700);
-      const lines = wrapText(c, ln.text, lineMaxW);
-      wrapped.push({ icon: ln.icon, lines });
-      summaryH += lines.length * 17 + 3;
-    }
-    summaryH += 4;
-
-    const victoryImg = (() => {
-      const p = th.assets?.decor?.victory;
-      const path = p ? th.asset(p) : '';
-      return path ? images[path] || null : null;
-    })();
-    const artH = victoryImg ? 72 : 0;
-    const headerH = artH + (artH ? 4 : 0) + 32 + 20;
-    const ROW_H = 50;
-    const ROW_GAP = 6;
-    const ranksH = ranks.length * ROW_H + Math.max(0, ranks.length - 1) * ROW_GAP;
-    const ACT_H = 44;
-    const ACT2_H = 40;
-    const totalH = headerH + 12 + ranksH + 12 + summaryH + 14 + ACT_H + 8 + ACT2_H;
-    let y = Math.max(12, (DESIGN_H - totalH) / 2);
-
-    // 头部
-    if (victoryImg) {
-      drawContain(c, victoryImg, DESIGN_W / 2 - 36, y, 72, 72);
-      y += artH + 4;
-    }
-    body(c, 25, 900);
+    /* 头部：彩纸屑 + 奖章 + 丝带标题 + 副标题 + 胶囊 */
+    const y0 = tb.y + 2;
+    const badgeR = 27;
+    const badgeCy = y0 + badgeR;
+    const ribTop = badgeCy + badgeR + 10;
+    const ribH = 38;
+    const rtitle = ellipsize(c, th.t('game.result.title'), CW - 96);
+    body(c, 21, 900);
+    const bandW = Math.max(186, Math.min(CW, Math.round(c.measureText(rtitle).width) + 84));
+    const subCy = ribTop + ribH + 12;
+    rkConfetti(c, p, tb.y, Math.max(200, foot.backY - tb.y), { x0: 74, x1: 316, y0: ribTop + ribH - 2, y1: subCy + 22 });
+    rkStar(c, 44, y0 + 20, 7.2, mixHex(p.accent, 82, p.accentD));
+    rkStar(c, 64, y0 + 42, 4.4, rgba(p.accent, 0.92));
+    rkMedallion(c, p, DESIGN_W / 2, badgeCy, badgeR, 'star');
+    rkRibbon(c, p, DESIGN_W / 2, ribTop, bandW, ribH, rtitle);
+    body(c, 10.6, 600);
+    c.fillStyle = p.muted;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillStyle = k.TEXT;
-    c.fillText(th.t('game.result.title'), DESIGN_W / 2, y + 16);
-    body(c, 11.5, 700);
-    c.fillStyle = k.MUTED;
-    c.fillText(th.t('game.result.sub'), DESIGN_W / 2, y + 40);
-    y += headerH + 12;
+    c.fillText(ellipsize(c, th.t('game.result.sub'), CW), DESIGN_W / 2, subCy);
 
-    // 名次列表
-    for (const rk of ranks) {
+    const chips: RkChip[] = [{ text: th.t('game.result.duration', { minutes, rounds: totalRounds }), kind: 'soft' }];
+    if (isWin) chips.push({ text: th.t(tieChampion ? 'game.result.tieChampion' : 'game.result.win'), kind: 'win' });
+    else if (tieChampion) chips.push({ text: th.t('game.result.tieChampion'), kind: 'reason' });
+    if (sameScoreOther) chips.push({ text: th.t('game.result.tieBreak'), kind: 'soft' });
+    const headerBottom = rkChips(c, p, chips, CX, CW, subCy + 17);
+
+    /* 我的得分明细面板：甜品/美食家 两格 + 统计胶囊 + 常备行 */
+    const innerX = CX + 14;
+    const innerW = CW - 28;
+    const statLineH = 24;
+    const statGapY = 6;
+    const stats: RkStat[] = [
+      { text: th.t('game.result.cards', { cards: myDetails.cards }) },
+      { text: th.t('game.result.patrons', { patrons: myPatrons }) },
+    ];
+    const statLines = rkWrapStats(c, stats, innerW);
+    const bonusLineH = 13;
+    body(c, 9.2, 600);
+    const bonusLines = wrapText(c, `${th.t('game.assets.bonus')}：${bonusText}`, innerW);
+    const hasPanel = !!myEntry;
+    const statContentH = statLines.length * statLineH + (statLines.length - 1) * statGapY;
+    const panelH = hasPanel ? 13 + 22 + 8 + 54 + 11 + 1 + 11 + statContentH + 6 + bonusLines.length * bonusLineH + 13 : 0;
+
+    const fit = rkFit(headerBottom + 6, foot.midBottom, Math.max(1, ranks.length), panelH);
+
+    /* 排名行 */
+    for (let i = 0; i < ranks.length; i++) {
+      const rk = ranks[i];
       const isSelf = rk.playerId === session.selfId;
-      const bx = SX;
-      hardRR(c, bx, y, SW, ROW_H, 17, 2, isSelf ? rgba(k.PRIMARY, 0.24) : rgba(k.MUTED, 0.14));
-      fillRRon(c, bx, y, SW, ROW_H, 17, isSelf ? mixHex(k.PRIMARY, 10, k.S) : rgba(k.S, 0.9));
-      strokeRRon(c, bx + 0.75, y + 0.75, SW - 1.5, ROW_H - 1.5, 16.25, isSelf ? mixHex(k.PRIMARY, 52, k.S) : mixHex(k.MUTED, 20, k.S), isSelf ? 2 : 1.5);
-      const cy = y + ROW_H / 2;
-      // 名次徽标
-      const rcx = bx + 26;
-      if (rk.rank === 1) {
-        circle(c, rcx, cy, 15, accentSoft(k), mixHex(k.ACCENT, 60, k.S), 1.6);
-        drawIconOn(c, 'star', rcx, cy, 16, accentDark(k));
-      } else {
-        circle(c, rcx, cy, 15, k.ALT, mixHex(k.MUTED, 20, k.S), 1.5);
-        body(c, 13, 900);
-        c.fillStyle = k.TEXT;
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.fillText(String(rk.rank), rcx, cy + 0.4);
-      }
-      // 头像圆
-      const acx = bx + 52 + 17;
-      const nick = session.playerName(rk.playerId) || '?';
-      circle(c, acx, cy, 17, isSelf ? mixHex(k.PRIMARY, 18, k.S) : k.ALT, k.S, 2);
+      const pv = v.players.find((x) => x.id === rk.playerId) || null;
+      const nick = session.playerName(rk.playerId) || (pv ? pv.nickname : '') || '?';
+      const dt = d(rk.playerId);
+      const ringSoft = isSelf ? mixHex(p.primary, 18, p.surface) : mixHex(p.accent, 14, p.surface2);
+      const ringMain = isSelf ? p.primary : p.line;
       const avImg = isSelf && selfAvatarId ? images[`images/avatars/${selfAvatarId}.png`] : null;
-      if (avImg) {
-        clipRR(c, acx - 16, cy - 16, 32, 32, 16, () => drawCoverOn(c, avImg, acx - 16, cy - 16, 32, 32));
-      } else {
-        body(c, 13.5, 900);
-        c.fillStyle = isSelf ? k.TEXT : k.TEXT;
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.fillText(Array.from(nick)[0] || '?', acx, cy + 0.6);
+      rkRankRow(c, p, {
+        x: CX,
+        y: fit.blockTop + i * (fit.rowH + 8),
+        w: CW,
+        h: fit.rowH,
+        rank: rk.rank,
+        name: nick,
+        isSelf,
+        isFirst: rk.rank === 1,
+        score: String(rk.score),
+        unit: th.scoreUnit,
+        sub: th.t('game.result.cards', { cards: dt.cards }),
+        tags: isSelf ? [{ text: th.t('game.you'), kind: 'you' }] : [],
+        ringSoft,
+        ringMain,
+        avatar: (cx2: number, cy2: number, r2: number) => {
+          c.save();
+          c.beginPath();
+          c.arc(cx2, cy2, r2, 0, Math.PI * 2);
+          c.fillStyle = k.ALT;
+          c.fill();
+          c.clip();
+          if (avImg) drawCoverOn(c, avImg, cx2 - r2, cy2 - r2, r2 * 2, r2 * 2);
+          else {
+            body(c, Math.max(10, r2 * 0.9), 900);
+            c.fillStyle = k.TEXT;
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillText(Array.from(nick)[0] || '?', cx2, cy2 + 0.5);
+          }
+          c.restore();
+          circle(c, cx2, cy2, r2, undefined, mixHex(p.line, 70, p.muted), 1.2);
+        },
+      });
+    }
+
+    /* 我的得分明细面板 */
+    if (hasPanel && myEntry) {
+      const pTop = fit.panelTop;
+      rkPanel(c, p, CX, pTop, CW, panelH);
+      rkPanelHeader(c, p, innerX, innerW, pTop + 24, th.t('game.result.summary'), th.t('game.result.score'), String(myEntry.score));
+      const cellsTop = pTop + 13 + 22 + 8;
+      rkCells(
+        c,
+        p,
+        innerX,
+        cellsTop,
+        innerW,
+        [
+          { label: th.t('game.result.cardPoints'), val: String(myDetails.cardPoints), dot: p.accentD },
+          { label: th.t('game.result.patronPoints'), val: String(myDetails.patronPoints), dot: p.primaryD },
+        ],
+        54,
+      );
+      const divY = cellsTop + 54 + 11;
+      rkDash(c, p, innerX, divY, innerW);
+      let cy0 = divY + 11;
+      for (const ln of statLines) {
+        let cx0 = innerX;
+        for (const st of ln) {
+          const w0 = rkStatW(c, st);
+          rkStatDraw(c, p, cx0, cy0, w0, statLineH, st);
+          cx0 += w0 + 5;
+        }
+        cy0 += statLineH + statGapY;
       }
-      circle(c, acx, cy, 17, undefined, mixHex(k.MUTED, 18, k.S), 1.5);
-      // 名称 + 你标签
-      const nx = bx + 96;
-      body(c, 13, 900);
+      body(c, 9.2, 600);
+      c.fillStyle = p.muted;
       c.textAlign = 'left';
       c.textBaseline = 'middle';
-      c.fillStyle = k.TEXT;
-      const nameShown = ellipsize(c, nick, SW - 96 - 96);
-      c.fillText(nameShown, nx, cy - 8);
-      if (isSelf) {
-        body(c, 10, 900);
-        const youTxt = th.t('game.you');
-        const youW = c.measureText(youTxt).width + 12;
-        const youX = nx + c.measureText(nameShown).width + 6;
-        fillRRon(c, youX, cy - 8 - 8, youW, 16, 8, accentSoft(k));
-        c.fillStyle = accentDark(k);
-        c.textAlign = 'center';
-        c.fillText(youTxt, youX + youW / 2, cy - 8 + 0.3);
+      let by = cy0 - statGapY + 6 + 6.5;
+      for (const ln of bonusLines) {
+        c.fillText(ln, innerX, by);
+        by += bonusLineH;
       }
-      body(c, 10, 600);
-      c.fillStyle = k.MUTED;
-      c.textAlign = 'left';
-      c.fillText(th.t('game.opp.cards', { n: d(rk.playerId).cards }), nx, cy + 10);
-      // 分数
-      body(c, 10, 700);
-      c.fillStyle = k.MUTED;
-      c.textAlign = 'right';
-      const unitW = c.measureText(scoreUnit).width;
-      c.fillText(scoreUnit, bx + SW - 14, cy + 4);
-      body(c, 18, 900);
-      c.fillStyle = accentDark(k);
-      c.fillText(String(rk.score), bx + SW - 14 - unitW - 4, cy - 1);
-      y += ROW_H + ROW_GAP;
     }
-    y = y - ROW_GAP + 12;
 
-    // 本局小结
-    fillRRon(c, SX, y, SW, summaryH, 18, rgba(k.S, 0.84));
-    strokeRRon(c, SX + 0.75, y + 0.75, SW - 1.5, summaryH - 1.5, 17.25, mixHex(k.MUTED, 20, k.S), 1.5);
-    body(c, 11.5, 900);
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    c.fillStyle = accentDark(k);
-    c.fillText(th.t('game.result.summary'), SX + 14, y + 18);
-    let sy = y + 32;
-    for (const row of wrapped) {
-      for (let li = 0; li < row.lines.length; li++) {
-        const tx = SX + 16 + 14;
-        if (li === 0) {
-          if (row.icon) drawIconOn(c, row.icon, SX + 16 + 7, sy + 8, 12, accentMid(k));
-          else circle(c, SX + 16 + 7, sy + 8, 2.5, accentMid(k));
-        }
-        body(c, 10.8, 700);
-        c.textAlign = 'left';
-        c.textBaseline = 'middle';
-        c.fillStyle = k.TEXT;
-        c.fillText(row.lines[li], tx, sy + 8.4);
-        sy += 17;
-      }
-      sy += 3;
-    }
-    y += summaryH + 14;
-
-    // 操作（联机：只有房主能「再来一局」；返回大厅 = 离开房间）
-    if (onlineSession) {
-      const hostNow = !!(onlineRoom && onlineRoom.isHost);
-      drawBtn(c, k, SX, y, SW, ACT_H, th.t(hostNow ? 'game.result.again' : 'game.remote.againWait'), 'primary', hostNow, 14);
-      hit(api, 'result:again', SX, y, SW, ACT_H, () => {
-        if (!onlineRoom || !onlineRoom.isHost) {
-          showToast(th.t('game.remote.againWait'));
-          return;
-        }
-        onlineAction('rematch', {});
-      });
-      y += ACT_H + 8;
-      drawBtn(c, k, SX, y, SW, ACT2_H, th.t('game.result.back'), 'ghost', true, 12.5);
-      hit(api, 'result:back', SX, y, SW, ACT2_H, () => leaveOnlineAndExit());
-    } else {
-      drawBtn(c, k, SX, y, SW, ACT_H, th.t('game.result.again'), 'primary', true, 14);
-      hit(api, 'result:again', SX, y, SW, ACT_H, () => playAgain());
-      y += ACT_H + 8;
-      drawBtn(c, k, SX, y, SW, ACT2_H, th.t('game.result.back'), 'ghost', true, 12.5);
-      hit(api, 'result:back', SX, y, SW, ACT2_H, () => host.exitToLobby());
-    }
+    /* 底部：大号再来一局 + 返回大厅 */
+    const isOnline = !!onlineSession;
+    const isHost = !!(onlineRoom && onlineRoom.isHost);
+    const isGuest = isOnline && !isHost;
+    const againLabel = isGuest ? th.t('game.remote.againWait') : th.t('game.result.again');
+    rkBigBtn(c, p, CX, foot.againY, CW, foot.btnH, againLabel, isGuest);
+    if (isGuest) hit(api, 'result:again', CX, foot.againY, CW, foot.btnH, () => showToast(th.t('game.remote.againWait')));
+    else if (isOnline) hit(api, 'result:again', CX, foot.againY, CW, foot.btnH, () => onlineAction('rematch', {}));
+    else hit(api, 'result:again', CX, foot.againY, CW, foot.btnH, () => playAgain());
+    rkGhostBtn(c, p, CX, foot.backY, CW, foot.backH, th.t('game.result.back'), 13);
+    hit(api, 'result:back', CX, foot.backY, CW, foot.backH, () => {
+      if (isOnline) leaveOnlineAndExit();
+      else host.exitToLobby();
+    });
   }
 
   /* ====================================================================== *
@@ -3428,14 +3409,14 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
     }
     y += seatsH + 10;
 
-    // 配置卡片：目标分 + 每回合时间（选项来自内核 configOptions）
+    // 配置卡片：目标分 + 每回合时间 + AI 难度（选项来自内核 configOptions）
     const CFG_PAD = 14;
     const ROW_LABEL = 18;
     const SEG_H = 34;
-    const cfgH = CFG_PAD + ROW_LABEL + 6 + SEG_H + 10 + ROW_LABEL + 6 + SEG_H + CFG_PAD;
+    const cfgH = CFG_PAD + ROW_LABEL + 6 + SEG_H + 10 + ROW_LABEL + 6 + SEG_H + 10 + ROW_LABEL + 6 + SEG_H + CFG_PAD;
     drawPanel(c, k, CX, y, CW, cfgH, 22, 22);
     let cy = y + CFG_PAD;
-    const segRow = (label: string, labels: string[], selectedIdx: number, idPrefix: string, values: number[], onPick: (v: number) => void): void => {
+    const segRow = (label: string, labels: string[], selectedIdx: number, idPrefix: string, values: Array<number | string>, onPick: (v: any) => void): void => {
       body(c, 11.5, 900);
       c.fillStyle = accentDark(k);
       c.textAlign = 'left';
@@ -3486,7 +3467,18 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
       'room:time',
       TIMEOUT_OPTIONS,
       (sec) => {
-        roomTimeout = sec;
+        roomTimeout = Number(sec);
+        host.requestRender();
+      },
+    );
+    segRow(
+      th.t('game.room.configDifficulty'),
+      DIFF_OPTIONS.map((d) => th.t(`game.room.difficulty.${d}`)),
+      Math.max(0, DIFF_OPTIONS.indexOf(roomDifficulty)),
+      'room:difficulty',
+      DIFF_OPTIONS,
+      (d) => {
+        roomDifficulty = String(d);
         host.requestRender();
       },
     );
@@ -3546,6 +3538,8 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
     if (onlineRoom && typeof room.stateVersion === 'number' && typeof onlineRoom.stateVersion === 'number') {
       if (room.stateVersion < onlineRoom.stateVersion) return;
     }
+    // 事件增量与本地历史按 seq 合并（服务端只回 sinceSeq 之后的新事件）
+    room = mergeIncomingRoom(onlineRoom, room);
     onlineRoom = room;
     onlineIngestChat(room);
     if (onlineSession) onlineSession.applyRoom(room);
@@ -3589,14 +3583,24 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
     if (disposed || !onlineCall || !onlineCode || !onlineSession) return;
     if (mode !== 'online-room' && mode !== 'game') return;
     if (onlineSyncing) return;
+    // 自己正在提交动作时先不轮询：避免同一客户端两个请求互相争抢房间文档（乐观锁冲突 → 变慢 / 误报网络错误）
+    if (onlineSession.busy) return;
     onlineSyncing = true;
-    Promise.resolve(onlineCall('sync', { code: onlineCode }, 5000))
+    const sinceSeq = onlineRoom && typeof onlineRoom.seq === 'number' ? onlineRoom.seq : 0;
+    Promise.resolve(onlineCall('sync', { code: onlineCode, sig: roomSig(onlineRoom), sinceSeq }, 7000))
       .then((res) => {
         onlineSyncing = false;
         if (disposed) return;
         if (res && res.ok && res.room) {
           onlineNetWarned = false;
+          onlineSyncFails = 0;
           onlineApplyRoom(res.room);
+          return;
+        }
+        if (res && res.ok && res.unchanged) {
+          // 界面没有任何变化：服务端只回了极小的 unchanged 包，不解析大包也不重绘
+          onlineNetWarned = false;
+          onlineSyncFails = 0;
           return;
         }
         if (res && res.ok === false && (res.error === 'ROOM_NOT_FOUND' || res.error === 'NOT_IN_ROOM')) {
@@ -3607,14 +3611,17 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
           host.exitToLobby(msg);
           return;
         }
-        if (!res && !onlineNetWarned) {
+        onlineSyncFails += 1;
+        if (onlineSyncFails >= 2 && !onlineNetWarned) {
           onlineNetWarned = true;
           showToast(gtheme.t('game.remote.err.network'));
         }
       })
       .catch(() => {
         onlineSyncing = false;
-        if (!disposed && !onlineNetWarned) {
+        if (disposed) return;
+        onlineSyncFails += 1;
+        if (onlineSyncFails >= 2 && !onlineNetWarned) {
           onlineNetWarned = true;
           showToast(gtheme.t('game.remote.err.network'));
         }
@@ -3624,7 +3631,7 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
   /** 2 秒轮询（预览壳调试 550ms）；房间页与对局中持续运行，直到离开房间 */
   function armOnlinePoll(): void {
     if (onlinePollTimer || disposed) return;
-    const delay = DEBUG ? 550 : 2000;
+    const delay = DEBUG ? 550 : 2500;
     onlinePollTimer = setTimeout(() => {
       onlinePollTimer = 0;
       if (disposed) return;
@@ -3661,16 +3668,21 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
   }
 
   /** 房间页 / 结算页操作（readyRoom / startRoom / addBot / removeBot / updateRoomConfig / rematch） */
-  function onlineAction(action: string, payload: Record<string, any>): void {
+  function onlineAction(action: string, payload: Record<string, any>, retried = false): void {
     if (!onlineCall || !onlineCode || onlineBusy) return;
     onlineBusy = true;
-    Promise.resolve(onlineCall(action, { code: onlineCode, ...payload }, 6000))
+    Promise.resolve(onlineCall(action, { code: onlineCode, ...payload }, 8000))
       .then((res) => {
         onlineBusy = false;
         if (disposed) return;
         if (res && res.ok && res.room) {
           onlineNetWarned = false;
           onlineApplyRoom(res.room);
+          return;
+        }
+        // 并发写冲突 BUSY：服务端确认未落库，自动重试一次（其它错误/超时结果未知，不盲目重试避免重复操作）
+        if (res && res.error === 'BUSY' && !retried) {
+          onlineAction(action, payload, true);
           return;
         }
         const err = res && res.error ? String(res.error) : 'NETWORK';
@@ -3736,346 +3748,132 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
     const opts = room.configOptions || {};
     const targetOptions: number[] = Array.isArray(opts.targetPoints) && opts.targetPoints.length ? opts.targetPoints.slice() : TARGET_OPTIONS;
     const timeoutOptions: number[] = Array.isArray(opts.turnTimeoutSeconds) && opts.turnTimeoutSeconds.length ? opts.turnTimeoutSeconds.slice() : TIMEOUT_OPTIONS;
+    const diffOptions: string[] = Array.isArray(opts.difficulty) && opts.difficulty.length ? opts.difficulty.slice() : DIFF_OPTIONS;
     const target = Number(cfg.targetPoints) || 15;
     const timeout = Number(cfg.turnTimeoutSeconds) || 120;
+    const difficulty = String(cfg.difficulty || 'normal');
     const selfMember = members.find((m: any) => m.isSelf) || null;
     const allReady = members.every((m: any) => m.isBot || m.isHost || m.ready);
     const canStart = members.length >= minPlayers && allReady && room.status !== 'playing';
+    if (roomCfgOpen && (!onlineRoom || room.status !== 'waiting')) roomCfgOpen = false;
     c.save();
     hit(api, 'online:block', vx, vy, vw, vh, noop);
 
-    // 顶栏：返回圆钮 + 游戏名（右端避让微信胶囊，不放按钮）
-    const tb = api.layout.topbar;
-    const btnCx = 27;
-    const btnCy = tb.y + 22;
-    circle(c, btnCx, btnCy + 2, 17, rgba(k.MUTED, 0.16));
-    circle(c, btnCx, btnCy, 17, k.S, mixHex(k.MUTED, 26, k.S), 2);
-    drawIconOn(c, 'chevronLeft', btnCx, btnCy, 18, k.TEXT);
-    hit(api, 'online:back', 6, tb.y + 2, 44, 40, () => {
-      onlineLeaveOpen = true;
-      host.requestRender();
-    });
-    api.setDisplay(16);
-    c.fillStyle = k.TEXT;
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    c.fillText(ellipsize(c, th.t('game.remote.title'), 170), 54, tb.y + 22.4);
-
-    const CX = 14;
-    const CW = DESIGN_W - 28;
-    const PAD = 14;
-    const rowX = CX + 12;
-    const rowW = CW - 24;
-    let y = tb.y + 44 + 10;
-
-    // 房号卡片：小标 + 大房号 + 复制/分享
-    const codeH = 102;
-    drawPanel(c, k, CX, y, CW, codeH, 22, 22);
-    body(c, 10.5, 800);
-    c.fillStyle = k.MUTED;
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    c.fillText(th.t('game.remote.codeLabel'), CX + 16, y + 19);
-    api.setDisplay(31);
-    c.fillStyle = k.TEXT;
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    const codeStr = String(onlineCode || room.code || '').replace(/(\d{3})(\d{3})/, '$1 $2');
-    c.fillText(codeStr, CX + 16, y + 50);
-    body(c, 10.2, 700);
-    c.fillStyle = k.MUTED;
+    const readyOn = !!(selfMember && selfMember.ready);
+    const startLabel = canStart ? th.t('game.room.start') : members.length < minPlayers ? th.t('game.room.needMore') : th.t('game.remote.waitReady');
     const statusLine = th.t('game.room.members', { n: members.length, max: maxPlayers }) + ' · ' + th.t(isHost ? 'game.remote.statusHost' : 'game.remote.statusGuest');
-    c.fillText(ellipsize(c, statusLine, 150), CX + 16, y + 82);
-    // 右端两个按钮：复制房号 / 分享给好友
-    const btnW2 = 96;
-    const btnX2 = CX + CW - 14 - btnW2;
-    drawBtn(c, k, btnX2, y + 14, btnW2, 32, th.t('game.remote.copy'), 'ghost', true, 11);
-    hit(api, 'online:copy', btnX2, y + 14, btnW2, 32, () => copyRoomCode());
-    drawBtn(c, k, btnX2, y + 54, btnW2, 32, th.t('game.remote.share'), 'soft', true, 11);
-    hit(api, 'online:share', btnX2, y + 54, btnW2, 32, () => shareRoomCode());
-    y += codeH + 10;
-
-    // 席位卡片：成员行（准备状态/离线/机器人可移除）+ 一个空位（房主可加机器人）+ 提示
-    const ROW_H = 42;
-    const ROW_GAP = 5;
-    const ar = 15;
-    const hasEmpty = members.length < maxPlayers;
-    const emptyH = hasEmpty ? ROW_GAP + 38 : 0;
-    body(c, 10.2, 700);
-    const hintLines = wrapText(c, th.t(isHost ? 'game.remote.hostHint' : 'game.remote.memberHint'), rowW);
-    const rowsN = members.length;
-    const seatsH = PAD + 18 + 8 + rowsN * ROW_H + Math.max(0, rowsN - 1) * ROW_GAP + emptyH + 10 + hintLines.length * 14 + PAD;
-    drawPanel(c, k, CX, y, CW, seatsH, 22, 22);
-    const iy = y + PAD;
-    body(c, 11.5, 900);
-    c.fillStyle = accentDark(k);
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    c.fillText(th.t('game.room.members', { n: members.length, max: maxPlayers }), CX + 14, iy + 9);
-
-    const drawRowBg = (ry0: number, dashed = false): void => {
-      fillRRon(c, rowX, ry0, rowW, ROW_H, 14, dashed ? rgba(k.ALT, 0.6) : rgba(k.ALT, 0.94));
-      if (dashed) {
-        c.save();
-        c.setLineDash([4, 3]);
-        strokeRRon(c, rowX + 0.75, ry0 + 0.75, rowW - 1.5, ROW_H - 1.5, 13.25, rgba(k.MUTED, 0.4), 1.5);
-        c.restore();
-      } else {
-        strokeRRon(c, rowX + 0.75, ry0 + 0.75, rowW - 1.5, ROW_H - 1.5, 13.25, mixHex(k.MUTED, 16, k.ALT), 1.5);
-      }
+    const btnY = api.layout.usableBottom - 10 - 46;
+    const setCfg = (patch: Record<string, any>): void => {
+      onlineAction('updateRoomConfig', { config: patch });
     };
-    const drawAvatarCircle = (cx0: number, cy0: number, r: number, imgPath: string, name: string, soft: string, main: string): void => {
-      const img = imgPath ? images[imgPath] : null;
-      c.save();
-      c.beginPath();
-      c.arc(cx0, cy0, r, 0, Math.PI * 2);
-      c.fillStyle = soft;
-      c.fill();
-      c.clip();
-      if (!img || !drawContain(c, img, cx0 - r, cy0 - r, r * 2, r * 2)) {
-        body(c, 13, 900);
-        c.fillStyle = main;
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.fillText(Array.from(name || '?')[0] || '?', cx0, cy0 + 0.5);
-      }
-      c.restore();
-      circle(c, cx0, cy0, r, undefined, mixHex(k.MUTED, 18, k.S), 1.5);
-    };
-    const drawTag = (x0: number, yc: number, text: string, primary: boolean): number => {
-      body(c, 9.6, 800);
-      const tw = c.measureText(text).width;
-      const w0 = tw + 12;
-      fillRRon(c, x0, yc - 8.5, w0, 17, 8.5, primary ? k.PRIMARY : mixHex(k.ACCENT, 24, k.S));
-      c.fillStyle = primary ? k.ON : accentDark(k);
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText(text, x0 + w0 / 2, yc + 0.3);
-      return w0;
-    };
-
-    let ry = iy + 18 + 8;
-    for (let i = 0; i < members.length; i++) {
-      const m = members[i];
-      const yc = ry + ROW_H / 2;
-      drawRowBg(ry);
-      const avImgPath = m.avatar && /^[a-z]+$/.test(m.avatar) ? `images/avatars/${m.avatar}.png` : '';
-      drawAvatarCircle(rowX + 8 + ar, yc, ar, avImgPath, m.nickname, accentSoft(k), accentDark(k));
-      // 右侧可放移除按钮（房主 + 机器人）
-      const showRemove = isHost && m.isBot;
-      let rightLimit = rowX + rowW - 8;
-      if (showRemove) {
-        body(c, 10.2, 800);
-        const rmTxt = th.t('game.room.removeBot');
-        const rmW = Math.max(42, c.measureText(rmTxt).width + 18);
-        const rmX = rowX + rowW - 8 - rmW;
-        const rmY = ry + (ROW_H - 26) / 2;
-        drawBtn(c, k, rmX, rmY, rmW, 26, rmTxt, 'ghost', true, 10.2);
-        hit(api, `online:removeBot:${m.pid}`, rmX, rmY, rmW, 26, () => onlineAction('removeBot', { pid: m.pid }));
-        rightLimit = rmX - 6;
-      }
-      const nx = rowX + 8 + ar * 2 + 9;
-      body(c, 12.5, 900);
-      c.fillStyle = m.online === false && !m.isBot ? k.MUTED : k.TEXT;
-      c.textAlign = 'left';
-      c.textBaseline = 'middle';
-      const tags: Array<{ text: string; primary: boolean }> = [];
-      if (m.isHost) tags.push({ text: th.t('game.room.host'), primary: true });
-      if (m.isSelf) tags.push({ text: th.t('game.you'), primary: false });
-      if (m.isBot) tags.push({ text: th.t('game.room.bot'), primary: false });
-      if (!m.isBot && !m.isHost) tags.push({ text: th.t(m.ready ? 'game.remote.readyDone' : 'game.remote.unready'), primary: !!m.ready });
-      if (!m.isBot && m.online === false) tags.push({ text: th.t('game.remote.offline'), primary: false });
-      // 先算标签总宽，给名字留出空间
-      let tagsW = 0;
-      const tagWidths: number[] = [];
-      for (const tg of tags) {
-        body(c, 9.6, 800);
-        const tw = Math.min(64, c.measureText(tg.text).width) + 12;
-        tagWidths.push(tw);
-        tagsW += tw + 4;
-      }
-      tagsW = Math.max(0, tagsW - 4);
-      const nameMax = Math.max(40, rightLimit - nx - tagsW - (tags.length ? 6 : 0));
-      body(c, 12.5, 900);
-      const nameShown = ellipsize(c, String(m.nickname || ''), nameMax);
-      c.fillText(nameShown, nx, yc + 0.3);
-      let tagX = nx + c.measureText(nameShown).width + 6;
-      for (let ti = 0; ti < tags.length; ti++) {
-        if (tagX + tagWidths[ti] > rightLimit) break;
-        tagX += drawTag(tagX, yc, tags[ti].text, tags[ti].primary) + 4;
-      }
-      ry += ROW_H + ROW_GAP;
-    }
-
-    // 空位：房主可「添加机器人」；其他人只显示「空位 · 等好友加入」
-    if (hasEmpty) {
-      const yc = ry + 38 / 2;
-      drawRowBg(ry, true);
-      c.save();
-      // drawRowBg 按 ROW_H 画，这里覆盖为 38 高更紧凑（重画一次虚线框）
-      fillRRon(c, rowX, ry, rowW, 38, 13, rgba(k.ALT, 0.5));
-      c.setLineDash([4, 3]);
-      strokeRRon(c, rowX + 0.75, ry + 0.75, rowW - 1.5, 37.25, 12.25, rgba(k.MUTED, 0.4), 1.5);
-      c.restore();
-      body(c, 11.2, 900);
-      const emptyTxt = isHost ? th.t('game.remote.addBot') : th.t('game.remote.seatEmpty');
-      const emptyW = (isHost ? 17 : 0) + c.measureText(emptyTxt).width;
-      const sx0 = rowX + (rowW - emptyW) / 2;
-      if (isHost) drawIconOn(c, 'plus', sx0 + 5, yc, 13, accentDark(k));
-      c.fillStyle = isHost ? accentDark(k) : k.MUTED;
-      c.textAlign = 'left';
-      c.textBaseline = 'middle';
-      c.fillText(emptyTxt, sx0 + (isHost ? 17 : 0), yc + 0.3);
-      if (isHost) {
-        hit(api, 'online:addBot', rowX, ry, rowW, 38, () => {
-          const pool = roomBotPool();
-          const used = members.filter((m: any) => m.isBot).map((m: any) => m.nickname);
-          const name = pool.find((n) => used.indexOf(n) < 0) || `机器人${used.length + 1}`;
-          onlineAction('addBot', { name });
-        });
-      }
-      ry += 38;
-    }
-
-    // 提示
-    let hy = iy + 18 + 8 + rowsN * ROW_H + Math.max(0, rowsN - 1) * ROW_GAP + emptyH + 10;
-    body(c, 10.2, 700);
-    c.fillStyle = k.MUTED;
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    for (const ln of hintLines) {
-      c.fillText(ln, rowX, hy + 7);
-      hy += 14;
-    }
-    y += seatsH + 10;
-
-    // 配置卡片：目标分 + 每回合时间（房主可点选 → updateRoomConfig；其他人只读）
-    const CFG_PAD = 12;
-    const ROW_LABEL = 18;
-    const SEG_H = 32;
-    const cfgH = CFG_PAD + ROW_LABEL + 6 + SEG_H + 8 + ROW_LABEL + 6 + SEG_H + CFG_PAD;
-    drawPanel(c, k, CX, y, CW, cfgH, 22, 22);
-    let cy = y + CFG_PAD;
-    const segRow = (label: string, labels: string[], selectedIdx: number, idPrefix: string, values: number[], key: string, readOnly: boolean): void => {
-      body(c, 11.2, 900);
-      c.fillStyle = accentDark(k);
-      c.textAlign = 'left';
-      c.textBaseline = 'middle';
-      c.fillText(label, CX + 14, cy + ROW_LABEL / 2 + 0.3);
-      if (readOnly) {
-        body(c, 10, 700);
-        c.fillStyle = k.MUTED;
-        c.textAlign = 'right';
-        c.fillText(ellipsize(c, labels[selectedIdx] || '', 120), CX + CW - 14, cy + ROW_LABEL / 2 + 0.3);
-      }
-      cy += ROW_LABEL + 6;
-      const sx0 = CX + 14;
-      const sw = CW - 28;
-      const gap = 6;
-      const n = labels.length;
-      const cw = (sw - gap * (n - 1)) / n;
-      for (let i = 0; i < n; i++) {
-        const x0 = sx0 + i * (cw + gap);
-        const on = i === selectedIdx;
-        if (on) {
-          if (!readOnly) hardRR(c, x0, cy, cw, SEG_H, 12, 2, mixHex(k.PRIMARY, 62, '#000000'));
-          fillRRon(c, x0, cy, cw, SEG_H, 12, k.PRIMARY);
-          strokeRRon(c, x0 + 0.75, cy + 0.75, cw - 1.5, SEG_H - 1.5, 11.25, 'rgba(255,255,255,0.55)', 1.5);
-          c.fillStyle = k.ON;
-        } else {
-          fillRRon(c, x0, cy, cw, SEG_H, 12, rgba(k.ALT, 0.96));
-          strokeRRon(c, x0 + 0.75, cy + 0.75, cw - 1.5, SEG_H - 1.5, 11.25, mixHex(k.MUTED, 22, k.ALT), 1.5);
-          c.fillStyle = readOnly ? k.MUTED : k.TEXT;
-        }
-        body(c, 11.2, 900);
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.fillText(ellipsize(c, labels[i], cw - 8), x0 + cw / 2, cy + SEG_H / 2 + 0.4);
-        if (!readOnly) {
-          hit(api, `${idPrefix}:${values[i]}`, x0, cy, cw, SEG_H, () => onlineAction('updateRoomConfig', { config: { [key]: values[i] } }));
-        }
-      }
-      cy += SEG_H + 8;
-    };
-    segRow(
-      th.t('game.room.configTarget'),
-      targetOptions.map((tp) => th.t('game.room.targetOption', { points: tp, unit: th.scoreUnit })),
-      Math.max(0, targetOptions.indexOf(target)),
-      'online:target',
-      targetOptions,
-      'targetPoints',
-      !isHost,
-    );
-    segRow(
-      th.t('game.room.configTimeout'),
-      timeoutOptions.map((sec) => th.t('game.room.minutes', { min: Math.round(sec / 60) })),
-      Math.max(0, timeoutOptions.indexOf(timeout)),
-      'online:time',
-      timeoutOptions,
-      'turnTimeoutSeconds',
-      !isHost,
-    );
-
-    // 底部主按钮：房主=开张营业 / 等好友准备；其他人=准备 / 取消准备
-    const footH = 46;
-    const btnY = Math.max(y + cfgH + 10, api.layout.usableBottom - 12 - footH);
-    const footX = 18;
-    const footW = DESIGN_W - 36;
-    if (isHost) {
-      const label = canStart ? th.t('game.room.start') : members.length < minPlayers ? th.t('game.room.needMore') : th.t('game.remote.waitReady');
-      drawBtn(c, k, footX, btnY, footW, footH, label, 'primary', canStart, 14.5);
-      hit(api, 'online:start', footX, btnY, footW, footH, () => {
+    const rows: RoomCfgRow[] = [
+      {
+        label: th.t('game.room.configTarget'),
+        labels: targetOptions.map((tp) => th.t('game.room.targetOption', { points: tp, unit: th.scoreUnit })),
+        values: targetOptions,
+        selected: Math.max(0, targetOptions.indexOf(target)),
+        idPrefix: 'online:target',
+        onPick: isHost ? (v) => setCfg({ targetPoints: Number(v) }) : undefined,
+      },
+      {
+        label: th.t('game.room.configTimeout'),
+        labels: timeoutOptions.map((sec) => th.t('game.room.minutes', { min: Math.round(sec / 60) })),
+        values: timeoutOptions,
+        selected: Math.max(0, timeoutOptions.indexOf(timeout)),
+        idPrefix: 'online:time',
+        onPick: isHost ? (v) => setCfg({ turnTimeoutSeconds: Number(v) }) : undefined,
+      },
+      {
+        label: th.t('game.room.configDifficulty'),
+        labels: diffOptions.map((d) => th.t(`game.room.difficulty.${d}`)),
+        values: diffOptions,
+        selected: Math.max(0, diffOptions.indexOf(difficulty)),
+        idPrefix: 'online:difficulty',
+        onPick: isHost ? (v) => setCfg({ difficulty: String(v) }) : undefined,
+      },
+    ];
+    drawOnlineRoomScene({
+      c,
+      vx,
+      vy,
+      vw,
+      vh,
+      topbarY: api.layout.topbar.y,
+      usableBottom: api.layout.usableBottom,
+      pal: {
+        surface: k.S,
+        alt: k.ALT,
+        text: k.TEXT,
+        muted: k.MUTED,
+        primary: k.PRIMARY,
+        onPrimary: k.ON,
+        accentSoft: accentSoft(k),
+        accentDark: accentDark(k),
+        line: mixHex(k.MUTED, 22, k.ALT),
+        success: k.SUCCESS,
+        mutedChip: mixHex(k.MUTED, 14, k.S),
+        font: FONT,
+      },
+      images,
+      scenePath: th.roomScenePath(),
+      gameId: 'gems',
+      themeId: th.themeId,
+      t: (key, params) => th.t(key, params),
+      room,
+      members,
+      isHost,
+      maxPlayers,
+      startLabel,
+      canStart,
+      onStart: () => {
         if (!canStart) {
           showToast(members.length < minPlayers ? th.t('game.room.needMore') : th.t('game.remote.waitReady'));
           return;
         }
         onlineAction('startRoom', {});
-      });
-    } else {
-      const readyOn = !!(selfMember && selfMember.ready);
-      const label = readyOn ? th.t('game.remote.readyCancel') : th.t('game.remote.ready');
-      drawBtn(c, k, footX, btnY, footW, footH, label, readyOn ? 'ghost' : 'primary', true, 14.5);
-      hit(api, 'online:ready', footX, btnY, footW, footH, () => onlineAction('readyRoom', { ready: !readyOn }));
-    }
-
-    // 离开确认弹窗
-    if (onlineLeaveOpen) {
-      c.fillStyle = rgba(k.TEXT, 0.45);
-      c.fillRect(vx, vy, vw, vh);
-      hit(api, 'online:leaveScrim', vx, vy, vw, vh, () => {
-        onlineLeaveOpen = false;
+      },
+      readyLabel: readyOn ? th.t('game.remote.readyCancel') : th.t('game.remote.ready'),
+      readyOn,
+      onReady: () => onlineAction('readyRoom', { ready: !readyOn }),
+      onBack: () => {
+        onlineLeaveOpen = true;
         host.requestRender();
-      });
-      const w = 320;
-      body(c, 11.5, 700);
-      const bodyLines = wrapText(c, th.t('game.remote.leaveBody'), w - 44);
-      const h = 44 + bodyLines.length * 17 + 18 + 38 + 16;
-      const dx = (DESIGN_W - w) / 2;
-      const dy = (DESIGN_H - h) / 2 - 12;
-      drawPanel(c, k, dx, dy, w, h, 22, 22);
-      hit(api, 'online:leavePanel', dx, dy, w, h, noop);
-      body(c, 14, 900);
-      c.fillStyle = k.TEXT;
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText(th.t('game.remote.leaveTitle'), dx + w / 2, dy + 28);
-      body(c, 11.5, 700);
-      c.fillStyle = k.MUTED;
-      let ty = dy + 46;
-      for (const line of bodyLines) {
-        c.fillText(line, dx + w / 2, ty + 8);
-        ty += 17;
-      }
-      const dby = dy + h - 16 - 38;
-      const bw2 = (w - 32 - 10) / 2;
-      drawBtn(c, k, dx + 16, dby, bw2, 38, th.t('game.remote.leaveStay'), 'ghost', true, 12);
-      hit(api, 'online:leaveStay', dx + 16, dby, bw2, 38, () => {
-        onlineLeaveOpen = false;
-        host.requestRender();
-      });
-      drawBtn(c, k, dx + 16 + bw2 + 10, dby, bw2, 38, th.t('game.exit.leave'), 'primary', true, 12);
-      hit(api, 'online:leaveGo', dx + 16 + bw2 + 10, dby, bw2, 38, () => leaveOnlineAndExit());
-    }
+      },
+      onCopy: () => copyRoomCode(),
+      onShare: () => shareRoomCode(),
+      onAddBot: () => {
+        const pool = roomBotPool();
+        const used = members.filter((m: any) => m.isBot).map((m: any) => m.nickname);
+        const name = pool.find((n) => used.indexOf(n) < 0) || `机器人${used.length + 1}`;
+        onlineAction('addBot', { name });
+      },
+      onRemoveBot: (pid) => onlineAction('removeBot', { pid }),
+      avatarPath: (m) => (m && m.avatar && /^[a-z]+$/.test(m.avatar) ? `images/avatars/${m.avatar}.png` : ''),
+      hit: (id, x, y, w, h, fn) => hit(api, id, x, y, w, h, fn),
+      menu: {
+        open: roomCfgOpen,
+        setOpen: (open) => {
+          roomCfgOpen = open;
+          host.requestRender();
+        },
+        rows,
+        notes: [th.t(isHost ? 'game.remote.hostHint' : 'game.remote.memberHint')],
+      },
+      leave: {
+        open: onlineLeaveOpen,
+        title: th.t('game.remote.leaveTitle'),
+        body: th.t(room.status === 'playing' ? 'game.remote.leaveBodyPlaying' : 'game.remote.leaveBody'),
+        stay: th.t('game.remote.leaveStay'),
+        go: th.t('game.exit.leave'),
+        onStay: () => {
+          onlineLeaveOpen = false;
+          host.requestRender();
+        },
+        onGo: () => leaveOnlineAndExit(),
+      },
+      code: String(onlineCode || room.code || ''),
+      statusLine,
+    });
 
     if (toast) drawToast(c, k, toast.msg, api.layout, btnY - 10);
     c.restore();
@@ -4259,10 +4057,17 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
 
     c.save();
     if (session.ended) {
+      if (!lastEnded) {
+        clearToastTimer();
+        toast = null;
+      }
+      lastEnded = true;
       drawResult(c, th, k, api, v, vx, vy, vw, vh);
+      if (toast) drawToast(c, k, toast.msg, api.layout, api.layout.usableBottom - 114);
       c.restore();
       return;
     }
+    lastEnded = false;
 
     const me = v.players.find((p) => p.id === session.selfId) || null;
     const myTurn = session.isSelfTurn();
@@ -4426,7 +4231,7 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
       actions: ((room.actions || []) as any[]).length,
       serverNow: room.serverNow || 0,
       turnDeadline: room.turnDeadline || 0,
-      pollMs: DEBUG ? 550 : 2000,
+      pollMs: DEBUG ? 550 : 2500,
     };
   }
 
@@ -4457,9 +4262,11 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
         maxPlayers: 4,
         targetPoints: roomTarget,
         turnTimeoutSeconds: roomTimeout,
+        difficulty: roomDifficulty,
         canStart: roomBots.length >= 1,
         targetOptions: TARGET_OPTIONS.slice(),
         timeoutOptions: TIMEOUT_OPTIONS.slice(),
+        difficultyOptions: DIFF_OPTIONS.slice(),
       },
       round: v.round,
       phase: v.phase,

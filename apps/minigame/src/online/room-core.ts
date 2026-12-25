@@ -17,15 +17,37 @@
 import { gemsCorePlugin } from '@boardgame/gems-core';
 import { gizmosCorePlugin } from '@boardgame/gizmos-core';
 import { gridCorePlugin } from '@boardgame/grid-core';
+import { habitatCorePlugin } from '@boardgame/habitat-core';
+import { islandCorePlugin } from '@boardgame/island-core';
+import { roomSig } from './room-sync.ts';
+
+// 云函数运行时为 Nodejs16.13（没有全局 structuredClone），内核/托管/机器人都会 clone 状态：
+// 在模块加载时就补齐一个纯 JSON 深拷贝的 polyfill（仅当运行时缺失时生效）。
+{
+  const g: any = typeof globalThis !== 'undefined' ? globalThis : Function('return this')();
+  if (typeof g.structuredClone !== 'function') {
+    g.structuredClone = (value: any) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
+  }
+}
 
 /** 当前云函数已注册的玩法内核（S8+ 新增玩法时在此加一行） */
 export const ROOM_GAME_PLUGINS: Record<string, any> = {
   gems_core: gemsCorePlugin,
   gizmos_core: gizmosCorePlugin,
   grid_core: gridCorePlugin,
+  habitat_core: habitatCorePlugin,
+  island_core: islandCorePlugin,
 };
 
 export const OFFLINE_GRACE_MS = 15000;
+
+/**
+ * 在线心跳（lastSeenAt）落库节流：两次落库至少间隔 4 秒（配合 2.5 秒轮询，约每 5 秒落一次）。
+ * sync 每次都会刷新内存里的 lastSeenAt，若每次都写库，多人在线时同一房间文档会被频繁整篇覆盖
+ * （乐观锁冲突 → 重试 → 变慢 / BUSY）。4 秒节流 + 15 秒离线宽限：既保证其他玩家及时看到在线状态，
+ * 也留足余量（即使单次 sync 超时重试一次，也不会被误判离线交给托管）。
+ */
+export const PRESENCE_SAVE_MS = 4000;
 
 export type RoomStatus = 'waiting' | 'playing' | 'ended';
 
@@ -107,6 +129,8 @@ export type PublicRoom = {
   maxPlayers: number;
   stateVersion: number;
   seq: number;
+  /** 房间文档修订号（每次写库 +1；客户端用于丢弃乱序到达的旧快照） */
+  roomRev?: number;
   serverNow: number;
   startedAt: number;
   endedAt: number;
@@ -116,8 +140,12 @@ export type PublicRoom = {
   rankings: any[] | null;
   /** 自己的玩家视图（仅自己可见的信息） */
   view: any | null;
-  /** 公开事件（对局记录 / 播报） */
+  /** 公开事件（对局记录 / 播报）；增量下发时仅含 eventsBaseSeq 之后的新事件 */
   events: any[];
+  /** true 表示 events 是增量（只含 seq > eventsBaseSeq 的事件），客户端需与本地历史按 seq 合并 */
+  eventsDelta?: boolean;
+  /** 增量事件的起始基准：events 中的事件 seq 均大于该值；0 表示完整历史 */
+  eventsBaseSeq?: number;
   /** 当前自己的合法操作（服务端按完整 state 计算，只下发自己的） */
   actions: any[];
   configOptions: Record<string, any>;
@@ -238,7 +266,7 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
     });
   }
 
-  function buildPublicRoom(doc: RoomDoc, openid: string, t: number): PublicRoom {
+  function buildPublicRoom(doc: RoomDoc, openid: string, t: number, sinceSeq?: number): PublicRoom {
     const G = games[doc.gameId] || {};
     const meta = G.meta || {};
     const me = doc.members.find((m) => !m.isBot && m.openid === openid) || null;
@@ -248,6 +276,15 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
     if (doc.state && me && doc.status !== 'waiting') {
       view = G.getPlayerView(doc.state, me.pid);
       if (doc.status === 'playing') actions = G.getValidActions(doc.state, me.pid) || [];
+    }
+    // 事件增量：客户端带上自己已拿到的最大事件序号（sinceSeq），只回它还没见过的新事件
+    // （4 人整局事件可达 60KB+，每次 sync/move 都全量回传会拖慢网络、解析与重绘）
+    const totalEvents: any[] = doc.state ? doc.events : [];
+    let events: any[] = totalEvents;
+    let delta: { eventsDelta: boolean; eventsBaseSeq: number } | null = null;
+    if (doc.state && typeof sinceSeq === 'number' && sinceSeq >= 0 && sinceSeq <= doc.seq) {
+      events = totalEvents.filter((e) => e && e.seq > sinceSeq);
+      delta = { eventsDelta: true, eventsBaseSeq: sinceSeq };
     }
     const members: PublicMember[] = doc.members
       .slice()
@@ -283,6 +320,7 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
       maxPlayers,
       stateVersion: doc.stateVersion,
       seq: doc.seq,
+      roomRev: doc.version,
       serverNow: t,
       startedAt: doc.startedAt,
       endedAt: doc.endedAt,
@@ -291,7 +329,8 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
       ended: doc.status === 'ended',
       rankings: doc.status === 'ended' ? doc.rankings : null,
       view,
-      events: doc.state ? doc.events : [],
+      events,
+      ...(delta || {}),
       actions,
       configOptions: { ...(meta.configOptions || {}) },
       chat: Array.isArray(doc.chat) ? doc.chat.slice(-30) : [],
@@ -384,9 +423,9 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
 
   type MutateResult = { save: boolean; response: any; remove?: boolean };
 
-  /** 乐观锁读-改-写；冲突自动重试（最多 8 次） */
+  /** 乐观锁读-改-写；冲突自动重试（最多 12 次，带短暂随机退避避免多方同时重试形成活锁） */
   async function mutate(code: string, fn: (doc: RoomDoc, t: number) => MutateResult): Promise<{ response: any; doc: RoomDoc | null }> {
-    for (let attempt = 0; attempt < 8; attempt++) {
+    for (let attempt = 0; attempt < 12; attempt++) {
       const doc = await store.getRoom(code);
       if (!doc) return { response: deny('ROOM_NOT_FOUND'), doc: null };
       const draft: RoomDoc = clone(doc);
@@ -399,8 +438,12 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
       if (!res.save) return { response: res.response, doc: draft };
       draft.version = doc.version + 1;
       draft.updatedAt = t;
+      // 回调里 buildPublicRoom 拿到的还是写入前的修订号，这里同步成写入后的新修订号
+      if (res.response && res.response.room) res.response.room.roomRev = draft.version;
       const ok = await store.saveRoom(draft, doc.version);
       if (ok) return { response: res.response, doc: draft };
+      // 并发写冲突：让出 15~45ms 再重读重试
+      await new Promise<void>((resolve) => setTimeout(resolve, 15 + Math.floor(random() * 30)));
     }
     return { response: deny('BUSY'), doc: null };
   }
@@ -460,20 +503,30 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
     return response;
   }
 
-  async function doSync(code: string, openid: string): Promise<any> {
+  async function doSync(code: string, openid: string, data?: any): Promise<any> {
+    const sinceSeq = data && typeof data.sinceSeq === 'number' ? data.sinceSeq : undefined;
+    const clientSig = data && typeof data.sig === 'string' ? data.sig : '';
     const { response } = await mutate(code, (doc, t) => {
       const m = doc.members.find((x) => !x.isBot && x.openid === openid);
       if (!m) return { save: false, response: deny('NOT_IN_ROOM') };
       const before = m.lastSeenAt || 0;
       m.lastSeenAt = t;
-      let dirty = t - before > 3000;
+      let dirty = t - before > PRESENCE_SAVE_MS;
       if (m.left) {
         m.left = false;
         dirty = true;
       }
       const ticked = tick(doc, t);
       if (ticked) dirty = true;
-      return { save: dirty, response: { ok: true, room: buildPublicRoom(doc, openid, t) } };
+      const room = buildPublicRoom(doc, openid, t, sinceSeq);
+      // 轻量同步：界面相关字段与客户端本地完全一致时，只回一个极小的 unchanged 包（不回 view / actions / events / chat）
+      if (clientSig && clientSig === roomSig(room)) {
+        return {
+          save: dirty,
+          response: { ok: true, unchanged: true, serverNow: t, seq: doc.seq, stateVersion: doc.stateVersion },
+        };
+      }
+      return { save: dirty, response: { ok: true, room } };
     });
     return response;
   }
@@ -716,15 +769,17 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
 
       case 'move': {
         if (!code0) return deny('BAD_CODE');
+        const moveSinceSeq = data && typeof data.sinceSeq === 'number' ? data.sinceSeq : undefined;
         const { response } = await mutate(code0, (doc, t) => {
+          const pub = () => buildPublicRoom(doc, openid, t, moveSinceSeq);
           const m = doc.members.find((x) => !x.isBot && x.openid === openid);
           if (!m) return { save: false, response: deny('NOT_IN_ROOM') };
           const before = m.lastSeenAt || 0;
           m.lastSeenAt = t;
           if (m.left) m.left = false;
-          let dirty = t - before > 3000;
-          if (doc.status === 'ended') return { save: dirty, response: deny('GAME_OVER', { room: buildPublicRoom(doc, openid, t) }) };
-          if (doc.status !== 'playing') return { save: dirty, response: deny('ROOM_NOT_STARTED', { room: buildPublicRoom(doc, openid, t) }) };
+          let dirty = t - before > PRESENCE_SAVE_MS;
+          if (doc.status === 'ended') return { save: dirty, response: deny('GAME_OVER', { room: pub() }) };
+          if (doc.status !== 'playing') return { save: dirty, response: deny('ROOM_NOT_STARTED', { room: pub() }) };
           const G = games[doc.gameId];
           if (!G) return { save: dirty, response: deny('UNKNOWN_GAME') };
           let pid = currentPid(G, doc);
@@ -733,10 +788,10 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
             if (tick(doc, t)) dirty = true;
             pid = currentPid(G, doc);
             if ((doc.status as RoomStatus) !== 'playing') {
-              return { save: dirty, response: { ok: false, error: 'GAME_OVER', room: buildPublicRoom(doc, openid, t) } };
+              return { save: dirty, response: { ok: false, error: 'GAME_OVER', room: pub() } };
             }
             if (pid !== m.pid) {
-              return { save: dirty, response: deny('NOT_YOUR_TURN', { room: buildPublicRoom(doc, openid, t) }) };
+              return { save: dirty, response: deny('NOT_YOUR_TURN', { room: pub() }) };
             }
           }
           // 云端入参顶层 action 固定为 'move'，游戏操作放在 gameAction（单测直调时兼容 data.action 为对象）
@@ -746,7 +801,7 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
               : data && typeof data.action === 'object'
                 ? data.action
                 : null;
-          if (!action || typeof action !== 'object') return { save: dirty, response: deny('INVALID_ACTION', { room: buildPublicRoom(doc, openid, t) }) };
+          if (!action || typeof action !== 'object') return { save: dirty, response: deny('INVALID_ACTION', { room: pub() }) };
           let res: any = null;
           try {
             res = G.applyAction(doc.state, m.pid, action);
@@ -755,7 +810,7 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
           }
           if (!res || !res.valid || !res.nextState) {
             const errCode = (res && res.errorCode) || 'INVALID_ACTION';
-            return { save: dirty, response: deny(errCode, { room: buildPublicRoom(doc, openid, t) }) };
+            return { save: dirty, response: deny(errCode, { room: pub() }) };
           }
           recordResult(doc, G, res, t);
           if (doc.status === 'playing') {
@@ -763,14 +818,14 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
             doc.turnDeadline = t + timeoutMs(doc);
           }
           tick(doc, t);
-          return { save: true, response: { ok: true, room: buildPublicRoom(doc, openid, t) } };
+          return { save: true, response: { ok: true, room: pub() } };
         });
         return response;
       }
 
       case 'sync': {
         if (!code0) return deny('BAD_CODE');
-        return doSync(code0, openid);
+        return doSync(code0, openid, data);
       }
 
       case 'myRoom': {

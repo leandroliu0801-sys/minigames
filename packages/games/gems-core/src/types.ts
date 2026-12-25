@@ -19,9 +19,13 @@ export interface GemsPatronDef {
   requirements: Partial<Record<BonusResourceId, number>>;
 }
 
+/** AI 难度：easy = 原版托管策略；normal = 正常智力；hard = 高智力（带封锁与前瞻） */
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
 export interface GemsConfig {
   targetPoints: number;
   turnTimeoutSeconds: number;
+  difficulty: Difficulty;
 }
 
 export type GemsPhase = 'MAIN_ACTION' | 'DISCARD_RESOURCES' | 'CHOOSE_PATRON' | 'GAME_OVER';

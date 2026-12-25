@@ -156,6 +156,11 @@ export class GemsTheme {
     return this.asset(this.assets.background || '');
   }
 
+  /** 联机房间等待页的背景场景图（整个主题一张：围坐桌边的插画场景） */
+  roomScenePath(): string {
+    return this.asset(this.assets.roomScene || '');
+  }
+
   /** 当前主题全部资产路径（去重；用于分包内图片预加载） */
   allAssetPaths(): string[] {
     const out: string[] = [];

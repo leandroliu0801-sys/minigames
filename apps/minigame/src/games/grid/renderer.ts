@@ -41,7 +41,10 @@ import {
 } from '@boardgame/grid-core';
 import { drawIconOn } from '../../platform/icons.ts';
 import { clampN, drawCoverOn, fillRRon, mixHex, rgba, rrPathOn, strokeRRon } from '../../platform/style.ts';
+import { rkBigBtn, rkCells, rkChips, rkConfetti, rkDash, rkFit, rkFoot, rkGhostBtn, rkMedallion, rkOf, rkPanel, rkPanelHeader, rkRankRow, rkRibbon, rkStar, type RkChip } from '../../platform/result-kit.ts';
 import type { ThemeRuntime } from '../../theme/index.ts';
+import { mergeIncomingRoom, roomSig } from '../../online/room-sync.ts';
+import { drawOnlineRoomScene, type RoomCfgRow } from '../../online/room-scene.ts';
 import type {
   GameLaunchContext,
   GameMountHost,
@@ -961,9 +964,11 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
   };
   const META_OPTS = (((gridCorePlugin as any).meta || {}).configOptions || {}) as {
     turnTimeoutSeconds?: number[];
+    difficulty?: string[];
     regionSelection?: { optionKey?: string; modeKey?: string; items?: string[]; countByPlayers?: Record<string, number> };
   };
   const TIMEOUT_OPTIONS: number[] = Array.isArray(META_OPTS.turnTimeoutSeconds) && META_OPTS.turnTimeoutSeconds.length ? META_OPTS.turnTimeoutSeconds.slice() : [60, 120, 180, 300];
+  const DIFF_OPTIONS: string[] = Array.isArray(META_OPTS.difficulty) && META_OPTS.difficulty.length ? META_OPTS.difficulty.slice() : ['easy', 'normal', 'hard'];
   const REGION_ITEMS: string[] = (() => {
     const items = META_OPTS.regionSelection && META_OPTS.regionSelection.items;
     return Array.isArray(items) && items.length ? items.slice() : REGION_IDS.slice();
@@ -986,6 +991,7 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
   })();
   let roomBots: string[] = roomBotPool();
   let roomTimeout = 120;
+  let roomDifficulty = 'normal';
   let roomRegionMode: 'auto' | 'manual' = 'auto';
   let roomRegions: RegionId[] = [];
   let roomScroll = 0;
@@ -1023,7 +1029,11 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
   let onlineSyncing = false;
   let onlineBusy = false;
   let onlineLeaveOpen = false;
+  /** S12 围坐房间页：房间设置抽屉是否展开 */
+  let roomCfgOpen = false;
   let onlineNetWarned = false;
+  /** 连续 sync 失败次数：偶发一次超时先不打扰玩家，连续失败才提示（避免「网络开小差」刷屏） */
+  let onlineSyncFails = 0;
   let onlineExpireSyncAt = 0;
   let onlineChatSeen = -1;
 
@@ -1044,6 +1054,8 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
   let lastActiveId = '';
   let lastVersion = -1;
   let toast: { msg: string; until: number } | null = null;
+  /** 刚进入结算页时清掉局内残留 toast（结算页自身的 toast 不受影响） */
+  let lastEnded = false;
   let toastTimer: any = 0;
   let aiTimer: any = 0;
   let aiRetries = 0;
@@ -1443,6 +1455,7 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
         turnTimeoutSeconds: roomTimeout as GridConfig['turnTimeoutSeconds'],
         regionsMode: roomRegionMode,
         regions: roomRegionMode === 'manual' ? picked : [],
+        difficulty: roomDifficulty as GridConfig['difficulty'],
       },
     });
     mode = 'game';
@@ -1786,6 +1799,7 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
   function resetAllUi(): void {
     resetTransient();
     overlay = null;
+    lastEnded = false;
     nomPlant = null;
     bidValue = 0;
     discardPick = null;
@@ -2451,7 +2465,7 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
       roomRegionMode === 'auto'
         ? autoNoteLines.length * 15 + 4
         : Math.ceil(REGION_ITEMS.length / 3) * CHIP_H + (Math.ceil(REGION_ITEMS.length / 3) - 1) * CHIP_GAP + 8 + 16;
-    const cfgH = CFG_PAD + ROW_LABEL + 6 + SEG_H + 10 + ROW_LABEL + 6 + SEG_H + 8 + regionBlockH + 8 + ROW_LABEL + 6 + SEG_H + CFG_PAD;
+    const cfgH = CFG_PAD + ROW_LABEL + 6 + SEG_H + 10 + ROW_LABEL + 6 + SEG_H + 8 + regionBlockH + 8 + ROW_LABEL + 6 + SEG_H + 8 + ROW_LABEL + 6 + SEG_H + CFG_PAD;
     drawPanel(c, k, CX, y, CW, cfgH, 22, 22);
     let cy = y + CFG_PAD;
 
@@ -2551,6 +2565,28 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
         host.requestRender();
       });
     }
+    cy += SEG_H + 8;
+
+    // AI 难度
+    drawLabel(th.t('game.room.configDifficulty'));
+    const dSegs = drawSegRow(
+      c,
+      k,
+      CX + 14,
+      cy,
+      CW - 28,
+      SEG_H,
+      DIFF_OPTIONS.map((d) => th.t(`game.room.difficulty.${d}`)),
+      Math.max(0, DIFF_OPTIONS.indexOf(roomDifficulty)),
+      true,
+    );
+    for (let i = 0; i < DIFF_OPTIONS.length; i++) {
+      const d = DIFF_OPTIONS[i];
+      hitS(`room:difficulty:${d}`, dSegs[i].x, cy, dSegs[i].w, SEG_H, () => {
+        roomDifficulty = d;
+        host.requestRender();
+      });
+    }
     cy += SEG_H + CFG_PAD;
 
     y = Math.max(cy, y + cfgH) + 6;
@@ -2635,10 +2671,6 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
     const vw = vp.width / f.s;
     const vh = vp.height / f.s;
     if (DEBUG) debugHits = [];
-    tapZones = [];
-    mapInfo = null;
-    mapRect = null;
-    contentRect = null;
     const room = onlineRoom || { members: [], config: {}, configOptions: {}, canStart: false, isHost: false, minPlayers: 2, maxPlayers: 4 };
     const members = onlineMembers();
     const isHost = !!room.isHost;
@@ -2647,7 +2679,9 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
     const cfg = room.config || {};
     const opts = room.configOptions || {};
     const timeoutOptions: number[] = Array.isArray(opts.turnTimeoutSeconds) && opts.turnTimeoutSeconds.length ? opts.turnTimeoutSeconds.slice() : TIMEOUT_OPTIONS;
+    const diffOptions: string[] = Array.isArray(opts.difficulty) && opts.difficulty.length ? opts.difficulty.slice() : DIFF_OPTIONS;
     const timeout = Number(cfg.turnTimeoutSeconds) || 120;
+    const difficulty = String(cfg.difficulty || 'normal');
     const selfMember = members.find((m: any) => m.isSelf) || null;
     const allReady = members.every((m: any) => m.isBot || m.isHost || m.ready);
     const rcfg = onlineRegionConfig(room);
@@ -2655,308 +2689,93 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
     const regionStatus = regionSelStatus(rcfg.picked, need);
     const regionOk = rcfg.mode !== 'manual' || regionStatus === 'ok';
     const canStart = members.length >= minPlayers && allReady && regionOk && room.status !== 'playing';
+    if (roomCfgOpen && (!onlineRoom || room.status !== 'waiting')) roomCfgOpen = false;
     c.save();
     hit(api, 'online:block', vx, vy, vw, vh, noop);
 
-    const tb = api.layout.topbar;
-    drawBackCircle(c, k, tb.y, api, 'online:back', () => {
-      onlineLeaveOpen = true;
-      host.requestRender();
-    });
-    api.setDisplay(16);
-    c.fillStyle = k.TEXT;
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    c.fillText(ellipsize(c, th.t('game.remote.title'), 150), 54, tb.y + 22.4);
-    const logoImg = images[th.logoPath()];
-    if (logoImg) drawContain(c, logoImg, DESIGN_W - 7 - 87 - 8 - 68, tb.y + 3, 68, 36);
-
-    const CX = 14;
-    const CW = DESIGN_W - 28;
-    const PAD = 12;
-    const rowX = CX + 12;
-    const rowW = CW - 24;
-    const footH = 46;
-    const btnY = api.layout.usableBottom - 10 - footH;
-    const viewTop = tb.y + 44 + 8;
-    const viewBottom = btnY - 8;
-    const viewH = Math.max(80, viewBottom - viewTop);
-
-    c.save();
-    c.beginPath();
-    c.rect(8, viewTop, DESIGN_W - 16, viewH);
-    c.clip();
-    c.translate(0, -roomScroll);
-    const hitS = (id: string, x: number, y0: number, w: number, h: number, fn: () => void): void => hit(api, id, x, y0 - roomScroll, w, h, fn);
-
-    let y = viewTop;
-
-    // 房号卡片
-    const codeH = 92;
-    drawPanel(c, k, CX, y, CW, codeH, 22, 22);
-    body(c, 10.5, 800);
-    c.fillStyle = k.MUTED;
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    c.fillText(th.t('game.remote.codeLabel'), CX + 16, y + 17);
-    api.setDisplay(29);
-    c.fillStyle = k.TEXT;
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    const codeStr = String(onlineCode || room.code || '').replace(/(\d{3})(\d{3})/, '$1 $2');
-    c.fillText(codeStr, CX + 16, y + 44);
-    body(c, 10, 700);
-    c.fillStyle = k.MUTED;
+    const readyOn = !!(selfMember && selfMember.ready);
+    const startLabel = canStart
+      ? th.t('game.room.start')
+      : members.length < minPlayers
+        ? th.t('game.room.needMore')
+        : !regionOk
+          ? th.t('room.regionInvalid')
+          : th.t('game.remote.waitReady');
+    const setCfg = (patch: Record<string, any>): void => {
+      onlineAction('updateRoomConfig', { config: patch });
+    };
+    const autoNoteLines = rcfg.mode === 'auto' ? wrapText(c, th.t('room.regionAutoNote'), 326) : [];
+    const REGION_CHIP_H = 30;
+    const REGION_CHIP_GAP = 6;
+    const regionExtraH =
+      rcfg.mode === 'auto' ? autoNoteLines.length * 15 + 8 : Math.ceil(rcfg.items.length / 3) * (REGION_CHIP_H + REGION_CHIP_GAP) - REGION_CHIP_GAP + 10 + 18;
     const statusLine = th.t('game.room.members', { n: members.length, max: maxPlayers }) + ' · ' + th.t(isHost ? 'game.remote.statusHost' : 'game.remote.statusGuest');
-    c.fillText(ellipsize(c, statusLine, 170), CX + 16, y + 72);
-    const btnW2 = 88;
-    const btnX2 = CX + CW - 14 - btnW2;
-    drawBtn(c, k, btnX2, y + 13, btnW2, 30, th.t('game.remote.copy'), 'ghost', true, 11);
-    hitS('online:copy', btnX2, y + 13, btnW2, 30, () => copyRoomCode());
-    drawBtn(c, k, btnX2, y + 50, btnW2, 30, th.t('game.remote.share'), 'soft', true, 11);
-    hitS('online:share', btnX2, y + 50, btnW2, 30, () => shareRoomCode());
-    y += codeH + 8;
-
-    // 席位卡片
-    const ROW_H = 40;
-    const ROW_GAP = 5;
-    const ar = 14;
-    const hasEmpty = members.length < maxPlayers;
-    const emptyH = hasEmpty ? ROW_GAP + 34 : 0;
-    body(c, 10.2, 700);
-    const hintLines = wrapText(c, th.t(isHost ? 'game.remote.hostHint' : 'game.remote.memberHint'), rowW);
-    const rowsN = members.length;
-    const seatsH = PAD + 18 + 6 + rowsN * ROW_H + Math.max(0, rowsN - 1) * ROW_GAP + emptyH + 8 + hintLines.length * 14 + PAD;
-    drawPanel(c, k, CX, y, CW, seatsH, 22, 22);
-    const iy = y + PAD;
-    body(c, 11.5, 900);
-    c.fillStyle = accentDark(k);
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    c.fillText(th.t('game.room.members', { n: members.length, max: maxPlayers }), CX + 14, iy + 9);
-
-    const drawRowBg = (ry0: number, rh: number, dashed = false): void => {
-      fillRRon(c, rowX, ry0, rowW, rh, 13, dashed ? rgba(k.ALT, 0.6) : rgba(k.ALT, 0.94));
-      if (dashed) {
-        c.save();
-        c.setLineDash([4, 3]);
-        strokeRRon(c, rowX + 0.75, ry0 + 0.75, rowW - 1.5, rh - 1.5, 12.25, rgba(k.MUTED, 0.4), 1.5);
-        c.restore();
-      } else {
-        strokeRRon(c, rowX + 0.75, ry0 + 0.75, rowW - 1.5, rh - 1.5, 12.25, mixHex(k.MUTED, 16, k.ALT), 1.5);
-      }
-    };
-
-    let ry = iy + 18 + 6;
-    for (let i = 0; i < members.length; i++) {
-      const m = members[i];
-      const yc = ry + ROW_H / 2;
-      drawRowBg(ry, ROW_H);
-      const avImgPath = m.avatar && /^[a-z]+$/.test(m.avatar) ? `images/avatars/${m.avatar}.png` : '';
-      drawAvatarDisc(c, k, rowX + 8 + ar, yc, ar, avImgPath, m.nickname, m.isBot ? th.playerSoft(m.seat) : accentSoft(k), m.isBot ? th.playerColor(m.seat) : accentDark(k));
-      const showRemove = isHost && m.isBot;
-      let rightLimit = rowX + rowW - 8;
-      if (showRemove) {
-        body(c, 10, 800);
-        const rmTxt = th.t('game.room.removeBot');
-        const rmW = Math.max(40, c.measureText(rmTxt).width + 18);
-        const rmX = rowX + rowW - 8 - rmW;
-        const rmY = ry + (ROW_H - 26) / 2;
-        drawBtn(c, k, rmX, rmY, rmW, 26, rmTxt, 'ghost', true, 10);
-        hitS(`online:removeBot:${m.pid}`, rmX, rmY, rmW, 26, () => onlineAction('removeBot', { pid: m.pid }));
-        rightLimit = rmX - 6;
-      }
-      const nx = rowX + 8 + ar * 2 + 9;
-      c.fillStyle = m.online === false && !m.isBot ? k.MUTED : k.TEXT;
-      const tags: Array<{ text: string; primary: boolean }> = [];
-      if (m.isHost) tags.push({ text: th.t('game.room.host'), primary: true });
-      if (m.isSelf) tags.push({ text: th.t('game.you'), primary: false });
-      if (m.isBot) tags.push({ text: th.t('game.room.bot'), primary: false });
-      if (!m.isBot && !m.isHost) tags.push({ text: th.t(m.ready ? 'game.remote.readyDone' : 'game.remote.unready'), primary: !!m.ready });
-      if (!m.isBot && m.online === false) tags.push({ text: th.t('game.remote.offline'), primary: false });
-      let tagsW = 0;
-      const tagWidths: number[] = [];
-      for (const tg of tags) {
-        body(c, 9.4, 800);
-        const tw = Math.min(64, c.measureText(tg.text).width) + 12;
-        tagWidths.push(tw);
-        tagsW += tw + 4;
-      }
-      tagsW = Math.max(0, tagsW - 4);
-      const nameMax = Math.max(36, rightLimit - nx - tagsW - (tags.length ? 6 : 0));
-      body(c, 12.2, 900);
-      const nameShown = ellipsize(c, String(m.nickname || ''), nameMax);
-      c.textAlign = 'left';
-      c.textBaseline = 'middle';
-      c.fillText(nameShown, nx, yc + 0.3);
-      let tagX = nx + c.measureText(nameShown).width + 6;
-      for (let ti = 0; ti < tags.length; ti++) {
-        if (tagX + tagWidths[ti] > rightLimit) break;
-        tagX += drawTagChip(c, k, tagX, yc, tags[ti].text, tags[ti].primary) + 4;
-      }
-      ry += ROW_H + ROW_GAP;
-    }
-
-    if (hasEmpty) {
-      const yc = ry + 17;
-      drawRowBg(ry, 34, true);
-      body(c, 11, 900);
-      const emptyTxt = isHost ? th.t('game.remote.addBot') : th.t('game.remote.seatEmpty');
-      const emptyW = (isHost ? 17 : 0) + c.measureText(emptyTxt).width;
-      const sx0 = rowX + (rowW - emptyW) / 2;
-      if (isHost) drawIconOn(c, 'plus', sx0 + 5, yc, 13, accentDark(k));
-      c.fillStyle = isHost ? accentDark(k) : k.MUTED;
-      c.textAlign = 'left';
-      c.textBaseline = 'middle';
-      c.fillText(emptyTxt, sx0 + (isHost ? 17 : 0), yc + 0.3);
-      if (isHost) {
-        hitS('online:addBot', rowX, ry, rowW, 34, () => {
-          const pool = roomBotPool();
-          const used = members.filter((m: any) => m.isBot).map((m: any) => m.nickname);
-          const name = pool.find((n) => used.indexOf(n) < 0) || `机器人${used.length + 1}`;
-          onlineAction('addBot', { name });
-        });
-      }
-    }
-
-    let hy = iy + 18 + 6 + rowsN * ROW_H + Math.max(0, rowsN - 1) * ROW_GAP + emptyH + 8;
-    body(c, 10.2, 700);
-    c.fillStyle = k.MUTED;
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    for (const ln of hintLines) {
-      c.fillText(ln, rowX, hy + 7);
-      hy += 14;
-    }
-    y += seatsH + 8;
-
-    /* ---------- 配置卡片：每回合时间 + 在玩区域 ---------- */
-    const CFG_PAD = 10;
-    const ROW_LABEL = 16;
-    const SEG_H = 30;
-    const CHIP_H = 30;
-    const CHIP_GAP = 6;
-    body(c, 10.2, 700);
-    const autoNoteLines = rcfg.mode === 'auto' ? wrapText(c, th.t('room.regionAutoNote'), rowW - 4) : [];
-    const regionBlockH =
-      rcfg.mode === 'auto'
-        ? autoNoteLines.length * 15 + 4
-        : Math.ceil(rcfg.items.length / 3) * CHIP_H + (Math.ceil(rcfg.items.length / 3) - 1) * CHIP_GAP + 8 + 16;
-    const cfgH = CFG_PAD + ROW_LABEL + 5 + SEG_H + 8 + ROW_LABEL + 5 + SEG_H + 6 + regionBlockH + CFG_PAD;
-    drawPanel(c, k, CX, y, CW, cfgH, 22, 22);
-    let cy = y + CFG_PAD;
-
-    const drawLabel = (text: string, rightText?: string): void => {
-      body(c, 11, 900);
-      c.fillStyle = accentDark(k);
-      c.textAlign = 'left';
-      c.textBaseline = 'middle';
-      c.fillText(text, CX + 14, cy + ROW_LABEL / 2 + 0.3);
-      if (rightText) {
-        body(c, 10, 700);
-        c.fillStyle = k.MUTED;
-        c.textAlign = 'right';
-        c.fillText(ellipsize(c, rightText, 150), CX + CW - 14, cy + ROW_LABEL / 2 + 0.3);
-      }
-      cy += ROW_LABEL + 5;
-    };
-
-    // 每回合时间
-    const tLabels = timeoutOptions.map((sec) => th.t('game.room.minutes', { min: Math.round(sec / 60) }));
-    drawLabel(th.t('game.room.configTimeout'), isHost ? undefined : th.t('game.room.minutes', { min: Math.round(timeout / 60) }));
-    const tSegs = drawSegRow(c, k, CX + 14, cy, CW - 28, SEG_H, tLabels, Math.max(0, timeoutOptions.indexOf(timeout)), isHost);
-    if (isHost) {
-      for (let i = 0; i < timeoutOptions.length; i++) {
-        const sec = timeoutOptions[i];
-        hitS(`online:time:${sec}`, tSegs[i].x, cy, tSegs[i].w, SEG_H, () => onlineAction('updateRoomConfig', { config: { turnTimeoutSeconds: sec } }));
-      }
-    }
-    cy += SEG_H + 8;
-
-    // 在玩区域
-    drawLabel(th.t('room.regionTitle'), !isHost ? th.t(rcfg.mode === 'manual' ? 'room.regionManual' : 'room.regionAuto') : undefined);
-    const rSegs = drawSegRow(c, k, CX + 14, cy, CW - 28, SEG_H, [th.t('room.regionAuto'), th.t('room.regionManual')], rcfg.mode === 'auto' ? 0 : 1, isHost);
-    if (isHost) {
-      hitS('online:regionMode:auto', rSegs[0].x, cy, rSegs[0].w, SEG_H, () =>
-        onlineAction('updateRoomConfig', { config: { [rcfg.modeKey]: 'auto', [rcfg.optionKey]: [] } }),
-      );
-      hitS('online:regionMode:manual', rSegs[1].x, cy, rSegs[1].w, SEG_H, () =>
-        onlineAction('updateRoomConfig', {
-          config: { [rcfg.modeKey]: 'manual', [rcfg.optionKey]: pickConnectedDefault(need) },
-        }),
-      );
-    }
-    cy += SEG_H + 6;
-
-    if (rcfg.mode === 'auto') {
-      body(c, 10.2, 700);
-      c.fillStyle = k.MUTED;
-      c.textAlign = 'left';
-      c.textBaseline = 'middle';
-      for (const ln of autoNoteLines) {
-        c.fillText(ln, CX + 16, cy + 7);
-        cy += 15;
-      }
-      cy += 4;
-    } else {
-      const cols = 3;
-      const gap = 6;
-      const chipW = (rowW - gap * (cols - 1)) / cols;
-      for (let i = 0; i < rcfg.items.length; i++) {
-        const r = rcfg.items[i] as RegionId;
-        const col = i % cols;
-        const rowI = Math.floor(i / cols);
-        const rx = rowX + col * (chipW + gap);
-        const ry0 = cy + rowI * (CHIP_H + CHIP_GAP);
-        const sel = rcfg.picked.indexOf(r) >= 0;
-        drawRegionChip(c, th, k, rx, ry0, chipW, CHIP_H, r, sel, isHost);
-        if (isHost) {
-          const next = sortRegions(
-            sel ? rcfg.picked.filter((x) => x !== r) : sel || regionSelStatus(rcfg.picked, need) === 'short' || rcfg.picked.length < need ? rcfg.picked.concat(r) : rcfg.picked,
-          );
-          hitS(`online:region:${r}`, rx, ry0, chipW, CHIP_H, () =>
-            onlineAction('updateRoomConfig', { config: { [rcfg.modeKey]: 'manual', [rcfg.optionKey]: next } }),
-          );
-        }
-      }
-      cy += Math.ceil(rcfg.items.length / cols) * (CHIP_H + CHIP_GAP) - CHIP_GAP + 8;
-      body(c, 10.4, 800);
-      c.textAlign = 'left';
-      c.textBaseline = 'middle';
-      if (regionStatus === 'ok') {
-        c.fillStyle = successDark(k);
-        c.fillText(ellipsize(c, th.t('room.regionOk', { list: rcfg.picked.map((r) => th.regionName(r)).join(th.t('list.sep')) }), rowW), rowX, cy + 7);
-      } else if (regionStatus === 'unconnected') {
-        c.fillStyle = k.DANGER;
-        c.fillText(ellipsize(c, th.t('room.regionConnect'), rowW), rowX, cy + 7);
-      } else {
-        c.fillStyle = k.MUTED;
-        c.fillText(ellipsize(c, th.t('room.regionHint', { need, have: rcfg.picked.length }), rowW), rowX, cy + 7);
-      }
-      cy += 16;
-    }
-    cy += CFG_PAD;
-    y = Math.max(cy, y + cfgH) + 6;
-
-    roomScrollMax = Math.max(0, y - roomScroll + 6 - viewBottom);
-    if (roomScroll > roomScrollMax) roomScroll = roomScrollMax;
-    if (roomScroll < 0) roomScroll = 0;
-    c.restore();
-
-    if (roomScrollMax > 0) {
-      const trackH = viewH - 12;
-      const thumbH = Math.max(28, trackH * (viewH / (viewH + roomScrollMax)));
-      const thumbY = viewTop + 6 + (trackH - thumbH) * (roomScroll / roomScrollMax);
-      fillRRon(c, DESIGN_W - 6.5, viewTop + 6, 3, trackH, 1.5, rgba(k.MUTED, 0.16));
-      fillRRon(c, DESIGN_W - 6.5, thumbY, 3, thumbH, 1.5, rgba(k.MUTED, 0.42));
-    }
-
-    const footX = 18;
-    const footW = DESIGN_W - 36;
-    if (isHost) {
-      const label = canStart ? th.t('game.room.start') : members.length < minPlayers ? th.t('game.room.needMore') : !regionOk ? th.t('room.regionInvalid') : th.t('game.remote.waitReady');
-      drawBtn(c, k, footX, btnY, footW, footH, label, 'primary', canStart, 14);
-      hit(api, 'online:start', footX, btnY, footW, footH, () => {
+    const btnY = api.layout.usableBottom - 10 - 46;
+    const rows: RoomCfgRow[] = [
+      {
+        label: th.t('game.room.configTimeout'),
+        labels: timeoutOptions.map((sec) => th.t('game.room.minutes', { min: Math.round(sec / 60) })),
+        values: timeoutOptions,
+        selected: Math.max(0, timeoutOptions.indexOf(timeout)),
+        idPrefix: 'online:time',
+        onPick: isHost ? (v) => setCfg({ turnTimeoutSeconds: Number(v) }) : undefined,
+      },
+      {
+        label: th.t('game.room.configDifficulty'),
+        labels: diffOptions.map((d) => th.t(`game.room.difficulty.${d}`)),
+        values: diffOptions,
+        selected: Math.max(0, diffOptions.indexOf(difficulty)),
+        idPrefix: 'online:difficulty',
+        onPick: isHost ? (v) => setCfg({ difficulty: String(v) }) : undefined,
+      },
+      {
+        label: th.t('room.regionTitle'),
+        labels: [th.t('room.regionAuto'), th.t('room.regionManual')],
+        values: ['auto', 'manual'],
+        selected: rcfg.mode === 'auto' ? 0 : 1,
+        idPrefix: 'online:regionMode',
+        onPick: isHost
+          ? (v) =>
+              onlineAction('updateRoomConfig', {
+                config: { [rcfg.modeKey]: String(v), [rcfg.optionKey]: v === 'manual' ? pickConnectedDefault(need) : [] },
+              })
+          : undefined,
+      },
+    ];
+    drawOnlineRoomScene({
+      c,
+      vx,
+      vy,
+      vw,
+      vh,
+      topbarY: api.layout.topbar.y,
+      usableBottom: api.layout.usableBottom,
+      pal: {
+        surface: k.S,
+        alt: k.ALT,
+        text: k.TEXT,
+        muted: k.MUTED,
+        primary: k.PRIMARY,
+        onPrimary: k.ON,
+        accentSoft: accentSoft(k),
+        accentDark: accentDark(k),
+        line: mixHex(k.MUTED, 22, k.ALT),
+        success: k.SUCCESS,
+        mutedChip: mixHex(k.MUTED, 14, k.S),
+        font: FONT,
+      },
+      images,
+      scenePath: th.roomScenePath(),
+      gameId: 'grid',
+      themeId: th.themeId,
+      t: (key, params) => th.t(key, params),
+      room,
+      members,
+      isHost,
+      maxPlayers,
+      startLabel,
+      canStart,
+      onStart: () => {
         if (members.length < minPlayers) {
           showToast(th.t('game.room.needMore'));
           return;
@@ -2970,54 +2789,108 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
           return;
         }
         onlineAction('startRoom', {});
-      });
-    } else {
-      const readyOn = !!(selfMember && selfMember.ready);
-      const label = readyOn ? th.t('game.remote.readyCancel') : th.t('game.remote.ready');
-      drawBtn(c, k, footX, btnY, footW, footH, label, readyOn ? 'ghost' : 'primary', true, 14);
-      hit(api, 'online:ready', footX, btnY, footW, footH, () => onlineAction('readyRoom', { ready: !readyOn }));
-    }
+      },
+      readyLabel: readyOn ? th.t('game.remote.readyCancel') : th.t('game.remote.ready'),
+      readyOn,
+      onReady: () => onlineAction('readyRoom', { ready: !readyOn }),
+      onBack: () => {
+        onlineLeaveOpen = true;
+        host.requestRender();
+      },
+      onCopy: () => copyRoomCode(),
+      onShare: () => shareRoomCode(),
+      onAddBot: () => {
+        const pool = roomBotPool();
+        const used = members.filter((m: any) => m.isBot).map((m: any) => m.nickname);
+        const name = pool.find((n) => used.indexOf(n) < 0) || `机器人${used.length + 1}`;
+        onlineAction('addBot', { name });
+      },
+      onRemoveBot: (pid) => onlineAction('removeBot', { pid }),
+      avatarPath: (m) => (m && m.avatar && /^[a-z]+$/.test(m.avatar) ? `images/avatars/${m.avatar}.png` : ''),
+      hit: (id, x, y, w, h, fn) => hit(api, id, x, y, w, h, fn),
+      menu: {
+        open: roomCfgOpen,
+        setOpen: (open) => {
+          roomCfgOpen = open;
+          host.requestRender();
+        },
+        rows,
+        extraH: regionExtraH,
+        extraDraw: (cc: any, x: number, y: number, w: number) => {
+          if (rcfg.mode === 'auto') {
+            body(cc, 10.2, 700);
+            cc.fillStyle = k.MUTED;
+            cc.textAlign = 'left';
+            cc.textBaseline = 'middle';
+            let ny = y + 2;
+            for (const ln of autoNoteLines) {
+              cc.fillText(ln, x + 2, ny + 7);
+              ny += 15;
+            }
+            return;
+          }
+          const cols = 3;
+          const gap = 6;
+          const chipW = (w - gap * (cols - 1)) / cols;
+          for (let i = 0; i < rcfg.items.length; i++) {
+            const r = rcfg.items[i] as RegionId;
+            const col = i % cols;
+            const rowI = Math.floor(i / cols);
+            const rx = x + col * (chipW + gap);
+            const ry0 = y + rowI * (REGION_CHIP_H + REGION_CHIP_GAP);
+            const sel = rcfg.picked.indexOf(r) >= 0;
+            drawRegionChip(cc, th, k, rx, ry0, chipW, REGION_CHIP_H, r, sel, isHost);
+            if (isHost) {
+              const next = sortRegions(
+                sel
+                  ? rcfg.picked.filter((t) => t !== r)
+                  : sel || regionSelStatus(rcfg.picked, need) === 'short' || rcfg.picked.length < need
+                    ? rcfg.picked.concat(r)
+                    : rcfg.picked,
+              );
+              hit(api, `online:region:${r}`, rx, ry0, chipW, REGION_CHIP_H, () =>
+                onlineAction('updateRoomConfig', { config: { [rcfg.modeKey]: 'manual', [rcfg.optionKey]: next } }),
+              );
+            }
+          }
+          let sy = y + Math.ceil(rcfg.items.length / cols) * (REGION_CHIP_H + REGION_CHIP_GAP) - REGION_CHIP_GAP + 8;
+          body(cc, 10.2, 800);
+          cc.textAlign = 'left';
+          cc.textBaseline = 'middle';
+          if (regionStatus === 'ok') {
+            cc.fillStyle = successDark(k);
+            cc.fillText(ellipsize(cc, th.t('room.regionOk', { list: rcfg.picked.map((r) => th.regionName(r)).join(th.t('list.sep')) }), w - 4), x + 2, sy + 7);
+          } else if (regionStatus === 'unconnected') {
+            cc.fillStyle = k.DANGER;
+            cc.fillText(ellipsize(cc, th.t('room.regionConnect'), w - 4), x + 2, sy + 7);
+          } else {
+            cc.fillStyle = k.MUTED;
+            cc.fillText(ellipsize(cc, th.t('room.regionHint', { need, have: rcfg.picked.length }), w - 4), x + 2, sy + 7);
+          }
+          sy += 16;
+        },
+        notes: [th.t(isHost ? 'game.remote.hostHint' : 'game.remote.memberHint')],
+      },
+      leave: {
+        open: onlineLeaveOpen,
+        title: th.t('game.remote.leaveTitle'),
+        body: th.t(room.status === 'playing' ? 'game.remote.leaveBodyPlaying' : 'game.remote.leaveBody'),
+        stay: th.t('game.remote.leaveStay'),
+        go: th.t('game.exit.leave'),
+        onStay: () => {
+          onlineLeaveOpen = false;
+          host.requestRender();
+        },
+        onGo: () => leaveOnlineAndExit(),
+      },
+      code: String(onlineCode || room.code || ''),
+      statusLine,
+    });
 
-    if (onlineLeaveOpen) {
-      drawScrim(c, k, vx, vy, vw, vh);
-      hit(api, 'online:leaveScrim', vx, vy, vw, vh, () => {
-        onlineLeaveOpen = false;
-        host.requestRender();
-      });
-      const w = 320;
-      const playing = room.status === 'playing';
-      body(c, 11.5, 700);
-      const bodyLines = wrapText(c, th.t(playing ? 'game.remote.leaveBodyPlaying' : 'game.remote.leaveBody'), w - 44);
-      const h = 44 + bodyLines.length * 17 + 18 + 38 + 16;
-      const dx = (DESIGN_W - w) / 2;
-      const dy = (DESIGN_H - h) / 2 - 12;
-      drawPanel(c, k, dx, dy, w, h, 22, 22);
-      hit(api, 'online:leavePanel', dx, dy, w, h, noop);
-      body(c, 14, 900);
-      c.fillStyle = k.TEXT;
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText(th.t('game.remote.leaveTitle'), dx + w / 2, dy + 28);
-      body(c, 11.5, 700);
-      c.fillStyle = k.MUTED;
-      let ty2 = dy + 46;
-      for (const line of bodyLines) {
-        c.fillText(line, dx + w / 2, ty2 + 8);
-        ty2 += 17;
-      }
-      const dby = dy + h - 16 - 38;
-      const bw2 = (w - 32 - 10) / 2;
-      drawBtn(c, k, dx + 16, dby, bw2, 38, th.t('game.remote.leaveStay'), 'ghost', true, 12);
-      hit(api, 'online:leaveStay', dx + 16, dby, bw2, 38, () => {
-        onlineLeaveOpen = false;
-        host.requestRender();
-      });
-      drawBtn(c, k, dx + 16 + bw2 + 10, dby, bw2, 38, th.t('game.exit.leave'), 'primary', true, 12);
-      hit(api, 'online:leaveGo', dx + 16 + bw2 + 10, dby, bw2, 38, () => leaveOnlineAndExit());
-    }
     if (toast) drawToast(c, k, toast.msg, api.layout, btnY - 10);
     c.restore();
   }
+
 
   /* ====================================================================== *
    * 对局整屏（顶栏 / 回合条 / 页签 / 内容 / 底部行动条 / 弹层）
@@ -3063,11 +2936,17 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
     hit(api, 'game:block', vx, vy, vw, vh, noop);
 
     if (session.ended) {
+      if (!lastEnded) {
+        clearToastTimer();
+        toast = null;
+      }
+      lastEnded = true;
       renderResult(api, vx, vy, vw, vh);
-      if (toast) drawToast(c, k, toast.msg, api.layout, api.layout.usableBottom - 8);
+      if (toast) drawToast(c, k, toast.msg, api.layout, api.layout.usableBottom - 114);
       c.restore();
       return;
     }
+    lastEnded = false;
     const v = session.view;
     if (!v || !Array.isArray(v.players)) {
       c.restore();
@@ -3399,14 +3278,16 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
     const c = api.ctx;
     const th = gtheme;
     const k = tok(api.theme);
+    const p = rkOf(api.theme);
     const v = session.view;
     const tb = api.layout.topbar;
     const list: GridRankingEntry[] = ((session.rankings || (v && v.rankings) || []) as GridRankingEntry[])
       .slice()
       .sort((a, b) => a.rank - b.rank || (a.details ? a.details.seat : 0) - (b.details ? b.details.seat : 0));
-    const topSafe = tb.y;
+    const roundNo = v && typeof v.round === 'number' ? v.round : 0;
+    const total = v && Array.isArray(v.players) ? v.players.length : list.length;
 
-    /* 背景：主题底图 + 柔光渐变 + 撒花纸屑 */
+    /* 背景：主题底图 + 柔光渐变 */
     const bg = images[th.backgroundPath()];
     if (bg) drawCoverOn(c, bg, vx, vy, vw, vh);
     const bgG = c.createLinearGradient(0, vy, 0, vy + 420);
@@ -3420,197 +3301,121 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
     }
     c.fillStyle = bgG;
     c.fillRect(vx, vy, vw, vh);
-    // 纸屑 / 爱心 / 星星（固定伪随机，避免跳动）
-    const confettiCols = k.CLASSIC
-      ? ['#c9983a', '#b4553f', '#7d9450', '#3c6da4', '#b06a33']
-      : ['#f7a8bb', '#ffd27d', '#a8dcc0', '#9fc4f0', '#f6b3d0', '#f8c9a0'];
-    const conf: Array<{ x: number; y: number; s: number; r: number; col: string; kind: number }> = [];
-    {
-      let seed = 20260909;
-      const rnd = (): number => {
-        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-        return seed / 0x7fffffff;
-      };
-      for (let i = 0; i < 26; i++) {
-        conf.push({
-          x: rnd() * DESIGN_W,
-          y: topSafe + 10 + rnd() * 470,
-          s: 6 + rnd() * 7,
-          r: rnd() * Math.PI,
-          col: confettiCols[Math.floor(rnd() * confettiCols.length)],
-          kind: Math.floor(rnd() * 3),
-        });
-      }
-    }
-    for (const p of conf) {
-      c.save();
-      c.translate(p.x, p.y);
-      c.rotate(p.r);
-      if (p.kind === 0) {
-        fillRRon(c, -p.s / 2, -p.s / 4, p.s, p.s / 2, p.s / 4, rgba(p.col, 0.8));
-      } else if (p.kind === 1) {
-        drawIconOn(c, k.CLASSIC ? 'star' : 'heart', 0, 0, p.s * 1.5, rgba(p.col, 0.85));
-      } else {
-        drawIconOn(c, 'sparkle', 0, 0, p.s * 1.4, rgba(p.col, 0.9));
-      }
-      c.restore();
-    }
 
-    const CX = 20;
-    const CW = DESIGN_W - 40;
-    const roundNo = v && typeof v.round === 'number' ? v.round : 0;
+    const CX = 18;
+    const CW = DESIGN_W - 36;
+    const foot = rkFoot(api.layout.usableBottom);
 
-    let y = topSafe + 10;
+    /* 头部：彩纸屑 + 奖杯奖章 + 丝带标题 + 副标题 + 终局/获胜胶囊 */
+    const y0 = tb.y + 2;
+    const badgeR = 27;
+    const badgeCy = y0 + badgeR;
+    const ribTop = badgeCy + badgeR + 10;
+    const ribH = 38;
+    const rtitle = ellipsize(c, th.t('result.title'), CW - 96);
+    body(c, 21, 900);
+    const bandW = Math.max(186, Math.min(CW, Math.round(c.measureText(rtitle).width) + 84));
+    const subCy = ribTop + ribH + 12;
+    rkConfetti(c, p, tb.y, Math.max(200, foot.backY - tb.y), { x0: 74, x1: 316, y0: ribTop + ribH - 2, y1: subCy + 22 });
+    rkStar(c, 44, y0 + 20, 7.2, mixHex(p.accent, 82, p.accentD));
+    rkStar(c, 64, y0 + 42, 4.4, rgba(p.accent, 0.92));
     const trophy = images[th.decorPath('trophy')];
-    if (trophy) drawContain(c, trophy, DESIGN_W / 2 - 36, y, 72, 72);
-    else drawIconOn(c, 'star', DESIGN_W / 2, y + 36, 52, goldColor());
-    y += 72;
-
-    body(c, 27, 900);
-    c.fillStyle = k.TEXT;
+    rkMedallion(c, p, DESIGN_W / 2, badgeCy, badgeR, 'star', trophy || undefined);
+    rkRibbon(c, p, DESIGN_W / 2, ribTop, bandW, ribH, rtitle);
+    body(c, 10.6, 600);
+    c.fillStyle = p.muted;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText(th.t('result.title'), DESIGN_W / 2, y + 16);
-    drawIconOn(c, k.CLASSIC ? 'star' : 'heart', DESIGN_W / 2 - 74, y + 16, 13, k.CLASSIC ? goldColor() : mixHex(k.PRIMARY, 70, '#FFFFFF'));
-    drawIconOn(c, k.CLASSIC ? 'star' : 'heart', DESIGN_W / 2 + 74, y + 16, 13, k.CLASSIC ? goldColor() : mixHex(k.PRIMARY, 70, '#FFFFFF'));
-    y += 36;
-    body(c, 11.2, 700);
-    c.fillStyle = k.MUTED;
-    c.fillText(ellipsize(c, th.t('result.sub', { round: roundNo }), CW - 20), DESIGN_W / 2, y + 6);
-    y += 22;
+    c.fillText(ellipsize(c, th.t('result.sub', { round: roundNo }), CW), DESIGN_W / 2, subCy);
 
-    const cardH = 78;
-    const cardGap = 12;
-    const n = Math.max(1, list.length);
-    const footH = 48;
-    const btnBackY = api.layout.usableBottom - 12 - footH;
-    const btnAgainY = btnBackY - 10 - footH;
-    const maxCardsBottom = btnAgainY - 12;
-    const availForCards = Math.max(140, maxCardsBottom - y);
-    const fitCardH = Math.min(cardH, Math.floor((availForCards - (n - 1) * cardGap) / n));
-    const rankHex = ['#E8A92E', '#8FA2B4', '#D18B5C', '#C49A78'];
+    const myEntry: GridRankingEntry | undefined = list.find((r) => r.playerId === session.selfId) || list[0];
+    const isWin = !!myEntry && myEntry.rank === 1;
+    const chips: RkChip[] = [];
+    if (th.has('reason.end_of_step3_round')) chips.push({ text: th.t('reason.end_of_step3_round'), kind: 'reason' });
+    if (isWin) chips.push({ text: th.t('result.win'), kind: 'win' });
+    const headerBottom = chips.length ? rkChips(c, p, chips, CX, CW, subCy + 17) : subCy + 9;
 
+    /* 我的得分明细面板：小镇/现金/烤炉 三格 + 终局说明 */
+    const innerX = CX + 14;
+    const innerW = CW - 28;
+    const myD = ((myEntry && myEntry.details) || {}) as Record<string, number>;
+    const noteLineH = 14;
+    body(c, 9.2, 600);
+    const noteLines = wrapText(c, th.t('result.note'), innerW);
+    const hasPanel = !!myEntry;
+    const panelH = hasPanel ? 13 + 22 + 8 + 54 + 11 + 1 + 11 + noteLines.length * noteLineH + 13 : 0;
+
+    const fit = rkFit(headerBottom + 6, foot.midBottom, Math.max(1, list.length), panelH);
+
+    /* 排名行 */
     for (let i = 0; i < list.length; i++) {
       const r = list[i];
-      const cy = y + i * (fitCardH + cardGap);
-      const first = r.rank === 1;
-      const cx0 = CX + (first ? 4 : 8);
-      const cw0 = CW - (first ? 8 : 16);
-      c.save();
-      if (first) {
-        c.shadowColor = rgba(goldColor(), 0.5);
-        c.shadowBlur = 18;
-        c.shadowOffsetY = 4;
-      }
-      fillRRon(c, cx0, cy, cw0, fitCardH, 20, first ? mixHex(goldColor(), 13, k.S) : k.CLASSIC ? rgba(k.S, 0.96) : '#FFFCF7');
-      c.restore();
-      strokeRRon(c, cx0 + 1, cy + 1, cw0 - 2, fitCardH - 2, 19, first ? goldColor() : k.CLASSIC ? mixHex(k.MUTED, 28, k.S) : mixHex(k.PRIMARY, 20, k.S), first ? 2.6 : 1.5);
-
-      const midY = cy + fitCardH / 2;
-      // 名次徽章（左）
-      const rkx = cx0 + 24;
-      if (first) {
-        // 皇冠
-        c.save();
-        c.fillStyle = goldColor();
-        c.beginPath();
-        c.moveTo(rkx - 12, midY + 7);
-        c.lineTo(rkx - 15, midY - 8);
-        c.lineTo(rkx - 6, midY - 2);
-        c.lineTo(rkx, midY - 12);
-        c.lineTo(rkx + 6, midY - 2);
-        c.lineTo(rkx + 15, midY - 8);
-        c.lineTo(rkx + 12, midY + 7);
-        c.closePath();
-        c.fill();
-        fillRRon(c, rkx - 12, midY + 5, 24, 4, 2, '#C98B1E');
-        c.restore();
-      } else {
-        const rc = rankHex[Math.min(r.rank - 1, rankHex.length - 1)] || rankHex[3];
-        circle(c, rkx, midY, 12, rc, mixHex(rc, 62, '#5b4636'), 1.4);
-        circle(c, rkx, midY, 9.2, undefined, 'rgba(255,255,255,0.55)', 1.1);
-        body(c, 12.5, 900);
-        c.fillStyle = '#FFFFFF';
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.fillText(String(r.rank), rkx, midY + 0.6);
-      }
-      // 头像（大圆 + 玩家色双环）
-      const rr = Math.min(23, fitCardH * 0.32);
-      const acx = cx0 + 62;
-      const pv = v && Array.isArray(v.players) ? v.players.find((p) => p.id === r.playerId) : null;
+      const isSelf = r.playerId === session.selfId;
+      const pv = v && Array.isArray(v.players) ? v.players.find((x) => x.id === r.playerId) : null;
       const plName = (pv && pv.nickname) || session.playerName(r.playerId) || '';
-      const seat = r.details && typeof r.details.seat === 'number' ? r.details.seat : pv ? pv.seat : 0;
-      circle(c, acx, midY, rr + 3, th.playerSoft(seat), th.playerColor(seat), 2.2);
-      drawAvatarDisc(c, k, acx, midY, rr - 1, '', plName, th.playerSoft(seat), th.playerColor(seat));
-
-      // 分数与单位（右）
-      const scoreTxt = String(r.score != null ? r.score : r.details ? r.details.powered : 0);
-      body(c, 26, 900);
-      const scoreW = c.measureText(scoreTxt).width;
-      body(c, 11, 900);
-      const unitW = c.measureText(th.scoreUnit).width;
-      const sealR = 13;
-      const sealCx = cx0 + cw0 - 14 - sealR;
-      const scoreRight = sealCx - sealR - 10;
-      const unitX = scoreRight - unitW;
-      const numX = unitX - 4;
-      const scCol = first ? '#D89A24' : r.rank === 2 ? (k.CLASSIC ? '#3c6da4' : '#4F8FD6') : k.CLASSIC ? '#a93c2c' : '#E2648C';
-      body(c, 26, 900);
-      c.fillStyle = scCol;
-      c.textAlign = 'right';
-      c.textBaseline = 'middle';
-      c.fillText(scoreTxt, numX, midY + 0.5);
-      body(c, 11, 900);
-      c.fillStyle = k.TEXT;
-      c.textAlign = 'left';
-      c.fillText(th.scoreUnit, unitX, midY + 5.5);
-      // 名次印章（最右）
-      const sealCol = first ? '#E8A92E' : r.rank === 2 ? '#6FB3A8' : '#E88FA8';
-      circle(c, sealCx, midY, sealR, sealCol, mixHex(sealCol, 58, '#5b4636'), 1.4);
-      circle(c, sealCx, midY, sealR - 3.4, undefined, 'rgba(255,255,255,0.6)', 1.1);
-      drawIconOn(c, 'star', sealCx, midY, 12, '#FFF8E4');
-
-      // 名字与明细
-      const nx = acx + rr + 4 + 10;
-      const textMax = Math.max(40, numX - scoreW - 12 - nx);
-      body(c, 15.5, 900);
-      c.fillStyle = k.TEXT;
-      c.textAlign = 'left';
-      c.textBaseline = 'middle';
-      const shownName = ellipsize(c, plName + (r.playerId === session.selfId ? ` ${th.t('game.you')}` : ''), textMax);
-      c.fillText(shownName, nx, midY - 10);
-      body(c, 9.8, 700);
-      c.fillStyle = k.MUTED;
-      const detail = r.details ? th.t('result.rankDetail', { cities: r.details.cities, money: r.details.money, plants: r.details.plantCount }) : '';
-      c.fillText(ellipsize(c, detail, textMax), nx, midY + 10.5);
+      const seat = r.details && typeof r.details.seat === 'number' ? r.details.seat : pv ? pv.seat : i;
+      const d = r.details || { cities: 0, money: 0, plantCount: 0, powered: r.score || 0, seat };
+      const avPath = isSelf && selfAvatarId ? `images/avatars/${selfAvatarId}.png` : '';
+      rkRankRow(c, p, {
+        x: CX,
+        y: fit.blockTop + i * (fit.rowH + 8),
+        w: CW,
+        h: fit.rowH,
+        rank: r.rank,
+        name: plName,
+        isSelf,
+        isFirst: r.rank === 1,
+        score: String(r.score != null ? r.score : d.powered || 0),
+        unit: th.scoreUnit,
+        sub: th.t('result.rankDetail', { cities: d.cities || 0, money: d.money || 0, plants: d.plantCount || 0 }),
+        tags: isSelf ? [{ text: th.t('result.you'), kind: 'you' }] : [],
+        ringSoft: th.playerSoft(seat),
+        ringMain: th.playerColor(seat),
+        avatar: (cx2: number, cy2: number, r2: number) => drawAvatarDisc(c, k, cx2, cy2, r2, avPath, plName, th.playerSoft(seat), th.playerColor(seat)),
+      });
     }
 
-    // 结算说明
-    if (btnAgainY - 20 > y + n * (fitCardH + cardGap) - cardGap) {
-      body(c, 9.4, 700);
-      c.fillStyle = k.MUTED;
-      c.textAlign = 'center';
-      c.fillText(ellipsize(c, th.t('result.note'), CW), DESIGN_W / 2, Math.min(btnAgainY - 14, y + n * (fitCardH + cardGap) + 4));
+    /* 我的得分明细面板 */
+    if (hasPanel && myEntry) {
+      const pTop = fit.panelTop;
+      rkPanel(c, p, CX, pTop, CW, panelH);
+      rkPanelHeader(c, p, innerX, innerW, pTop + 24, th.t('result.detailTitle'), th.t('result.totalLabel'), String(myEntry.score));
+      const cellsTop = pTop + 13 + 22 + 8;
+      rkCells(
+        c,
+        p,
+        innerX,
+        cellsTop,
+        innerW,
+        [
+          { label: th.t('result.cellCities'), val: String(Number(myD.cities) || 0), dot: p.accentD },
+          { label: th.t('result.cellMoney'), val: String(Number(myD.money) || 0), dot: p.primaryD },
+          { label: th.t('result.cellPlants'), val: String(Number(myD.plantCount) || 0), dot: p.success },
+        ],
+        54,
+      );
+      const divY = cellsTop + 54 + 11;
+      rkDash(c, p, innerX, divY, innerW);
+      body(c, 9.2, 600);
+      c.fillStyle = p.muted;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      let ny = divY + 11 + 7;
+      for (const ln of noteLines) {
+        c.fillText(ln, innerX, ny);
+        ny += noteLineH;
+      }
     }
 
+    /* 底部：大号再来一局 + 返回大厅 */
     const isOnline = !!onlineSession;
-    const isHost = !!(onlineRoom && onlineRoom.isHost);
-    if (isOnline && !isHost) {
-      fillRRon(c, 24, btnAgainY, DESIGN_W - 48, footH, footH / 2, rgba(k.ALT, 0.86));
-      strokeRRon(c, 24.75, btnAgainY + 0.75, DESIGN_W - 49.5, footH - 1.5, footH / 2 - 0.75, mixHex(k.MUTED, 18, k.S), 1.4);
-      body(c, 13.5, 800);
-      c.fillStyle = k.MUTED;
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText(th.t('game.remote.againWait'), DESIGN_W / 2, btnAgainY + footH / 2 + 0.4);
-      hit(api, 'result:again', 24, btnAgainY, DESIGN_W - 48, footH, noop);
-    } else {
-      drawBtn(c, k, 24, btnAgainY, DESIGN_W - 48, footH, th.t('result.again'), 'primary', true, 15);
-      hit(api, 'result:again', 24, btnAgainY, DESIGN_W - 48, footH, () => playAgain());
-    }
-    drawBtn(c, k, 24, btnBackY, DESIGN_W - 48, footH, th.t('result.back'), 'ghost', true, 15);
-    hit(api, 'result:back', 24, btnBackY, DESIGN_W - 48, footH, () => {
+    const isGuest = isOnline && !(onlineRoom && onlineRoom.isHost);
+    const againLabel = isGuest ? th.t('game.remote.againWait') : th.t('result.again');
+    rkBigBtn(c, p, CX, foot.againY, CW, foot.btnH, againLabel, isGuest);
+    if (isGuest) hit(api, 'result:again', CX, foot.againY, CW, foot.btnH, () => showToast(th.t('game.remote.againWait')));
+    else hit(api, 'result:again', CX, foot.againY, CW, foot.btnH, () => playAgain());
+    rkGhostBtn(c, p, CX, foot.backY, CW, foot.backH, th.t('result.back'), 13);
+    hit(api, 'result:back', CX, foot.backY, CW, foot.backH, () => {
       if (isOnline) leaveOnlineAndExit();
       else host.exitToLobby();
     });
@@ -6244,6 +6049,8 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
     if (onlineRoom && typeof room.stateVersion === 'number' && typeof onlineRoom.stateVersion === 'number') {
       if (room.stateVersion < onlineRoom.stateVersion) return;
     }
+    // 事件增量与本地历史按 seq 合并（服务端只回 sinceSeq 之后的新事件）
+    room = mergeIncomingRoom(onlineRoom, room);
     const prevStatus = onlineRoom && onlineRoom.status;
     onlineRoom = room;
     onlineIngestChat(room);
@@ -6293,14 +6100,24 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
     if (disposed || !onlineCall || !onlineCode || !onlineSession) return;
     if (mode !== 'online-room' && mode !== 'game') return;
     if (onlineSyncing) return;
+    // 自己正在提交动作时先不轮询：避免同一客户端两个请求互相争抢房间文档（乐观锁冲突 → 变慢 / 误报网络错误）
+    if (onlineSession.busy) return;
     onlineSyncing = true;
-    Promise.resolve(onlineCall('sync', { code: onlineCode }, 5000))
+    const sinceSeq = onlineRoom && typeof onlineRoom.seq === 'number' ? onlineRoom.seq : 0;
+    Promise.resolve(onlineCall('sync', { code: onlineCode, sig: roomSig(onlineRoom), sinceSeq }, 7000))
       .then((res) => {
         onlineSyncing = false;
         if (disposed) return;
         if (res && res.ok && res.room) {
           onlineNetWarned = false;
+          onlineSyncFails = 0;
           onlineApplyRoom(res.room);
+          return;
+        }
+        if (res && res.ok && res.unchanged) {
+          // 界面没有任何变化：服务端只回了极小的 unchanged 包，不解析大包也不重绘
+          onlineNetWarned = false;
+          onlineSyncFails = 0;
           return;
         }
         if (res && res.ok === false && (res.error === 'ROOM_NOT_FOUND' || res.error === 'NOT_IN_ROOM')) {
@@ -6311,14 +6128,17 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
           host.exitToLobby(msg);
           return;
         }
-        if (!res && !onlineNetWarned) {
+        onlineSyncFails += 1;
+        if (onlineSyncFails >= 2 && !onlineNetWarned) {
           onlineNetWarned = true;
           showToast(gtheme.t('game.remote.err.network'));
         }
       })
       .catch(() => {
         onlineSyncing = false;
-        if (!disposed && !onlineNetWarned) {
+        if (disposed) return;
+        onlineSyncFails += 1;
+        if (onlineSyncFails >= 2 && !onlineNetWarned) {
           onlineNetWarned = true;
           showToast(gtheme.t('game.remote.err.network'));
         }
@@ -6327,7 +6147,7 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
 
   function armOnlinePoll(): void {
     if (onlinePollTimer || disposed) return;
-    const delay = DEBUG ? 550 : 2000;
+    const delay = DEBUG ? 550 : 2500;
     onlinePollTimer = setTimeout(() => {
       onlinePollTimer = 0;
       if (disposed) return;
@@ -6362,16 +6182,21 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
     host.exitToLobby();
   }
 
-  function onlineAction(action: string, payload: Record<string, any>): void {
+  function onlineAction(action: string, payload: Record<string, any>, retried = false): void {
     if (!onlineCall || !onlineCode || onlineBusy) return;
     onlineBusy = true;
-    Promise.resolve(onlineCall(action, { code: onlineCode, ...payload }, 6000))
+    Promise.resolve(onlineCall(action, { code: onlineCode, ...payload }, 8000))
       .then((res) => {
         onlineBusy = false;
         if (disposed) return;
         if (res && res.ok && res.room) {
           onlineNetWarned = false;
           onlineApplyRoom(res.room);
+          return;
+        }
+        // 并发写冲突 BUSY：服务端确认未落库，自动重试一次（其它错误/超时结果未知，不盲目重试避免重复操作）
+        if (res && res.error === 'BUSY' && !retried) {
+          onlineAction(action, payload, true);
           return;
         }
         const err = res && res.error ? String(res.error) : 'NETWORK';
@@ -6590,7 +6415,7 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
       actions: ((room.actions || []) as any[]).length,
       serverNow: room.serverNow || 0,
       turnDeadline: room.turnDeadline || 0,
-      pollMs: DEBUG ? 550 : 2000,
+      pollMs: DEBUG ? 550 : 2500,
     };
   }
 
@@ -6605,12 +6430,14 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
         bots: roomBots.slice(),
         maxPlayers: 4,
         turnTimeoutSeconds: roomTimeout,
+        difficulty: roomDifficulty,
         regionMode: roomRegionMode,
         regions: roomRegions.slice(),
         regionNeed: regionCountFor(roomPlayerCount()),
         regionStatus: regionSelStatus(roomRegions, regionCountFor(roomPlayerCount())),
         canStart: roomBots.length >= 1 && (roomRegionMode !== 'manual' || regionSelStatus(roomRegions, regionCountFor(roomPlayerCount())) === 'ok'),
         timeoutOptions: TIMEOUT_OPTIONS.slice(),
+        difficultyOptions: DIFF_OPTIONS.slice(),
         scrollMax: roomScrollMax,
         scroll: roomScroll,
       },

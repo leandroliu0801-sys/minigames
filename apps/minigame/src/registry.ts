@@ -22,8 +22,8 @@ export type GameRegistryEntry = {
 export const GAME_REGISTRY: GameRegistryEntry[] = [
   { gameId: 'gems_core', subpackage: 'gems', root: 'games/gems/', entry: 'game.js', status: 'playable' },
   { gameId: 'grid_core', subpackage: 'grid', root: 'games/grid/', entry: 'game.js', status: 'playable' },
-  { gameId: 'habitat_core', status: 'soon' },
-  { gameId: 'island_core', status: 'soon' },
+  { gameId: 'habitat_core', subpackage: 'habitat', root: 'games/habitat/', entry: 'game.js', status: 'playable' },
+  { gameId: 'island_core', subpackage: 'island', root: 'games/island/', entry: 'game.js', status: 'playable' },
   { gameId: 'gizmos_core', subpackage: 'gizmos', root: 'games/gizmos/', entry: 'game.js', status: 'playable' },
 ];
 

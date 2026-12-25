@@ -494,7 +494,7 @@ describe('S8 第 5 玩法接入注册表', () => {
     expect(entry.root).toBe('games/gizmos/');
     expect(entry.entry).toBe('game.js');
     expect(isGamePlayable('gizmos_core')).toBe(true);
-    expect(subpackageConfigs().map((s) => s.name)).toEqual(['gems', 'grid', 'gizmos']);
+    expect(subpackageConfigs().map((s) => s.name)).toEqual(['gems', 'grid', 'habitat', 'island', 'gizmos']);
   });
 
   it('H5 注册表：GAME_SCREENS 已登记 gizmos_core 界面组件', async () => {

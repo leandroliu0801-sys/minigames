@@ -197,8 +197,15 @@ function createCloudRoomStore() {
     },
     async saveRoom(doc, expectedVersion) {
       await ensureRoomsCollection();
+      const _ = db.command;
       const data = { ...doc };
       delete data._id;
+      // 云数据库 update 默认按字段「局部合并」：初始文档里 state / rankings 为 null 时，
+      // 直接写 state.{...} 会报「Cannot create field ... in element {state: null}」。
+      // 这些字段属于整体替换语义，统一用 _.set 覆盖整个值（其余字段保持局部更新）。
+      for (const key of ['state', 'events', 'rankings', 'members', 'config', 'chat', 'memberOpenids']) {
+        if (data[key] !== undefined) data[key] = _.set(data[key]);
+      }
       // 乐观锁：只有 version 仍等于 expectedVersion 才写入（并发写冲突返回 updated=0，内核重试）
       const res = await db.collection('rooms').where({ _id: doc.code, version: expectedVersion }).update({ data });
       return !!(res && res.stats && res.stats.updated === 1);

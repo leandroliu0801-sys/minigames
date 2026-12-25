@@ -3370,6 +3370,12 @@ function getGameHost(): GameMountHost {
       }
       return false;
     },
+    // S11：顶部右侧胶囊让位宽度（设计 px，供整屏分包自行避让右上角胶囊）
+    getCapsuleRightDesign: () => {
+      if (capsuleRight <= 0) return 0;
+      const s = Math.min(view.width / 390, view.height / 844);
+      return s > 0 ? capsuleRight / s : 0;
+    },
     // S6 返工：邀请好友（优先微信原生分享；不支持时复制邀请口令；预览壳两者皆无则返回 none）
     shareInvite: (opts) => {
       const title = (opts && opts.title) || '来和我一起玩桌游吧！';

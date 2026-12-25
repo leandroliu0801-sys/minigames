@@ -385,6 +385,12 @@ export const GRID_THEME_DATA: Record<string, GridThemeData> = {
       "result.you": "你",
       "result.rankDetail": "小镇 {cities} · 现金 {money} · 烤炉 {plants}",
       "result.score": "{n} 镇",
+      "result.detailTitle": "我的得分明细",
+      "result.totalLabel": "可供电小镇",
+      "result.cellCities": "建成小镇",
+      "result.cellMoney": "现金",
+      "result.cellPlants": "烤炉",
+      "result.win": "供电冠军！",
       "game.exit.title": "要离开对局吗？",
       "game.exit.body": "离开后本局仍会继续，由系统帮你托管",
       "game.exit.stay": "继续玩",
@@ -422,6 +428,10 @@ export const GRID_THEME_DATA: Record<string, GridThemeData> = {
       "game.room.needMore": "至少再来 1 位玩家",
       "game.room.configPlayers": "对局人数",
       "game.room.configTimeout": "每回合时间",
+      "game.room.difficulty.hard": "困难",
+      "game.room.difficulty.normal": "中等",
+      "game.room.difficulty.easy": "简单",
+      "game.room.configDifficulty": "AI 难度",
       "game.room.minutes": "{min} 分钟",
       "game.room.invite": "邀请好友",
       "game.room.inviteToast": "邀请卡片已备好，快发给好友吧～",
@@ -483,7 +493,8 @@ export const GRID_THEME_DATA: Record<string, GridThemeData> = {
       "game.auto.resumed": "欢迎回来，交还给你啦！",
       "game.auto.pill": "AI 助手代打中",
       "game.exit.bodySolo": "离开后本局进度不会保存哦",
-      "err.GAME_OVER": "对局已结束"
+      "err.GAME_OVER": "对局已结束",
+      "game.remote.settings": "房间设置"
     },
     "logTemplates": {
       "ROUND_START": "第 {round} 回合 · {stepLabel} 开始",
@@ -1337,7 +1348,8 @@ export const GRID_THEME_DATA: Record<string, GridThemeData> = {
         "fuel_4": "games/grid/assets/cat_patisserie/plants/card_fuel_4.jpg",
         "hybrid": "games/grid/assets/cat_patisserie/plants/card_hybrid.jpg",
         "eco": "games/grid/assets/cat_patisserie/plants/card_eco.jpg"
-      }
+      },
+      "roomScene": "games/grid/assets/cat_patisserie/room/scene.jpg"
     }
   },
   "classic_grid": {
@@ -1703,6 +1715,12 @@ export const GRID_THEME_DATA: Record<string, GridThemeData> = {
       "result.you": "你",
       "result.rankDetail": "城市 {cities} · 现金 {money} · 电厂 {plants}",
       "result.score": "{n} 城",
+      "result.detailTitle": "我的得分明细",
+      "result.totalLabel": "可供电城市",
+      "result.cellCities": "建成城市",
+      "result.cellMoney": "现金",
+      "result.cellPlants": "电厂",
+      "result.win": "供电冠军！",
       "game.exit.title": "要离开对局吗？",
       "game.exit.body": "离开后本局仍会继续，由系统帮你托管",
       "game.exit.stay": "继续玩",
@@ -1740,6 +1758,10 @@ export const GRID_THEME_DATA: Record<string, GridThemeData> = {
       "game.room.needMore": "至少再来 1 位玩家",
       "game.room.configPlayers": "对局人数",
       "game.room.configTimeout": "每回合时间",
+      "game.room.difficulty.hard": "困难",
+      "game.room.difficulty.normal": "中等",
+      "game.room.difficulty.easy": "简单",
+      "game.room.configDifficulty": "AI 难度",
       "game.room.minutes": "{min} 分钟",
       "game.room.invite": "邀请好友",
       "game.room.inviteToast": "邀请卡片已备好，快发给好友吧～",
@@ -1801,7 +1823,8 @@ export const GRID_THEME_DATA: Record<string, GridThemeData> = {
       "game.auto.resumed": "欢迎回来，交还给你啦！",
       "game.auto.pill": "AI 助手代打中",
       "game.exit.bodySolo": "离开后本局进度不会保存哦",
-      "err.GAME_OVER": "对局已结束"
+      "err.GAME_OVER": "对局已结束",
+      "game.remote.settings": "房间设置"
     },
     "logTemplates": {
       "ROUND_START": "第 {round} 回合 · {stepLabel} 开始",
@@ -2655,7 +2678,8 @@ export const GRID_THEME_DATA: Record<string, GridThemeData> = {
         "fuel_4": "games/grid/assets/classic_grid/plants/card_fuel_4.jpg",
         "hybrid": "games/grid/assets/classic_grid/plants/card_hybrid.jpg",
         "eco": "games/grid/assets/classic_grid/plants/card_eco.jpg"
-      }
+      },
+      "roomScene": "games/grid/assets/classic_grid/room/scene.jpg"
     }
   }
 };

@@ -4,9 +4,12 @@ import type { RankingEntry } from '@boardgame/shared';
 export type Phase = 'TOKEN_TAKE' | 'TOKEN_PLACE' | 'TURN_END' | 'GAME_OVER';
 export type BoardSide = 'river' | 'island';
 
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
 export interface HabitatConfig {
   boardSide: BoardSide;
   turnTimeoutSeconds: number;
+  difficulty: Difficulty;
 }
 
 export interface CellState {
@@ -45,6 +48,8 @@ export interface HabitatState {
   seed: string;
   boardSide: BoardSide;
   turnTimeoutSeconds: number;
+  /** 本局配置（含 AI 难度） */
+  config: HabitatConfig;
   players: HabitatPlayerState[];
   bag: string[];
   zones: Record<string, string[]>;

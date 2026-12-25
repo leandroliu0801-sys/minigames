@@ -136,6 +136,11 @@ export class GridTheme {
     return this.asset(this.assets.background || '');
   }
 
+  /** 联机房间等待页的背景场景图（整个主题一张：围坐桌边的插画场景） */
+  roomScenePath(): string {
+    return this.asset(this.assets.roomScene || '');
+  }
+
   boardMapPath(): string {
     return this.asset(this.assets.boardMap || '');
   }

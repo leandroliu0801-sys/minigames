@@ -21,6 +21,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var room_core_exports = {};
 __export(room_core_exports, {
   OFFLINE_GRACE_MS: () => OFFLINE_GRACE_MS,
+  PRESENCE_SAVE_MS: () => PRESENCE_SAVE_MS,
   ROOM_GAME_PLUGINS: () => ROOM_GAME_PLUGINS,
   createMemoryStore: () => createMemoryStore,
   createRoomEngine: () => createRoomEngine,
@@ -172,7 +173,9 @@ function createRng(seed) {
 // ../../packages/games/gems-core/src/engine.ts
 var GAME_ID = "gems_core";
 var DEFAULT_SKIN_ID = "gems_core.cat_patisserie";
-var DEFAULT_CONFIG = { targetPoints: 15, turnTimeoutSeconds: 120 };
+var VALID_DIFFICULTIES = ["easy", "normal", "hard"];
+var DEFAULT_DIFFICULTY = "normal";
+var DEFAULT_CONFIG = { targetPoints: 15, turnTimeoutSeconds: 120, difficulty: DEFAULT_DIFFICULTY };
 var VALID_TARGET_POINTS = [12, 15, 18];
 var VALID_TIMEOUTS = [60, 120, 180, 300];
 var HAND_LIMIT = 10;
@@ -184,9 +187,11 @@ function normalizeConfig(raw) {
   const r = raw && typeof raw === "object" ? raw : {};
   const tp = Number(r.targetPoints);
   const tt = Number(r.turnTimeoutSeconds);
+  const df = String(r.difficulty ?? "");
   return {
     targetPoints: VALID_TARGET_POINTS.includes(tp) ? tp : DEFAULT_CONFIG.targetPoints,
-    turnTimeoutSeconds: VALID_TIMEOUTS.includes(tt) ? tt : DEFAULT_CONFIG.turnTimeoutSeconds
+    turnTimeoutSeconds: VALID_TIMEOUTS.includes(tt) ? tt : DEFAULT_CONFIG.turnTimeoutSeconds,
+    difficulty: VALID_DIFFICULTIES.includes(df) ? df : DEFAULT_CONFIG.difficulty
   };
 }
 function emptyResources() {
@@ -390,6 +395,23 @@ function computeRankings(state) {
   });
   return rows;
 }
+function canActInMain(state, p) {
+  if (BONUS_RESOURCE_IDS.some((id) => state.bank[id] >= 1)) return true;
+  if (p.reservedCards.length < MAX_RESERVED) {
+    for (const tier of TIER_IDS) {
+      if (state.decks[tier].length > 0 || state.boardCards[tier].some((c) => c !== null)) return true;
+    }
+  }
+  for (const tier of TIER_IDS) {
+    for (const card of state.boardCards[tier]) {
+      if (card && paymentFor(card, p).status !== "no") return true;
+    }
+  }
+  for (const r of p.reservedCards) {
+    if (paymentFor(r.card, p).status !== "no") return true;
+  }
+  return false;
+}
 function endTurn(state, p, events) {
   state.eligiblePatronIds = null;
   if (p.points >= state.config.targetPoints && !state.finalRoundTriggered) {
@@ -398,7 +420,26 @@ function endTurn(state, p, events) {
   }
   const n = state.players.length;
   const nextSeat = (state.currentSeat + 1) % n;
-  if (nextSeat === state.startingSeat) {
+  let seat = nextSeat;
+  let skipped = false;
+  while (!canActInMain(state, state.players[seat])) {
+    if (seat === state.startingSeat) {
+      if (state.finalRoundTriggered) {
+        state.phase = "GAME_OVER";
+        events.push({ type: "GAME_OVER" });
+        return;
+      }
+      state.round += 1;
+    }
+    seat = (seat + 1) % n;
+    skipped = true;
+    if (seat === nextSeat) {
+      state.phase = "GAME_OVER";
+      events.push({ type: "GAME_OVER" });
+      return;
+    }
+  }
+  if (!skipped && nextSeat === state.startingSeat) {
     if (state.finalRoundTriggered) {
       state.phase = "GAME_OVER";
       events.push({ type: "GAME_OVER" });
@@ -406,7 +447,7 @@ function endTurn(state, p, events) {
     }
     state.round += 1;
   }
-  state.currentSeat = nextSeat;
+  state.currentSeat = seat;
   state.phase = "MAIN_ACTION";
 }
 function resolvePatrons(state, p, events) {
@@ -757,16 +798,200 @@ function botDiscard(state, p) {
   }
   return { type: "DISCARD", resources: out };
 }
+function simulateAction(state, playerId, action) {
+  const r = applyAction(state, playerId, action);
+  return r.valid && r.nextState ? r.nextState : null;
+}
+function evalGemsPosition(state, pId) {
+  const p = state.players.find((x) => x.id === pId);
+  if (!p) return -1e9;
+  const b = computeBonuses(p);
+  let score = p.points * 100;
+  if (state.phase === "CHOOSE_PATRON" && currentPlayer(state).id === pId) {
+    let bestPt = 0;
+    for (const id of state.eligiblePatronIds ?? []) {
+      const pt = state.patrons.find((x) => x.id === id);
+      if (pt) bestPt = Math.max(bestPt, pt.points);
+    }
+    score += bestPt * 100;
+  }
+  for (const pt of state.patrons) {
+    if (state.phase === "CHOOSE_PATRON" && (state.eligiblePatronIds ?? []).includes(pt.id)) continue;
+    let missing = 0;
+    for (const c of BONUS_RESOURCE_IDS) missing += Math.max(0, (pt.requirements[c] ?? 0) - b[c]);
+    score += pt.points * (missing === 0 ? 60 : 26 / (1 + missing));
+  }
+  let bestTarget = 0;
+  let rest = 0;
+  const consider = (card, weight = 1) => {
+    const rawCost = BONUS_RESOURCE_IDS.reduce((s, c) => s + Math.max(0, (card.cost[c] ?? 0) - b[c]), 0);
+    const have = BONUS_RESOURCE_IDS.reduce(
+      (s, c) => s + Math.min(p.resources[c] ?? 0, Math.max(0, (card.cost[c] ?? 0) - b[c])),
+      0
+    );
+    const deficit2 = Math.max(0, rawCost - have - (p.resources.wild ?? 0));
+    const worth = card.points * 10 + 7;
+    const est = worth * (deficit2 === 0 ? 1.15 : 1) / (1 + deficit2 * 1.15) * weight;
+    if (est > bestTarget) {
+      rest += bestTarget * 0.3;
+      bestTarget = est;
+    } else rest += est * 0.3;
+  };
+  for (const tier of TIER_IDS) for (const card of state.boardCards[tier]) if (card) consider(card);
+  for (const r of p.reservedCards) consider(r.card, 0.55);
+  score += (bestTarget + rest) * 1;
+  score += BONUS_RESOURCE_IDS.reduce((s, c) => s + b[c], 0) * 22;
+  score += (p.resources.wild ?? 0) * 5;
+  for (const c of BONUS_RESOURCE_IDS) {
+    const n = p.resources[c] ?? 0;
+    score += Math.min(n, 2) * 1.5 + Math.max(0, Math.min(n, 3) - 2) * 0.6;
+  }
+  const total = totalResources(p);
+  if (total >= 10) score -= (total - 9) * 4;
+  score -= p.reservedCards.length * 2.5;
+  return score;
+}
+function opponentThreat(state, pId) {
+  let worst = 0;
+  let sum = 0;
+  for (const o of state.players) {
+    if (o.id === pId) continue;
+    let t = 0;
+    for (const tier of TIER_IDS) {
+      for (const card of state.boardCards[tier]) {
+        if (!card || paymentFor(card, o).status === "no") continue;
+        t = Math.max(t, card.points * 12 + 6);
+      }
+    }
+    const ob = computeBonuses(o);
+    for (const pt of state.patrons) {
+      let missing = 0;
+      for (const c of BONUS_RESOURCE_IDS) missing += Math.max(0, (pt.requirements[c] ?? 0) - ob[c]);
+      if (missing === 0) t += pt.points * 55;
+      else if (missing === 1) t += pt.points * 8;
+    }
+    worst = Math.max(worst, t);
+    sum += t;
+  }
+  return worst + sum * 0.2;
+}
+function settleOwnForced(state, pId) {
+  let s = state;
+  for (let i = 0; i < 4; i++) {
+    if (s.phase === "DISCARD_RESOURCES" && currentPlayer(s).id === pId) {
+      const cur = currentPlayer(s);
+      const r = applyAction(s, pId, botDiscardSmart(s, cur));
+      if (!r.valid || !r.nextState) break;
+      s = r.nextState;
+    } else if (s.phase === "CHOOSE_PATRON" && currentPlayer(s).id === pId) {
+      const id = botChoosePatron(s);
+      if (!id) break;
+      const r = applyAction(s, pId, { type: "CHOOSE_PATRON", patronId: id });
+      if (!r.valid || !r.nextState) break;
+      s = r.nextState;
+    } else break;
+  }
+  return s;
+}
+function botChoosePatron(state) {
+  const ids = state.eligiblePatronIds ?? [];
+  if (!ids.length) return null;
+  let bestId = ids[0];
+  let bestPts = -1;
+  for (const id of ids) {
+    const pt = state.patrons.find((x) => x.id === id);
+    const pts = pt ? pt.points : 0;
+    if (pts > bestPts) {
+      bestPts = pts;
+      bestId = id;
+    }
+  }
+  return bestId;
+}
+function botDiscardSmart(state, p) {
+  const excess = totalResources(p) - HAND_LIMIT;
+  const need = needScore(state, p);
+  const order = [...BONUS_RESOURCE_IDS].sort(
+    (a, b) => p.resources[b] - need[b] * 3 - (p.resources[a] - need[a] * 3)
+  );
+  order.push("wild");
+  const out = {};
+  let left = excess;
+  for (const id of order) {
+    if (left <= 0) break;
+    const take = Math.min(p.resources[id], left);
+    if (take > 0) out[id] = take;
+    left -= take;
+  }
+  return { type: "DISCARD", resources: out };
+}
+function botMainActionSmart(state, p, difficulty) {
+  const level = difficulty === "hard" ? 3 : 2;
+  const valid = getValidActions(state, p.id).filter(
+    (v) => v.action.type !== "DISCARD" && v.action.type !== "CHOOSE_PATRON"
+  );
+  const candidates = [];
+  for (const v of valid) {
+    let sc;
+    let th;
+    if (v.action.type === "RESERVE_DECK") {
+      sc = evalGemsPosition(state, p.id) + (state.bank.wild > 0 ? 5 : 0) - 3.5;
+      th = level >= 3 ? opponentThreat(state, p.id) : 0;
+    } else {
+      const raw = simulateAction(state, p.id, v.action);
+      if (!raw) continue;
+      const ns = settleOwnForced(raw, p.id);
+      sc = evalGemsPosition(ns, p.id);
+      th = level >= 3 ? opponentThreat(ns, p.id) : 0;
+    }
+    sc += v.action.type === "BUY_BOARD" || v.action.type === "BUY_RESERVED" ? 1.5 : v.action.type === "TAKE_THREE" || v.action.type === "TAKE_TWO" ? 0.8 : 0.2;
+    candidates.push({ action: v.action, score: sc, threat: th });
+  }
+  if (!candidates.length) return botMainAction(state, p);
+  candidates.sort((a, b) => b.score - a.score);
+  const best = candidates[0];
+  if (level >= 2) {
+    if (level === 2) {
+      let h = 2166136261;
+      const key = `${p.id}|${p.points}|${totalResources(p)}|${p.reservedCards.length}|${p.resources.wild ?? 0}|${p.resources.res_1 ?? 0}|${p.resources.res_2 ?? 0}|${p.resources.res_3 ?? 0}|${p.resources.res_4 ?? 0}|${p.resources.res_5 ?? 0}`;
+      for (let i = 0; i < key.length; i++) {
+        h ^= key.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      const bl = 8;
+      if (bl > 0 && (h >>> 0) % bl === 0 && candidates.length > 1) {
+        const margin = 12;
+        const pool = candidates.slice(1).filter((c) => c.score >= best.score - margin);
+        if (pool.length) return pool[(h >>> 4) % pool.length].action;
+      }
+    } else {
+      const tolerance = Math.max(3, Math.abs(best.score) * 0.025);
+      let pick = best;
+      for (const c of candidates) {
+        if (c.score < best.score - tolerance) break;
+        if (c.threat < pick.threat) pick = c;
+      }
+      return pick.action;
+    }
+  }
+  return best.action;
+}
 function pickBotAction(state, playerId) {
+  var _a;
   const p = currentPlayer(state);
   if (p.id !== playerId) throw new Error("not bot turn");
-  if (state.phase === "DISCARD_RESOURCES") return botDiscard(state, p);
+  const difficulty = ((_a = state.config) == null ? void 0 : _a.difficulty) ?? DEFAULT_DIFFICULTY;
+  if (state.phase === "DISCARD_RESOURCES") return difficulty === "easy" ? botDiscard(state, p) : botDiscardSmart(state, p);
   if (state.phase === "CHOOSE_PATRON") {
-    const id = (state.eligiblePatronIds ?? [])[0];
+    const id = difficulty === "easy" ? (state.eligiblePatronIds ?? [])[0] : botChoosePatron(state);
     if (!id) throw new Error("no eligible patron");
     return { type: "CHOOSE_PATRON", patronId: id };
   }
-  const action = botMainAction(state, p);
+  let action = difficulty === "easy" ? botMainAction(state, p) : botMainActionSmart(state, p, difficulty);
+  if (!action) {
+    const va = getValidActions(state, p.id);
+    action = va.length ? va[0].action : null;
+  }
   if (!action) throw new Error("no bot action");
   return action;
 }
@@ -782,7 +1007,8 @@ var meta = {
   defaultConfig: { ...DEFAULT_CONFIG },
   configOptions: {
     targetPoints: VALID_TARGET_POINTS,
-    turnTimeoutSeconds: VALID_TIMEOUTS
+    turnTimeoutSeconds: VALID_TIMEOUTS,
+    difficulty: VALID_DIFFICULTIES
   }
 };
 var gemsCorePlugin = {
@@ -1431,7 +1657,7 @@ function chooseBotAction(state, difficulty = "normal") {
 var GAME_ID2 = "gizmos_core";
 var DEFAULT_SKIN_ID2 = "gizmos_core.cat_patisserie";
 var VALID_TIMEOUTS2 = [60, 120, 180, 300];
-var VALID_DIFFICULTIES = ["easy", "normal", "hard"];
+var VALID_DIFFICULTIES2 = ["easy", "normal", "hard"];
 var DEFAULT_CONFIG2 = { turnTimeoutSeconds: 120, difficulty: "normal" };
 var MIN_PLAYERS = 2;
 var MAX_PLAYERS = 4;
@@ -1446,7 +1672,7 @@ function normalizeConfig2(raw) {
   const df = String(r.difficulty || "");
   return {
     turnTimeoutSeconds: VALID_TIMEOUTS2.includes(tt) ? tt : DEFAULT_CONFIG2.turnTimeoutSeconds,
-    difficulty: VALID_DIFFICULTIES.includes(df) ? df : DEFAULT_CONFIG2.difficulty
+    difficulty: VALID_DIFFICULTIES2.includes(df) ? df : DEFAULT_CONFIG2.difficulty
   };
 }
 function setup2(ctx) {
@@ -2168,7 +2394,7 @@ var meta2 = {
   defaultConfig: { ...DEFAULT_CONFIG2 },
   configOptions: {
     turnTimeoutSeconds: VALID_TIMEOUTS2,
-    difficulty: VALID_DIFFICULTIES
+    difficulty: VALID_DIFFICULTIES2
   }
 };
 var gizmosCorePlugin = {
@@ -2416,12 +2642,15 @@ var ALL_LINKS = [
 ];
 
 // ../../packages/games/grid-core/src/engine.ts
+var VALID_DIFFICULTIES3 = ["easy", "normal", "hard"];
+var DEFAULT_DIFFICULTY2 = "normal";
 var DEFAULT_CONFIG3 = {
   mapId: "usa",
   turnTimeoutSeconds: 120,
   twoPlayerVariant: "classic",
   regionsMode: "auto",
-  regions: []
+  regions: [],
+  difficulty: DEFAULT_DIFFICULTY2
 };
 var VALID_TIMEOUTS3 = [60, 120, 180, 300];
 function normalizeRegions(raw) {
@@ -2436,12 +2665,14 @@ function normalizeConfig3(raw) {
   const r = raw && typeof raw === "object" ? raw : {};
   const tt = Number(r.turnTimeoutSeconds);
   const manual = r.regionsMode === "manual";
+  const df = String(r.difficulty ?? "");
   return {
     mapId: "usa",
     turnTimeoutSeconds: VALID_TIMEOUTS3.includes(tt) ? tt : DEFAULT_CONFIG3.turnTimeoutSeconds,
     twoPlayerVariant: "classic",
     regionsMode: manual ? "manual" : "auto",
-    regions: manual ? normalizeRegions(r.regions) : []
+    regions: manual ? normalizeRegions(r.regions) : [],
+    difficulty: VALID_DIFFICULTIES3.includes(df) ? df : DEFAULT_CONFIG3.difficulty
   };
 }
 function variantOf(state) {
@@ -3565,7 +3796,7 @@ function plantValue(p, num) {
   }, 0);
   return d.capacity / (num + 2) + (d.kind === "eco" ? 0.6 : 0) + (d.kind === "hybrid" ? 0.3 : 0) + (d.capacity > totalCap ? 1 : 0);
 }
-function pickBotAction3(state, playerId) {
+function pickBotActionEasy(state, playerId) {
   const p = getPlayer(state, playerId);
   const v = variantOf(state);
   if (state.phase === "AUCTION") {
@@ -3655,6 +3886,177 @@ function pickBotAction3(state, playerId) {
   }
   return { type: "AUCTION_PASS" };
 }
+function plantWorthSmart(state, p, num, level) {
+  const d = PLANT_BY_NUMBER[num];
+  if (!d) return 0;
+  const cities = cityCount(state, p.id);
+  const totalCap = p.plants.reduce((s, n) => {
+    var _a;
+    return s + (((_a = PLANT_BY_NUMBER[n]) == null ? void 0 : _a.capacity) ?? 0);
+  }, 0);
+  let worth = d.capacity * 3.2;
+  if (d.kind === "eco") worth += 3;
+  else if (d.kind === "hybrid") worth += 1.5;
+  else worth -= d.fuelCost * 0.5;
+  if (d.capacity > totalCap) worth += 1.6;
+  if (cities > 0 && totalCap >= cities + 2) worth -= 1.2;
+  if (state.step === 3 && d.kind === "eco") worth += 1;
+  if (level >= 3) {
+    const px = d.kind === "eco" ? 0 : d.kind === "hybrid" ? 1 : state.fuelMarket[d.kind] > 0 ? unitPrice(d.kind, state.fuelMarket[d.kind]) : 8;
+    worth -= px * 0.25 * d.fuelCost;
+  }
+  return worth;
+}
+function smartBidCeiling(state, p, num, level) {
+  const worth = plantWorthSmart(state, p, num, level);
+  const reserve = p.plants.length === 0 ? 1 : level >= 3 ? 10 : 8;
+  const moneyCap = Math.max(0, p.money - reserve);
+  const worthCap = Math.floor(worth * (level >= 3 ? 1.75 : 1.9));
+  return Math.min(moneyCap, worthCap);
+}
+function openNeighborCount(state, cityId) {
+  var _a;
+  let n = 0;
+  for (const l of ALL_LINKS) {
+    const other = l.a === cityId ? l.b : l.b === cityId ? l.a : null;
+    if (!other) continue;
+    const houses = ((_a = state.cities[other]) == null ? void 0 : _a.houses) ?? [];
+    if (!houses.length) n += 1;
+  }
+  return n;
+}
+function pickBotAction3(state, playerId) {
+  var _a;
+  const difficulty = ((_a = state.config) == null ? void 0 : _a.difficulty) ?? DEFAULT_DIFFICULTY2;
+  if (difficulty === "easy") return pickBotActionEasy(state, playerId);
+  const level = difficulty === "hard" ? 3 : 2;
+  const p = getPlayer(state, playerId);
+  const v = variantOf(state);
+  const cities = cityCount(state, playerId);
+  if (state.phase === "AUCTION") {
+    const a = state.phase2.auction;
+    if (a) {
+      const limit = smartBidCeiling(state, p, a.plantNumber, level);
+      if (a.highestBidder === p.id) return { type: "BID_PASS" };
+      const next = a.highestBid + 1;
+      if (next <= limit && next <= p.money) return { type: "BID", amount: next };
+      return { type: "BID_PASS" };
+    }
+    const reserve = p.plants.length === 0 ? 1 : level >= 3 ? 10 : 8;
+    const scored = currentMarket(state).filter((num) => num <= p.money - reserve).map((num) => ({ num, score: plantWorthSmart(state, p, num, level) - num * 0.35 })).sort((x, y) => y.score - x.score || x.num - y.num);
+    if (state.round === 1) {
+      if (!scored.length) {
+        const fallback = currentMarket(state).filter((num) => num <= p.money).sort((x, y) => plantWorthSmart(state, p, y, level) - plantWorthSmart(state, p, x, level) || x - y);
+        if (!fallback.length) return { type: "AUCTION_PASS" };
+        return { type: "NOMINATE", plantNumber: fallback[0], bid: fallback[0] };
+      }
+      return { type: "NOMINATE", plantNumber: scored[0].num, bid: scored[0].num };
+    }
+    const best = scored[0];
+    if (best && best.score >= 2.2 && (p.plants.length < v.maxPlants || best.score >= 4.5)) {
+      return { type: "NOMINATE", plantNumber: best.num, bid: best.num };
+    }
+    return { type: "AUCTION_PASS" };
+  }
+  if (state.phase === "AUCTION_DISCARD") {
+    const pending = state.pendingDiscardPlant;
+    if (!pending) return { type: "END_BUILD" };
+    const existing = p.plants.filter((num) => num !== pending.newPlantNumber).sort(
+      (x, y) => {
+        var _a2, _b;
+        return plantWorthSmart(state, p, x, level) - plantWorthSmart(state, p, y, level) || (((_a2 = PLANT_BY_NUMBER[x]) == null ? void 0 : _a2.capacity) ?? 0) - (((_b = PLANT_BY_NUMBER[y]) == null ? void 0 : _b.capacity) ?? 0) || x - y;
+      }
+    );
+    return { type: "DISCARD_PLANT", plantNumber: existing[0] ?? pending.newPlantNumber };
+  }
+  if (state.phase === "DISCARD_FUEL") {
+    return { type: "DISCARD_FUEL", fuel: minimalFuelDiscard(p.plants, p.fuel) };
+  }
+  if (state.phase === "BUY_FUEL") {
+    const sorted = p.plants.slice().sort((x, y) => {
+      var _a2, _b;
+      return (((_a2 = PLANT_BY_NUMBER[y]) == null ? void 0 : _a2.capacity) ?? 0) - (((_b = PLANT_BY_NUMBER[x]) == null ? void 0 : _b.capacity) ?? 0);
+    });
+    const need = emptyFuel();
+    let capSum = 0;
+    for (const num of sorted) {
+      const d = PLANT_BY_NUMBER[num];
+      if (!d) continue;
+      if (cities > 0 && capSum >= cities) break;
+      capSum += d.capacity;
+      if (d.kind === "eco") continue;
+      if (d.kind === "hybrid") {
+        const coalCheaper = state.fuelMarket.fuel_1 > 0 && (state.fuelMarket.fuel_2 <= 0 || unitPrice("fuel_1", state.fuelMarket.fuel_1) <= unitPrice("fuel_2", state.fuelMarket.fuel_2));
+        need[coalCheaper ? "fuel_1" : "fuel_2"] += d.fuelCost;
+      } else {
+        need[d.kind] += d.fuelCost;
+      }
+    }
+    const reserve = cities >= 1 && cities < v.endCities ? 10 : 0;
+    const units = [];
+    for (const f of FUEL_IDS) {
+      const missing = need[f] - p.fuel[f];
+      for (let i = 0; i < Math.min(missing, state.fuelMarket[f]); i += 1) {
+        units.push({ f, price: unitPrice(f, state.fuelMarket[f] - i) });
+      }
+    }
+    units.sort((a, b) => a.price - b.price);
+    const fuelNow = { ...p.fuel };
+    const bought = { fuel_1: 0, fuel_2: 0, fuel_3: 0, fuel_4: 0 };
+    let money = p.money - reserve;
+    for (const u of units) {
+      if (u.price > money) continue;
+      const nf = { ...fuelNow, [u.f]: fuelNow[u.f] + 1 };
+      if (!isStorageFeasible(p.plants, nf)) continue;
+      fuelNow[u.f] += 1;
+      money -= u.price;
+      bought[u.f] += 1;
+    }
+    for (const f of FUEL_IDS) {
+      if (bought[f] > 0) return { type: "BUY_FUEL", fuel: f, count: bought[f] };
+    }
+    const extraCap = level >= 3 ? 2 : 1;
+    const cheapMax = level >= 3 ? 6 : 5;
+    const keepMoney = Math.max(reserve, 15);
+    const order = FUEL_IDS.filter((f) => state.fuelMarket[f] > 0).sort(
+      (x, y) => unitPrice(x, state.fuelMarket[x]) - unitPrice(y, state.fuelMarket[y])
+    );
+    for (const f of order) {
+      if (unitPrice(f, state.fuelMarket[f]) > cheapMax) continue;
+      let count = 0;
+      let nf = { ...p.fuel };
+      let cost = 0;
+      while (count < extraCap && count < state.fuelMarket[f]) {
+        const px = unitPrice(f, state.fuelMarket[f] - count);
+        const attempt = { ...nf, [f]: nf[f] + 1 };
+        if (cost + px > p.money - keepMoney) break;
+        if (!isStorageFeasible(p.plants, attempt)) break;
+        nf = attempt;
+        cost += px;
+        count += 1;
+      }
+      if (count > 0) return { type: "BUY_FUEL", fuel: f, count };
+    }
+    return { type: "END_BUY" };
+  }
+  if (state.phase === "BUILD") {
+    const scoredQuotes = ALL_CITIES.map((c) => ({ cityId: c.id, q: buildQuoteFor(state, playerId, c.id) })).filter((x) => !!x.q && x.q.affordable).map((x) => ({
+      ...x,
+      sortKey: level >= 3 ? x.q.total - 0.6 * openNeighborCount(state, x.cityId) : x.q.total
+    })).sort((a, b) => a.sortKey - b.sortKey || a.q.total - b.q.total || a.cityId.localeCompare(b.cityId));
+    if (!scoredQuotes.length) return { type: "END_BUILD" };
+    const pick = scoredQuotes[0];
+    const nextCount = cities + 1;
+    const endgamePush = nextCount >= v.endCities || level >= 3 && nextCount >= v.endCities - 1;
+    const keep = level >= 3 ? 8 : 6;
+    if (!endgamePush && cities >= 2 && p.money - pick.q.total < keep) return { type: "END_BUILD" };
+    return { type: "BUILD_CITY", cityId: pick.cityId };
+  }
+  if (state.phase === "BUREAUCRACY") {
+    return { type: "POWER_PLANTS", plan: maxPowerable(p.plants, p.fuel).plan };
+  }
+  return { type: "AUCTION_PASS" };
+}
 function checkGameEnd3(state) {
   if (state.phase !== "GAME_OVER") return { ended: false };
   return { ended: true, rankings: state.rankings ?? computeRankings3(state) };
@@ -3667,6 +4069,7 @@ var meta3 = {
   defaultConfig: { ...DEFAULT_CONFIG3 },
   configOptions: {
     turnTimeoutSeconds: VALID_TIMEOUTS3,
+    difficulty: VALID_DIFFICULTIES3,
     regionSelection: {
       optionKey: "regions",
       modeKey: "regionsMode",
@@ -3688,13 +4091,3705 @@ var gridCorePlugin = {
   pickBotAction: pickBotAction3
 };
 
+// ../../packages/games/habitat-core/src/data.ts
+var GAME_ID4 = "habitat_core";
+var DEFAULT_SKIN_ID4 = "cat_patisserie";
+var MIN_PLAYERS2 = 2;
+var MAX_PLAYERS2 = 4;
+var TERR_IDS = ["terr_grey", "terr_blue", "terr_brown", "terr_green", "terr_yellow", "terr_red"];
+var TERR_COUNTS = { terr_grey: 23, terr_blue: 23, terr_brown: 21, terr_green: 19, terr_yellow: 19, terr_red: 15 };
+var BOARD_SIDES = ["river", "island"];
+var RIVER_CELLS = [
+  { id: "cell_A1", q: 0, r: 0, x: 0, y: 0 },
+  { id: "cell_A2", q: 0, r: 1, x: 64.0859, y: 0 },
+  { id: "cell_A3", q: 0, r: 2, x: 128.1718, y: 0 },
+  { id: "cell_A4", q: 0, r: 3, x: 192.2576, y: 0 },
+  { id: "cell_A5", q: 0, r: 4, x: 256.3435, y: 0 },
+  { id: "cell_B1", q: 1, r: 0, x: 32.0429, y: 55.5 },
+  { id: "cell_B2", q: 1, r: 1, x: 96.1288, y: 55.5 },
+  { id: "cell_B3", q: 1, r: 2, x: 160.2147, y: 55.5 },
+  { id: "cell_B4", q: 1, r: 3, x: 224.3006, y: 55.5 },
+  { id: "cell_C1", q: 2, r: -1, x: 0, y: 111 },
+  { id: "cell_C2", q: 2, r: 0, x: 64.0859, y: 111 },
+  { id: "cell_C3", q: 2, r: 1, x: 128.1718, y: 111 },
+  { id: "cell_C4", q: 2, r: 2, x: 192.2576, y: 111 },
+  { id: "cell_C5", q: 2, r: 3, x: 256.3435, y: 111 },
+  { id: "cell_D1", q: 3, r: -1, x: 32.0429, y: 166.5 },
+  { id: "cell_D2", q: 3, r: 0, x: 96.1288, y: 166.5 },
+  { id: "cell_D3", q: 3, r: 1, x: 160.2147, y: 166.5 },
+  { id: "cell_D4", q: 3, r: 2, x: 224.3006, y: 166.5 },
+  { id: "cell_E1", q: 4, r: -2, x: 0, y: 222 },
+  { id: "cell_E2", q: 4, r: -1, x: 64.0859, y: 222 },
+  { id: "cell_E3", q: 4, r: 0, x: 128.1718, y: 222 },
+  { id: "cell_E4", q: 4, r: 1, x: 192.2576, y: 222 },
+  { id: "cell_E5", q: 4, r: 2, x: 256.3435, y: 222 }
+];
+var ISLAND_CELLS = [
+  { id: "cell_A1", q: 0, r: 0, x: 0, y: 0 },
+  { id: "cell_A2", q: 0, r: 1, x: 64.0859, y: 0 },
+  { id: "cell_A3", q: 0, r: 2, x: 128.1718, y: 0 },
+  { id: "cell_A4", q: 0, r: 3, x: 192.2576, y: 0 },
+  { id: "cell_B1", q: 1, r: 0, x: 32.0429, y: 55.5 },
+  { id: "cell_B2", q: 1, r: 1, x: 96.1288, y: 55.5 },
+  { id: "cell_B3", q: 1, r: 2, x: 160.2147, y: 55.5 },
+  { id: "cell_C1", q: 2, r: -1, x: 0, y: 111 },
+  { id: "cell_C2", q: 2, r: 0, x: 64.0859, y: 111 },
+  { id: "cell_C3", q: 2, r: 1, x: 128.1718, y: 111 },
+  { id: "cell_C4", q: 2, r: 2, x: 192.2576, y: 111 },
+  { id: "cell_D1", q: 3, r: -1, x: 32.0429, y: 166.5 },
+  { id: "cell_D2", q: 3, r: 0, x: 96.1288, y: 166.5 },
+  { id: "cell_D3", q: 3, r: 1, x: 160.2147, y: 166.5 },
+  { id: "cell_E1", q: 4, r: -2, x: 0, y: 222 },
+  { id: "cell_E2", q: 4, r: -1, x: 64.0859, y: 222 },
+  { id: "cell_E3", q: 4, r: 0, x: 128.1718, y: 222 },
+  { id: "cell_E4", q: 4, r: 1, x: 192.2576, y: 222 },
+  { id: "cell_F1", q: 5, r: -2, x: 32.0429, y: 277.5 },
+  { id: "cell_F2", q: 5, r: -1, x: 96.1288, y: 277.5 },
+  { id: "cell_F3", q: 5, r: 0, x: 160.2147, y: 277.5 },
+  { id: "cell_G1", q: 6, r: -3, x: 0, y: 333 },
+  { id: "cell_G2", q: 6, r: -2, x: 64.0859, y: 333 },
+  { id: "cell_G3", q: 6, r: -1, x: 128.1718, y: 333 },
+  { id: "cell_G4", q: 6, r: 0, x: 192.2576, y: 333 }
+];
+var BOARD_CELLS = { river: RIVER_CELLS, island: ISLAND_CELLS };
+var BOARD_CELL_IDS = {
+  river: RIVER_CELLS.map((c) => c.id),
+  island: ISLAND_CELLS.map((c) => c.id)
+};
+var qrKey = (q, r) => `${q},${r}`;
+var BOARD_CELL_BY_QR = {
+  river: {
+    "0,0": { id: "cell_A1", q: 0, r: 0, x: 0, y: 0 },
+    "0,1": { id: "cell_A2", q: 0, r: 1, x: 64.0859, y: 0 },
+    "0,2": { id: "cell_A3", q: 0, r: 2, x: 128.1718, y: 0 },
+    "0,3": { id: "cell_A4", q: 0, r: 3, x: 192.2576, y: 0 },
+    "0,4": { id: "cell_A5", q: 0, r: 4, x: 256.3435, y: 0 },
+    "1,0": { id: "cell_B1", q: 1, r: 0, x: 32.0429, y: 55.5 },
+    "1,1": { id: "cell_B2", q: 1, r: 1, x: 96.1288, y: 55.5 },
+    "1,2": { id: "cell_B3", q: 1, r: 2, x: 160.2147, y: 55.5 },
+    "1,3": { id: "cell_B4", q: 1, r: 3, x: 224.3006, y: 55.5 },
+    "2,-1": { id: "cell_C1", q: 2, r: -1, x: 0, y: 111 },
+    "2,0": { id: "cell_C2", q: 2, r: 0, x: 64.0859, y: 111 },
+    "2,1": { id: "cell_C3", q: 2, r: 1, x: 128.1718, y: 111 },
+    "2,2": { id: "cell_C4", q: 2, r: 2, x: 192.2576, y: 111 },
+    "2,3": { id: "cell_C5", q: 2, r: 3, x: 256.3435, y: 111 },
+    "3,-1": { id: "cell_D1", q: 3, r: -1, x: 32.0429, y: 166.5 },
+    "3,0": { id: "cell_D2", q: 3, r: 0, x: 96.1288, y: 166.5 },
+    "3,1": { id: "cell_D3", q: 3, r: 1, x: 160.2147, y: 166.5 },
+    "3,2": { id: "cell_D4", q: 3, r: 2, x: 224.3006, y: 166.5 },
+    "4,-2": { id: "cell_E1", q: 4, r: -2, x: 0, y: 222 },
+    "4,-1": { id: "cell_E2", q: 4, r: -1, x: 64.0859, y: 222 },
+    "4,0": { id: "cell_E3", q: 4, r: 0, x: 128.1718, y: 222 },
+    "4,1": { id: "cell_E4", q: 4, r: 1, x: 192.2576, y: 222 },
+    "4,2": { id: "cell_E5", q: 4, r: 2, x: 256.3435, y: 222 }
+  },
+  island: {
+    "0,0": { id: "cell_A1", q: 0, r: 0, x: 0, y: 0 },
+    "0,1": { id: "cell_A2", q: 0, r: 1, x: 64.0859, y: 0 },
+    "0,2": { id: "cell_A3", q: 0, r: 2, x: 128.1718, y: 0 },
+    "0,3": { id: "cell_A4", q: 0, r: 3, x: 192.2576, y: 0 },
+    "1,0": { id: "cell_B1", q: 1, r: 0, x: 32.0429, y: 55.5 },
+    "1,1": { id: "cell_B2", q: 1, r: 1, x: 96.1288, y: 55.5 },
+    "1,2": { id: "cell_B3", q: 1, r: 2, x: 160.2147, y: 55.5 },
+    "2,-1": { id: "cell_C1", q: 2, r: -1, x: 0, y: 111 },
+    "2,0": { id: "cell_C2", q: 2, r: 0, x: 64.0859, y: 111 },
+    "2,1": { id: "cell_C3", q: 2, r: 1, x: 128.1718, y: 111 },
+    "2,2": { id: "cell_C4", q: 2, r: 2, x: 192.2576, y: 111 },
+    "3,-1": { id: "cell_D1", q: 3, r: -1, x: 32.0429, y: 166.5 },
+    "3,0": { id: "cell_D2", q: 3, r: 0, x: 96.1288, y: 166.5 },
+    "3,1": { id: "cell_D3", q: 3, r: 1, x: 160.2147, y: 166.5 },
+    "4,-2": { id: "cell_E1", q: 4, r: -2, x: 0, y: 222 },
+    "4,-1": { id: "cell_E2", q: 4, r: -1, x: 64.0859, y: 222 },
+    "4,0": { id: "cell_E3", q: 4, r: 0, x: 128.1718, y: 222 },
+    "4,1": { id: "cell_E4", q: 4, r: 1, x: 192.2576, y: 222 },
+    "5,-2": { id: "cell_F1", q: 5, r: -2, x: 32.0429, y: 277.5 },
+    "5,-1": { id: "cell_F2", q: 5, r: -1, x: 96.1288, y: 277.5 },
+    "5,0": { id: "cell_F3", q: 5, r: 0, x: 160.2147, y: 277.5 },
+    "6,-3": { id: "cell_G1", q: 6, r: -3, x: 0, y: 333 },
+    "6,-2": { id: "cell_G2", q: 6, r: -2, x: 64.0859, y: 333 },
+    "6,-1": { id: "cell_G3", q: 6, r: -1, x: 128.1718, y: 333 },
+    "6,0": { id: "cell_G4", q: 6, r: 0, x: 192.2576, y: 333 }
+  }
+};
+var BOARD_NEIGHBORS = {
+  river: {
+    cell_A1: ["cell_B1", "cell_A2"],
+    cell_A2: ["cell_B2", "cell_A3", "cell_A1", "cell_B1"],
+    cell_A3: ["cell_B3", "cell_A4", "cell_A2", "cell_B2"],
+    cell_A4: ["cell_B4", "cell_A5", "cell_A3", "cell_B3"],
+    cell_A5: ["cell_A4", "cell_B4"],
+    cell_B1: ["cell_C2", "cell_A1", "cell_B2", "cell_C1", "cell_A2"],
+    cell_B2: ["cell_C3", "cell_A2", "cell_B3", "cell_B1", "cell_C2", "cell_A3"],
+    cell_B3: ["cell_C4", "cell_A3", "cell_B4", "cell_B2", "cell_C3", "cell_A4"],
+    cell_B4: ["cell_C5", "cell_A4", "cell_B3", "cell_C4", "cell_A5"],
+    cell_C1: ["cell_D1", "cell_C2", "cell_B1"],
+    cell_C2: ["cell_D2", "cell_B1", "cell_C3", "cell_C1", "cell_D1", "cell_B2"],
+    cell_C3: ["cell_D3", "cell_B2", "cell_C4", "cell_C2", "cell_D2", "cell_B3"],
+    cell_C4: ["cell_D4", "cell_B3", "cell_C5", "cell_C3", "cell_D3", "cell_B4"],
+    cell_C5: ["cell_B4", "cell_C4", "cell_D4"],
+    cell_D1: ["cell_E2", "cell_C1", "cell_D2", "cell_E1", "cell_C2"],
+    cell_D2: ["cell_E3", "cell_C2", "cell_D3", "cell_D1", "cell_E2", "cell_C3"],
+    cell_D3: ["cell_E4", "cell_C3", "cell_D4", "cell_D2", "cell_E3", "cell_C4"],
+    cell_D4: ["cell_E5", "cell_C4", "cell_D3", "cell_E4", "cell_C5"],
+    cell_E1: ["cell_E2", "cell_D1"],
+    cell_E2: ["cell_D1", "cell_E3", "cell_E1", "cell_D2"],
+    cell_E3: ["cell_D2", "cell_E4", "cell_E2", "cell_D3"],
+    cell_E4: ["cell_D3", "cell_E5", "cell_E3", "cell_D4"],
+    cell_E5: ["cell_D4", "cell_E4"]
+  },
+  island: {
+    cell_A1: ["cell_B1", "cell_A2"],
+    cell_A2: ["cell_B2", "cell_A3", "cell_A1", "cell_B1"],
+    cell_A3: ["cell_B3", "cell_A4", "cell_A2", "cell_B2"],
+    cell_A4: ["cell_A3", "cell_B3"],
+    cell_B1: ["cell_C2", "cell_A1", "cell_B2", "cell_C1", "cell_A2"],
+    cell_B2: ["cell_C3", "cell_A2", "cell_B3", "cell_B1", "cell_C2", "cell_A3"],
+    cell_B3: ["cell_C4", "cell_A3", "cell_B2", "cell_C3", "cell_A4"],
+    cell_C1: ["cell_D1", "cell_C2", "cell_B1"],
+    cell_C2: ["cell_D2", "cell_B1", "cell_C3", "cell_C1", "cell_D1", "cell_B2"],
+    cell_C3: ["cell_D3", "cell_B2", "cell_C4", "cell_C2", "cell_D2", "cell_B3"],
+    cell_C4: ["cell_B3", "cell_C3", "cell_D3"],
+    cell_D1: ["cell_E2", "cell_C1", "cell_D2", "cell_E1", "cell_C2"],
+    cell_D2: ["cell_E3", "cell_C2", "cell_D3", "cell_D1", "cell_E2", "cell_C3"],
+    cell_D3: ["cell_E4", "cell_C3", "cell_D2", "cell_E3", "cell_C4"],
+    cell_E1: ["cell_F1", "cell_E2", "cell_D1"],
+    cell_E2: ["cell_F2", "cell_D1", "cell_E3", "cell_E1", "cell_F1", "cell_D2"],
+    cell_E3: ["cell_F3", "cell_D2", "cell_E4", "cell_E2", "cell_F2", "cell_D3"],
+    cell_E4: ["cell_D3", "cell_E3", "cell_F3"],
+    cell_F1: ["cell_G2", "cell_E1", "cell_F2", "cell_G1", "cell_E2"],
+    cell_F2: ["cell_G3", "cell_E2", "cell_F3", "cell_F1", "cell_G2", "cell_E3"],
+    cell_F3: ["cell_G4", "cell_E3", "cell_F2", "cell_G3", "cell_E4"],
+    cell_G1: ["cell_G2", "cell_F1"],
+    cell_G2: ["cell_F1", "cell_G3", "cell_G1", "cell_F2"],
+    cell_G3: ["cell_F2", "cell_G4", "cell_G2", "cell_F3"],
+    cell_G4: ["cell_F3", "cell_G3"]
+  }
+};
+var CELL_IDS = BOARD_CELL_IDS.river;
+var CELL_COORDS = Object.fromEntries(
+  RIVER_CELLS.map((c) => [c.id, { x: c.x, y: c.y, q: c.q, r: c.r }])
+);
+var CELL_NEIGHBORS = BOARD_NEIGHBORS.river;
+function cellAt(side, q, r) {
+  return BOARD_CELL_BY_QR[side][qrKey(q, r)] || null;
+}
+function cellsOf(side) {
+  return BOARD_CELLS[side];
+}
+function neighborsOf(side, cid) {
+  return BOARD_NEIGHBORS[side][cid] || [];
+}
+var ANIMAL_CARDS = [
+  {
+    id: "card_01",
+    no: 1,
+    cubes: 3,
+    anchor: 2,
+    colorHint: "terr_blue",
+    points: [15, 9, 4, 0],
+    habitat: [{ terr: "terr_green", h: 3 }, { terr: "terr_blue", h: 1 }, { terr: "terr_blue", h: 1 }],
+    pattern: [
+      { dq: 2, dr: 0, terr: "terr_green", h: 3, building: false },
+      { dq: 1, dr: 0, terr: "terr_blue", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_blue", h: 1, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5], [-64.0859, -111]]
+  },
+  {
+    id: "card_02",
+    no: 2,
+    cubes: 3,
+    anchor: 2,
+    colorHint: "terr_blue",
+    points: [16, 10, 4, 0],
+    habitat: [{ terr: "terr_grey", h: 1 }, { terr: "terr_grey", h: 1 }, { terr: "terr_blue", h: 1 }],
+    pattern: [
+      { dq: 1, dr: 0, terr: "terr_grey", h: 1, building: false },
+      { dq: 0, dr: 1, terr: "terr_grey", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_blue", h: 1, building: false }
+    ],
+    px: [[0, 0], [32.0429, -55.5], [-32.0429, -55.5]]
+  },
+  {
+    id: "card_03",
+    no: 3,
+    cubes: 4,
+    anchor: 1,
+    colorHint: "terr_blue",
+    points: [16, 10, 6, 3, 0],
+    habitat: [{ terr: "terr_grey", h: 3 }, { terr: "terr_blue", h: 1 }],
+    pattern: [
+      { dq: 1, dr: 0, terr: "terr_grey", h: 3, building: false },
+      { dq: 0, dr: 0, terr: "terr_blue", h: 1, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5]]
+  },
+  {
+    id: "card_04",
+    no: 4,
+    cubes: 3,
+    anchor: 2,
+    colorHint: "terr_blue",
+    points: [16, 10, 5, 0],
+    habitat: [{ terr: "terr_green", h: 1 }, { terr: "terr_green", h: 1 }, { terr: "terr_blue", h: 1 }],
+    pattern: [
+      { dq: 2, dr: 0, terr: "terr_green", h: 1, building: false },
+      { dq: 1, dr: 0, terr: "terr_green", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_blue", h: 1, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5], [-64.0859, -111]]
+  },
+  {
+    id: "card_05",
+    no: 5,
+    cubes: 5,
+    anchor: 1,
+    colorHint: "terr_blue",
+    points: [15, 10, 6, 4, 2, 0],
+    habitat: [{ terr: "terr_green", h: 1 }, { terr: "terr_blue", h: 1 }],
+    pattern: [
+      { dq: 1, dr: 0, terr: "terr_green", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_blue", h: 1, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5]]
+  },
+  {
+    id: "card_06",
+    no: 6,
+    cubes: 4,
+    anchor: 1,
+    colorHint: "terr_blue",
+    points: [13, 8, 4, 2, 0],
+    habitat: [{ terr: "red_top", h: 2 }, { terr: "terr_blue", h: 1 }],
+    pattern: [
+      { dq: 1, dr: 0, terr: "terr_red", h: 2, building: true },
+      { dq: 0, dr: 0, terr: "terr_blue", h: 1, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5]]
+  },
+  {
+    id: "card_07",
+    no: 7,
+    cubes: 3,
+    anchor: 1,
+    colorHint: "terr_blue",
+    points: [16, 10, 4, 0],
+    habitat: [{ terr: "terr_yellow", h: 1 }, { terr: "terr_blue", h: 1 }, { terr: "terr_yellow", h: 1 }],
+    pattern: [
+      { dq: 1, dr: 0, terr: "terr_yellow", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_blue", h: 1, building: false },
+      { dq: 0, dr: 1, terr: "terr_yellow", h: 1, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5], [32.0429, -55.5]]
+  },
+  {
+    id: "card_08",
+    no: 8,
+    cubes: 3,
+    anchor: 2,
+    colorHint: "terr_red",
+    points: [16, 10, 5, 0],
+    habitat: [{ terr: "terr_yellow", h: 1 }, { terr: "terr_yellow", h: 1 }, { terr: "red_top", h: 2 }],
+    pattern: [
+      { dq: 2, dr: 0, terr: "terr_yellow", h: 1, building: false },
+      { dq: 1, dr: 0, terr: "terr_yellow", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_red", h: 2, building: true }
+    ],
+    px: [[0, 0], [-32.0429, -55.5], [-64.0859, -111]]
+  },
+  {
+    id: "card_09",
+    no: 9,
+    cubes: 3,
+    anchor: 1,
+    colorHint: "terr_red",
+    points: [17, 10, 5, 0],
+    habitat: [{ terr: "terr_yellow", h: 1 }, { terr: "red_top", h: 2 }, { terr: "terr_yellow", h: 1 }],
+    pattern: [
+      { dq: 0, dr: 1, terr: "terr_yellow", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_red", h: 2, building: true },
+      { dq: -1, dr: 0, terr: "terr_yellow", h: 1, building: false }
+    ],
+    px: [[0, 0], [-64.0859, 0], [-96.1288, -55.5]]
+  },
+  {
+    id: "card_10",
+    no: 10,
+    cubes: 3,
+    anchor: 1,
+    colorHint: "terr_red",
+    points: [17, 10, 5, 0],
+    habitat: [{ terr: "terr_blue", h: 1 }, { terr: "red_top", h: 2 }, { terr: "terr_blue", h: 1 }],
+    pattern: [
+      { dq: 0, dr: 1, terr: "terr_blue", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_red", h: 2, building: true },
+      { dq: -1, dr: 0, terr: "terr_blue", h: 1, building: false }
+    ],
+    px: [[0, 0], [-64.0859, 0], [-96.1288, -55.5]]
+  },
+  {
+    id: "card_11",
+    no: 11,
+    cubes: 3,
+    anchor: 1,
+    colorHint: "terr_red",
+    points: [15, 9, 4, 0],
+    habitat: [{ terr: "terr_green", h: 3 }, { terr: "red_top", h: 2 }],
+    pattern: [
+      { dq: 1, dr: 0, terr: "terr_green", h: 3, building: false },
+      { dq: 0, dr: 0, terr: "terr_red", h: 2, building: true }
+    ],
+    px: [[0, 0], [-32.0429, -55.5]]
+  },
+  {
+    id: "card_12",
+    no: 12,
+    cubes: 2,
+    anchor: 1,
+    colorHint: "terr_red",
+    points: [12, 5, 0],
+    habitat: [{ terr: "terr_green", h: 2 }, { terr: "red_top", h: 2 }, { terr: "terr_green", h: 2 }],
+    pattern: [
+      { dq: 1, dr: 0, terr: "terr_green", h: 2, building: false },
+      { dq: 0, dr: 0, terr: "terr_red", h: 2, building: true },
+      { dq: 0, dr: 1, terr: "terr_green", h: 2, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5], [32.0429, -55.5]]
+  },
+  {
+    id: "card_13",
+    no: 13,
+    cubes: 2,
+    anchor: 1,
+    colorHint: "terr_green",
+    points: [18, 8, 0],
+    habitat: [{ terr: "terr_yellow", h: 1 }, { terr: "terr_green", h: 2 }, { terr: "terr_yellow", h: 1 }, { terr: "terr_yellow", h: 1 }],
+    pattern: [
+      { dq: 0, dr: 1, terr: "terr_yellow", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_green", h: 2, building: false },
+      { dq: -1, dr: 1, terr: "terr_yellow", h: 1, building: false },
+      { dq: -1, dr: 0, terr: "terr_yellow", h: 1, building: false }
+    ],
+    px: [[0, 0], [-64.0859, 0], [-32.0429, -55.5], [-96.1288, -55.5]]
+  },
+  {
+    id: "card_14",
+    no: 14,
+    cubes: 2,
+    anchor: 1,
+    colorHint: "terr_green",
+    points: [11, 5, 0],
+    habitat: [{ terr: "terr_grey", h: 2 }, { terr: "terr_green", h: 1 }, { terr: "terr_grey", h: 2 }],
+    pattern: [
+      { dq: 1, dr: 0, terr: "terr_grey", h: 2, building: false },
+      { dq: 0, dr: 0, terr: "terr_green", h: 1, building: false },
+      { dq: 0, dr: 1, terr: "terr_grey", h: 2, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5], [32.0429, -55.5]]
+  },
+  {
+    id: "card_15",
+    no: 15,
+    cubes: 3,
+    anchor: 2,
+    colorHint: "terr_green",
+    points: [17, 10, 5, 0],
+    habitat: [{ terr: "red_top", h: 2 }, { terr: "terr_green", h: 1 }, { terr: "terr_green", h: 1 }],
+    pattern: [
+      { dq: 2, dr: 0, terr: "terr_red", h: 2, building: true },
+      { dq: 1, dr: 0, terr: "terr_green", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_green", h: 1, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5], [-64.0859, -111]]
+  },
+  {
+    id: "card_16",
+    no: 16,
+    cubes: 3,
+    anchor: 1,
+    colorHint: "terr_green",
+    points: [14, 9, 4, 0],
+    habitat: [{ terr: "terr_blue", h: 1 }, { terr: "terr_green", h: 2 }, { terr: "terr_blue", h: 1 }],
+    pattern: [
+      { dq: 1, dr: 0, terr: "terr_blue", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_green", h: 2, building: false },
+      { dq: 0, dr: 1, terr: "terr_blue", h: 1, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5], [32.0429, -55.5]]
+  },
+  {
+    id: "card_17",
+    no: 17,
+    cubes: 3,
+    anchor: 1,
+    colorHint: "terr_green",
+    points: [13, 8, 4, 0],
+    habitat: [{ terr: "red_top", h: 2 }, { terr: "terr_green", h: 2 }],
+    pattern: [
+      { dq: 1, dr: 0, terr: "terr_red", h: 2, building: true },
+      { dq: 0, dr: 0, terr: "terr_green", h: 2, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5]]
+  },
+  {
+    id: "card_18",
+    no: 18,
+    cubes: 4,
+    anchor: 1,
+    colorHint: "terr_green",
+    points: [15, 10, 6, 3, 0],
+    habitat: [{ terr: "terr_green", h: 1 }, { terr: "terr_green", h: 2 }],
+    pattern: [
+      { dq: 1, dr: 0, terr: "terr_green", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_green", h: 2, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5]]
+  },
+  {
+    id: "card_19",
+    no: 19,
+    cubes: 3,
+    anchor: 1,
+    colorHint: "terr_green",
+    points: [16, 10, 4, 0],
+    habitat: [{ terr: "terr_yellow", h: 1 }, { terr: "terr_green", h: 3 }, { terr: "terr_yellow", h: 1 }],
+    pattern: [
+      { dq: 1, dr: 0, terr: "terr_yellow", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_green", h: 3, building: false },
+      { dq: 0, dr: 1, terr: "terr_yellow", h: 1, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5], [32.0429, -55.5]]
+  },
+  {
+    id: "card_20",
+    no: 20,
+    cubes: 3,
+    anchor: 1,
+    colorHint: "terr_green",
+    points: [18, 11, 5, 0],
+    habitat: [{ terr: "terr_blue", h: 1 }, { terr: "terr_green", h: 3 }, { terr: "terr_blue", h: 1 }],
+    pattern: [
+      { dq: 0, dr: 1, terr: "terr_blue", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_green", h: 3, building: false },
+      { dq: -1, dr: 0, terr: "terr_blue", h: 1, building: false }
+    ],
+    px: [[0, 0], [-64.0859, 0], [-96.1288, -55.5]]
+  },
+  {
+    id: "card_21",
+    no: 21,
+    cubes: 3,
+    anchor: 1,
+    colorHint: "terr_grey",
+    points: [16, 10, 4, 0],
+    habitat: [{ terr: "terr_blue", h: 1 }, { terr: "terr_grey", h: 1 }, { terr: "terr_blue", h: 1 }],
+    pattern: [
+      { dq: 0, dr: 1, terr: "terr_blue", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_grey", h: 1, building: false },
+      { dq: -1, dr: 0, terr: "terr_blue", h: 1, building: false }
+    ],
+    px: [[0, 0], [-64.0859, 0], [-96.1288, -55.5]]
+  },
+  {
+    id: "card_22",
+    no: 22,
+    cubes: 4,
+    anchor: 1,
+    colorHint: "terr_grey",
+    points: [15, 10, 6, 3, 0],
+    habitat: [{ terr: "terr_green", h: 3 }, { terr: "terr_grey", h: 1 }],
+    pattern: [
+      { dq: 1, dr: 0, terr: "terr_green", h: 3, building: false },
+      { dq: 0, dr: 0, terr: "terr_grey", h: 1, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5]]
+  },
+  {
+    id: "card_23",
+    no: 23,
+    cubes: 3,
+    anchor: 2,
+    colorHint: "terr_grey",
+    points: [16, 9, 4, 0],
+    habitat: [{ terr: "terr_yellow", h: 1 }, { terr: "terr_grey", h: 1 }, { terr: "terr_grey", h: 1 }],
+    pattern: [
+      { dq: 2, dr: 0, terr: "terr_yellow", h: 1, building: false },
+      { dq: 1, dr: 0, terr: "terr_grey", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_grey", h: 1, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5], [-64.0859, -111]]
+  },
+  {
+    id: "card_24",
+    no: 24,
+    cubes: 2,
+    anchor: 1,
+    colorHint: "terr_grey",
+    points: [11, 5, 0],
+    habitat: [{ terr: "terr_blue", h: 1 }, { terr: "terr_grey", h: 2 }, { terr: "terr_blue", h: 1 }],
+    pattern: [
+      { dq: 1, dr: 0, terr: "terr_blue", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_grey", h: 2, building: false },
+      { dq: 0, dr: 1, terr: "terr_blue", h: 1, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5], [32.0429, -55.5]]
+  },
+  {
+    id: "card_25",
+    no: 25,
+    cubes: 2,
+    anchor: 1,
+    colorHint: "terr_grey",
+    points: [11, 5, 0],
+    habitat: [{ terr: "terr_yellow", h: 1 }, { terr: "terr_grey", h: 3 }],
+    pattern: [
+      { dq: 1, dr: 0, terr: "terr_yellow", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_grey", h: 3, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5]]
+  },
+  {
+    id: "card_26",
+    no: 26,
+    cubes: 4,
+    anchor: 1,
+    colorHint: "terr_grey",
+    points: [14, 9, 5, 2, 0],
+    habitat: [{ terr: "terr_yellow", h: 1 }, { terr: "terr_grey", h: 1 }],
+    pattern: [
+      { dq: 1, dr: 0, terr: "terr_yellow", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_grey", h: 1, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5]]
+  },
+  {
+    id: "card_27",
+    no: 27,
+    cubes: 2,
+    anchor: 1,
+    colorHint: "terr_yellow",
+    points: [9, 4, 0],
+    habitat: [{ terr: "red_top", h: 2 }, { terr: "terr_yellow", h: 1 }, { terr: "red_top", h: 2 }],
+    pattern: [
+      { dq: 0, dr: 1, terr: "terr_red", h: 2, building: true },
+      { dq: 0, dr: 0, terr: "terr_yellow", h: 1, building: false },
+      { dq: -1, dr: 0, terr: "terr_red", h: 2, building: true }
+    ],
+    px: [[0, 0], [-64.0859, 0], [-96.1288, -55.5]]
+  },
+  {
+    id: "card_28",
+    no: 28,
+    cubes: 2,
+    anchor: 2,
+    colorHint: "terr_yellow",
+    points: [12, 5, 0],
+    habitat: [{ terr: "terr_grey", h: 2 }, { terr: "terr_yellow", h: 1 }, { terr: "terr_yellow", h: 1 }],
+    pattern: [
+      { dq: 2, dr: 0, terr: "terr_grey", h: 2, building: false },
+      { dq: 1, dr: 0, terr: "terr_yellow", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_yellow", h: 1, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5], [-64.0859, -111]]
+  },
+  {
+    id: "card_29",
+    no: 29,
+    cubes: 3,
+    anchor: 1,
+    colorHint: "terr_yellow",
+    points: [17, 10, 5, 0],
+    habitat: [{ terr: "terr_green", h: 2 }, { terr: "terr_yellow", h: 1 }, { terr: "terr_green", h: 2 }],
+    pattern: [
+      { dq: 0, dr: 1, terr: "terr_green", h: 2, building: false },
+      { dq: 0, dr: 0, terr: "terr_yellow", h: 1, building: false },
+      { dq: -1, dr: 0, terr: "terr_green", h: 2, building: false }
+    ],
+    px: [[0, 0], [-64.0859, 0], [-96.1288, -55.5]]
+  },
+  {
+    id: "card_30",
+    no: 30,
+    cubes: 2,
+    anchor: 1,
+    colorHint: "terr_yellow",
+    points: [12, 6, 0],
+    habitat: [{ terr: "terr_blue", h: 1 }, { terr: "terr_yellow", h: 1 }, { terr: "terr_blue", h: 1 }, { terr: "terr_blue", h: 1 }],
+    pattern: [
+      { dq: 0, dr: 1, terr: "terr_blue", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_yellow", h: 1, building: false },
+      { dq: -1, dr: 1, terr: "terr_blue", h: 1, building: false },
+      { dq: -1, dr: 0, terr: "terr_blue", h: 1, building: false }
+    ],
+    px: [[0, 0], [-64.0859, 0], [-32.0429, -55.5], [-96.1288, -55.5]]
+  },
+  {
+    id: "card_31",
+    no: 31,
+    cubes: 5,
+    anchor: 1,
+    colorHint: "terr_yellow",
+    points: [17, 12, 8, 5, 2, 0],
+    habitat: [{ terr: "terr_green", h: 1 }, { terr: "terr_yellow", h: 1 }],
+    pattern: [
+      { dq: 1, dr: 0, terr: "terr_green", h: 1, building: false },
+      { dq: 0, dr: 0, terr: "terr_yellow", h: 1, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5]]
+  },
+  {
+    id: "card_32",
+    no: 32,
+    cubes: 2,
+    anchor: 2,
+    colorHint: "terr_yellow",
+    points: [11, 5, 0],
+    habitat: [{ terr: "terr_green", h: 2 }, { terr: "terr_green", h: 2 }, { terr: "terr_yellow", h: 1 }],
+    pattern: [
+      { dq: 2, dr: 0, terr: "terr_green", h: 2, building: false },
+      { dq: 1, dr: 0, terr: "terr_green", h: 2, building: false },
+      { dq: 0, dr: 0, terr: "terr_yellow", h: 1, building: false }
+    ],
+    px: [[0, 0], [-32.0429, -55.5], [-64.0859, -111]]
+  }
+];
+var CARD_BY_ID2 = Object.fromEntries(ANIMAL_CARDS.map((c) => [c.id, c]));
+var TREE_SCORES = { 1: 1, 2: 3, 3: 7 };
+var MOUNTAIN_SCORES = { 1: 1, 2: 3, 3: 7 };
+var FIELD_SCORE = 5;
+var BUILDING_SCORE = 5;
+var BUILDING_MIN_COLORS = 3;
+var RIVER_SCORES = { 2: 2, 3: 5, 4: 8, 5: 11, 6: 15 };
+var RIVER_EXTRA_PER_TOKEN = 4;
+var ISLAND_SCORE = 5;
+var ZONE_IDS = ["zone_1", "zone_2", "zone_3", "zone_4", "zone_5"];
+var PLAYER_COUNT_RULES2 = {
+  2: { zones: 5, perZone: 3, market: 5 },
+  3: { zones: 5, perZone: 3, market: 5 },
+  4: { zones: 5, perZone: 3, market: 5 }
+};
+var TOTAL_CUBES = 96;
+var TOKENS_PER_TURN = 3;
+var HAND_LIMIT2 = 4;
+var MAX_STACK = 3;
+var ENDGAME_EMPTY_CELLS = 2;
+var DEFAULT_CONFIG4 = { boardSide: "river", turnTimeoutSeconds: 120, difficulty: "normal" };
+
+// ../../packages/games/habitat-core/src/engine.ts
+var VALID_TIMEOUTS4 = [60, 120, 180, 300];
+var VALID_DIFFICULTIES4 = ["easy", "normal", "hard"];
+var DEFAULT_DIFFICULTY3 = "normal";
+function normalizeConfig4(raw) {
+  const src = raw ?? {};
+  const side = src.boardSide === "island" ? "island" : "river";
+  const t = Number(src.turnTimeoutSeconds);
+  const df = String(src.difficulty ?? "");
+  return {
+    boardSide: side,
+    turnTimeoutSeconds: VALID_TIMEOUTS4.includes(t) ? t : DEFAULT_CONFIG4.turnTimeoutSeconds,
+    difficulty: VALID_DIFFICULTIES4.includes(df) ? df : DEFAULT_CONFIG4.difficulty
+  };
+}
+function canStackOn(stack, terr) {
+  const n = stack.length;
+  if (n === 0) return true;
+  if (n >= MAX_STACK) return false;
+  const top = stack[n - 1];
+  if (terr === "terr_red") return n === 1 && (top === "terr_red" || top === "terr_brown" || top === "terr_grey");
+  if (terr === "terr_green") return top === "terr_brown" && n <= 2;
+  if (terr === "terr_grey") return top === "terr_grey";
+  if (terr === "terr_brown") return top === "terr_brown" && n === 1;
+  return false;
+}
+function isBuildingStack(stack) {
+  return stack.length === 2 && stack[1] === "terr_red" && (stack[0] === "terr_red" || stack[0] === "terr_brown" || stack[0] === "terr_grey");
+}
+function stagedTerrs(p, cell) {
+  return p.staged.filter((s) => s.cell === cell).map((s) => s.terr);
+}
+function effStack(p, cell) {
+  return p.board[cell].stack.concat(stagedTerrs(p, cell));
+}
+function getPlayer2(state, id) {
+  return state.players.find((p) => p.id === id);
+}
+function emptyCells(p, side) {
+  let n = 0;
+  for (const c of cellsOf(side)) if (!p.board[c.id].stack.length && !p.board[c.id].cube) n += 1;
+  return n;
+}
+function rotateOffset(dq, dr, k) {
+  let q = dq, r = dr;
+  const n = (k % 6 + 6) % 6;
+  for (let i = 0; i < n; i++) {
+    const nq = r === 0 ? 0 : -r;
+    const nr = q + r;
+    q = nq;
+    r = nr;
+  }
+  return [q, r];
+}
+function stackMatchesPattern(stack, cell) {
+  if (cell.building) return isBuildingStack(stack);
+  return stack.length === cell.h && stack[stack.length - 1] === cell.terr;
+}
+function matchOnBoard(side, card, getStack, hasCube) {
+  const cells = cellsOf(side);
+  for (const home of cells) {
+    if (hasCube(home.id)) continue;
+    for (let k = 0; k < 6; k++) {
+      let ok = true;
+      for (let i = 0; i < card.pattern.length; i++) {
+        const pc = card.pattern[i];
+        const [dq, dr] = rotateOffset(pc.dq, pc.dr, k);
+        const target = cellAt(side, home.q + dq, home.r + dr);
+        if (!target) {
+          ok = false;
+          break;
+        }
+        if (!stackMatchesPattern(getStack(target.id), pc)) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) return home.id;
+    }
+  }
+  return null;
+}
+function matchHabitat(p, card, side, includeStaged = false) {
+  if (!includeStaged) {
+    return matchOnBoard(side, card, (cid) => {
+      var _a;
+      return ((_a = p.board[cid]) == null ? void 0 : _a.stack) || [];
+    }, (cid) => {
+      var _a;
+      return !!((_a = p.board[cid]) == null ? void 0 : _a.cube);
+    });
+  }
+  return matchOnBoard(side, card, (cid) => effStack(p, cid), (cid) => {
+    var _a;
+    return !!((_a = p.board[cid]) == null ? void 0 : _a.cube);
+  });
+}
+function topAt(p, cell) {
+  var _a;
+  const s = (_a = p.board[cell]) == null ? void 0 : _a.stack;
+  if (!s || !s.length) return null;
+  return s[s.length - 1];
+}
+function scorePlayer(p, boardSide = "river") {
+  var _a;
+  const detail = { tree: 0, mountain: 0, field: 0, building: 0, water: 0, animal: 0 };
+  const cells = cellsOf(boardSide);
+  for (const cell of cells) {
+    const cid = cell.id;
+    const st = ((_a = p.board[cid]) == null ? void 0 : _a.stack) || [];
+    if (!st.length) continue;
+    const top = st[st.length - 1];
+    const h = st.length;
+    if (top === "terr_green") detail.tree += TREE_SCORES[Math.min(h, 3)] || 0;
+    if (top === "terr_grey") {
+      let adjMountain = false;
+      for (const nid of neighborsOf(boardSide, cid)) if (topAt(p, nid) === "terr_grey") {
+        adjMountain = true;
+        break;
+      }
+      if (adjMountain) detail.mountain += MOUNTAIN_SCORES[Math.min(h, 3)] || 0;
+    }
+    if (top === "terr_red" && isBuildingStack(st)) {
+      const colors = /* @__PURE__ */ new Set();
+      for (const nid of neighborsOf(boardSide, cid)) {
+        const t = topAt(p, nid);
+        if (t) colors.add(t);
+      }
+      if (colors.size >= BUILDING_MIN_COLORS) detail.building += BUILDING_SCORE;
+    }
+  }
+  const seenField = /* @__PURE__ */ new Set();
+  for (const cell of cells) {
+    const cid = cell.id;
+    if (seenField.has(cid) || topAt(p, cid) !== "terr_yellow") continue;
+    const queue = [cid];
+    seenField.add(cid);
+    let size = 0;
+    for (let qi = 0; qi < queue.length; qi++) {
+      const cur = queue[qi];
+      size += 1;
+      for (const nid of neighborsOf(boardSide, cur)) {
+        if (!seenField.has(nid) && topAt(p, nid) === "terr_yellow") {
+          seenField.add(nid);
+          queue.push(nid);
+        }
+      }
+    }
+    if (size >= 2) detail.field += FIELD_SCORE;
+  }
+  const blue = cells.filter((c) => topAt(p, c.id) === "terr_blue").map((c) => c.id);
+  if (boardSide === "river") {
+    let best = 0;
+    for (const a of blue) {
+      const dist = { [a]: 1 };
+      const queue = [a];
+      for (let qi = 0; qi < queue.length; qi++) {
+        const cur = queue[qi];
+        for (const nid of neighborsOf(boardSide, cur)) {
+          if (topAt(p, nid) === "terr_blue" && dist[nid] === void 0) {
+            dist[nid] = dist[cur] + 1;
+            queue.push(nid);
+          }
+        }
+      }
+      for (const k of Object.keys(dist)) if (dist[k] > best) best = dist[k];
+    }
+    if (best >= 2) {
+      detail.water += best <= 6 ? RIVER_SCORES[best] || 0 : 15 + (best - 6) * RIVER_EXTRA_PER_TOKEN;
+    }
+  } else {
+    const seenIsland = /* @__PURE__ */ new Set();
+    let islands = 0;
+    for (const c of cells) {
+      const cid = c.id;
+      if (topAt(p, cid) === "terr_blue" || seenIsland.has(cid)) continue;
+      islands += 1;
+      const queue = [cid];
+      seenIsland.add(cid);
+      for (let qi = 0; qi < queue.length; qi++) {
+        const cur = queue[qi];
+        for (const nid of neighborsOf(boardSide, cur)) {
+          if (!seenIsland.has(nid) && topAt(p, nid) !== "terr_blue") {
+            seenIsland.add(nid);
+            queue.push(nid);
+          }
+        }
+      }
+    }
+    detail.water += Math.max(1, islands) * ISLAND_SCORE;
+  }
+  for (const hc of p.hand) {
+    const def = CARD_BY_ID2[hc.cardId];
+    if (def) detail.animal += def.points[hc.cubesLeft] ?? 0;
+  }
+  for (const cid of p.completed) {
+    const def = CARD_BY_ID2[cid];
+    if (def) detail.animal += def.points[0] ?? 0;
+  }
+  return { ...detail, total: detail.tree + detail.mountain + detail.field + detail.building + detail.water + detail.animal };
+}
+function computeRankings4(state) {
+  const ranked = state.players.map((p) => ({ p, s: scorePlayer(p, state.boardSide) }));
+  ranked.sort((a, b) => b.s.total - a.s.total || b.p.cubesPlaced - a.p.cubesPlaced || a.p.seat - b.p.seat);
+  const out = [];
+  let prevRank = 0;
+  let prevTotal = NaN;
+  let prevCubes = NaN;
+  ranked.forEach((r, i) => {
+    const tied = r.s.total === prevTotal && r.p.cubesPlaced === prevCubes;
+    const rank = tied ? prevRank : i + 1;
+    prevRank = rank;
+    prevTotal = r.s.total;
+    prevCubes = r.p.cubesPlaced;
+    out.push({
+      playerId: r.p.id,
+      rank,
+      score: r.s.total,
+      details: {
+        tree: r.s.tree,
+        mountain: r.s.mountain,
+        field: r.s.field,
+        building: r.s.building,
+        water: r.s.water,
+        animal: r.s.animal,
+        cubes: r.p.cubesPlaced
+      }
+    });
+  });
+  return out;
+}
+function setup4(ctx) {
+  var _a;
+  const config = normalizeConfig4(ctx.config);
+  const rng = createRng(ctx.rngSeed);
+  const side = config.boardSide;
+  const sideCells = cellsOf(side);
+  const players = [...ctx.players].sort((a, b) => a.seat - b.seat).map((p) => ({
+    id: p.id,
+    nickname: p.nickname,
+    seat: p.seat,
+    board: Object.fromEntries(sideCells.map((c) => [c.id, { stack: [], cube: false }])),
+    pending: [],
+    staged: [],
+    hand: [],
+    completed: [],
+    cardTaken: false,
+    cubesPlaced: 0
+  }));
+  const bag = [];
+  for (const t of TERR_IDS) for (let i = 0; i < TERR_COUNTS[t]; i++) bag.push(t);
+  const shuffled = rng.shuffle(bag);
+  const rule = PLAYER_COUNT_RULES2[Math.max(MIN_PLAYERS2, Math.min(MAX_PLAYERS2, players.length))];
+  const zones = {};
+  for (const z of ZONE_IDS.slice(0, rule.zones)) zones[z] = [];
+  for (const z of Object.keys(zones)) for (let i = 0; i < rule.perZone; i++) zones[z].push(shuffled.pop());
+  const deck = rng.shuffle(ANIMAL_CARDS.map((c) => c.id));
+  const market = deck.splice(0, rule.market);
+  return {
+    round: 1,
+    phase: "TOKEN_TAKE",
+    activePlayerId: ((_a = players[0]) == null ? void 0 : _a.id) ?? null,
+    startingSeat: 0,
+    seed: ctx.rngSeed,
+    boardSide: side,
+    turnTimeoutSeconds: config.turnTimeoutSeconds,
+    config,
+    players,
+    bag: shuffled,
+    zones,
+    market,
+    deck,
+    cubePool: TOTAL_CUBES,
+    pendingEndGame: false,
+    endReason: null
+  };
+}
+function invalid(errorCode) {
+  return { valid: false, error: errorCode, errorCode };
+}
+function canTakeCard(s, p, cardId) {
+  if (s.phase === "GAME_OVER") return false;
+  if (p.cardTaken || p.hand.length >= HAND_LIMIT2) return false;
+  if (s.market.indexOf(cardId) < 0) return false;
+  const def = CARD_BY_ID2[cardId];
+  return !!def && s.cubePool >= def.cubes;
+}
+function canPlaceCube(s, p, cardId) {
+  if (s.phase === "GAME_OVER") return null;
+  if (p.staged.length) return null;
+  const hc = p.hand.find((h) => h.cardId === cardId);
+  const def = CARD_BY_ID2[cardId];
+  if (!hc || hc.cubesLeft <= 0 || !def) return null;
+  return matchHabitat(p, def, s.boardSide, false);
+}
+function validActions(s, playerId) {
+  if (s.phase === "GAME_OVER" || s.activePlayerId !== playerId) return [];
+  const p = getPlayer2(s, playerId);
+  if (!p) return [];
+  const out = [];
+  const add = (a) => out.push({ type: a.type, label: a.type, action: a });
+  const cells = cellsOf(s.boardSide);
+  if (s.phase === "TOKEN_TAKE") {
+    for (const z of Object.keys(s.zones)) if (s.zones[z].length === TOKENS_PER_TURN) add({ type: "TAKE_TOKENS", zone: z });
+  }
+  if (s.phase === "TOKEN_PLACE") {
+    for (const terr of p.pending) {
+      for (const cell of cells) {
+        if (p.board[cell.id].cube) continue;
+        if (canStackOn(effStack(p, cell.id), terr)) add({ type: "PLACE_TOKEN", cell: cell.id, terr });
+      }
+    }
+    if (p.staged.length) {
+      add({ type: "UNDO_TOKEN" });
+      for (const cid of Array.from(new Set(p.staged.map((x) => x.cell)))) add({ type: "UNDO_TOKEN", cell: cid });
+      add({ type: "CONFIRM_PLACEMENT" });
+    }
+  }
+  for (const cardId of s.market) if (canTakeCard(s, p, cardId)) add({ type: "TAKE_CARD", cardId });
+  for (const hc of p.hand) if (canPlaceCube(s, p, hc.cardId)) add({ type: "PLACE_CUBE", cardId: hc.cardId });
+  if (s.phase === "TURN_END") add({ type: "END_TURN" });
+  return out;
+}
+function doTakeTokens(s, p, zone, events) {
+  if (s.phase !== "TOKEN_TAKE") return "WRONG_PHASE";
+  const toks = s.zones[zone];
+  if (!toks || toks.length !== TOKENS_PER_TURN) return "BAD_ZONE";
+  p.pending = toks.slice();
+  s.zones[zone] = [];
+  s.phase = "TOKEN_PLACE";
+  events.push({ type: "TOKENS_TAKEN", actorId: p.id, zone, tokens: p.pending.slice() });
+  return null;
+}
+function doPlaceToken(s, p, cell, terr) {
+  if (s.phase !== "TOKEN_PLACE") return "WRONG_PHASE";
+  const idx = p.pending.indexOf(terr);
+  if (idx < 0) return "NO_TOKEN";
+  const cs = p.board[cell];
+  if (!cs) return "BAD_CELL";
+  if (cs.cube) return "CELL_HAS_CUBE";
+  if (!canStackOn(effStack(p, cell), terr)) return "BAD_STACK";
+  p.staged.push({ cell, terr });
+  p.pending.splice(idx, 1);
+  return null;
+}
+function doUndoToken(s, p, cell) {
+  if (s.phase !== "TOKEN_PLACE" || !p.staged.length) return "NO_STAGED";
+  let idx = p.staged.length - 1;
+  if (cell !== void 0) {
+    idx = -1;
+    for (let i = p.staged.length - 1; i >= 0; i--) if (p.staged[i].cell === cell) {
+      idx = i;
+      break;
+    }
+    if (idx < 0) return "NO_STAGED";
+  }
+  const st = p.staged.splice(idx, 1)[0];
+  p.pending.push(st.terr);
+  return null;
+}
+function doConfirm(s, p, events) {
+  if (s.phase !== "TOKEN_PLACE") return "WRONG_PHASE";
+  if (!p.staged.length) return "NOT_ALL_STAGED";
+  const sim = {};
+  for (const st of p.staged) {
+    if (p.board[st.cell].cube) return "CELL_HAS_CUBE";
+    const base = sim[st.cell] || (sim[st.cell] = p.board[st.cell].stack.slice());
+    if (!canStackOn(base, st.terr)) return "BAD_STACK";
+    base.push(st.terr);
+  }
+  const count = p.staged.length;
+  for (const st of p.staged) {
+    const cs = p.board[st.cell];
+    cs.stack.push(st.terr);
+    events.push({ type: "TOKEN_PLACED", actorId: p.id, cell: st.cell, terr: st.terr, height: cs.stack.length });
+  }
+  events.push({ type: "PLACEMENT_CONFIRMED", actorId: p.id, count });
+  p.staged = [];
+  if (p.pending.length === 0) s.phase = "TURN_END";
+  return null;
+}
+function doTakeCard(s, p, cardId, events) {
+  if (p.cardTaken) return "ALREADY_TOOK_CARD";
+  if (p.hand.length >= HAND_LIMIT2) return "HAND_FULL";
+  if (s.market.indexOf(cardId) < 0) return "CARD_NOT_ON_MARKET";
+  const def = CARD_BY_ID2[cardId];
+  if (!def) return "CARD_NOT_ON_MARKET";
+  if (s.cubePool < def.cubes) return "NO_CUBE";
+  s.market.splice(s.market.indexOf(cardId), 1);
+  s.cubePool -= def.cubes;
+  p.hand.push({ cardId, cubesLeft: def.cubes });
+  p.cardTaken = true;
+  events.push({ type: "CARD_TAKEN", actorId: p.id, cardId });
+  return null;
+}
+function doPlaceCube(s, p, cardId, events) {
+  if (p.staged.length) return "STAGED_PENDING";
+  const hc = p.hand.find((h) => h.cardId === cardId);
+  if (!hc || hc.cubesLeft <= 0) return "NO_CUBE";
+  const cell = canPlaceCube(s, p, cardId);
+  if (!cell) return "NO_HABITAT";
+  p.board[cell].cube = true;
+  hc.cubesLeft -= 1;
+  p.cubesPlaced += 1;
+  events.push({ type: "CUBE_PLACED", actorId: p.id, cardId, cell });
+  if (hc.cubesLeft === 0) {
+    p.hand = p.hand.filter((h) => h.cardId !== cardId);
+    p.completed.push(cardId);
+    events.push({ type: "CARD_COMPLETED", actorId: p.id, cardId });
+  }
+  return null;
+}
+function doEndTurn(s, p, events) {
+  var _a;
+  if (s.phase !== "TURN_END") return "WRONG_PHASE";
+  if (p.pending.length || p.staged.length) return "PENDING_LEFT";
+  events.push({ type: "TURN_ENDED", actorId: p.id, round: s.round });
+  const wasEnding = s.pendingEndGame;
+  let pouchEmpty = false;
+  for (const z of Object.keys(s.zones)) {
+    while (s.zones[z].length < TOKENS_PER_TURN) {
+      if (!s.bag.length) {
+        pouchEmpty = true;
+        break;
+      }
+      s.zones[z].push(s.bag.pop());
+    }
+    if (pouchEmpty) break;
+  }
+  if (pouchEmpty) {
+    s.pendingEndGame = true;
+    s.endReason = s.endReason || "pouch_empty";
+  }
+  const marketSize = ((_a = PLAYER_COUNT_RULES2[s.players.length]) == null ? void 0 : _a.market) ?? 5;
+  while (s.market.length < marketSize && s.deck.length) s.market.push(s.deck.shift());
+  if (emptyCells(p, s.boardSide) <= ENDGAME_EMPTY_CELLS) {
+    s.pendingEndGame = true;
+    s.endReason = s.endReason || "board_full";
+  }
+  if (s.pendingEndGame && !wasEnding) events.push({ type: "ENDGAME_TRIGGERED", reason: s.endReason });
+  const idx = s.players.findIndex((x) => x.id === p.id);
+  const next = (idx + 1) % s.players.length;
+  if (s.pendingEndGame && next === s.startingSeat) {
+    s.phase = "GAME_OVER";
+    s.activePlayerId = null;
+    events.push({ type: "GAME_OVER", rankings: computeRankings4(s) });
+    return null;
+  }
+  s.activePlayerId = s.players[next].id;
+  if (next === s.startingSeat) {
+    s.round += 1;
+    events.push({ type: "ROUND_START", round: s.round });
+  }
+  s.players[next].cardTaken = false;
+  s.players[next].pending = [];
+  s.players[next].staged = [];
+  s.phase = "TOKEN_TAKE";
+  return null;
+}
+function applyAction4(state, playerId, action) {
+  if (state.phase === "GAME_OVER") return invalid("GAME_ALREADY_ENDED");
+  const a = action;
+  if (!a || typeof a !== "object" || typeof a.type !== "string") return invalid("INVALID_ACTION");
+  if (state.activePlayerId !== playerId) return invalid("NOT_YOUR_TURN");
+  if (!getPlayer2(state, playerId)) return invalid("NOT_YOUR_TURN");
+  const s = structuredClone(state);
+  const sp = getPlayer2(s, playerId);
+  const events = [];
+  let err = null;
+  switch (a.type) {
+    case "TAKE_TOKENS":
+      err = doTakeTokens(s, sp, a.zone, events);
+      break;
+    case "PLACE_TOKEN":
+      err = doPlaceToken(s, sp, a.cell, a.terr);
+      break;
+    case "UNDO_TOKEN":
+      err = doUndoToken(s, sp, a.cell);
+      break;
+    case "CONFIRM_PLACEMENT":
+      err = doConfirm(s, sp, events);
+      break;
+    case "TAKE_CARD":
+      err = doTakeCard(s, sp, a.cardId, events);
+      break;
+    case "PLACE_CUBE":
+      err = doPlaceCube(s, sp, a.cardId, events);
+      break;
+    case "END_TURN":
+      err = doEndTurn(s, sp, events);
+      break;
+    default:
+      err = "INVALID_ACTION";
+  }
+  if (err) return { valid: false, error: err, errorCode: err };
+  return { valid: true, nextState: s, events };
+}
+function summarize(p, side) {
+  const out = {};
+  for (const cell of cellsOf(side)) {
+    const cs = p.board[cell.id];
+    const stack = cs ? cs.stack : [];
+    out[cell.id] = {
+      top: stack.length ? stack[stack.length - 1] : null,
+      height: stack.length,
+      cube: !!cs && cs.cube
+    };
+  }
+  return out;
+}
+function getPlayerView4(state, viewerId) {
+  const side = state.boardSide;
+  const players = state.players.map((p) => ({
+    id: p.id,
+    nickname: p.nickname,
+    seat: p.seat,
+    board: summarize(p, side),
+    hand: p.hand.map((h) => ({ ...h })),
+    completed: p.completed.slice(),
+    cubesPlaced: p.cubesPlaced,
+    pending: p.id === viewerId ? p.pending.slice() : [],
+    pendingCount: p.pending.length + p.staged.length,
+    staged: p.id === viewerId ? p.staged.map((x) => ({ ...x })) : []
+  }));
+  return {
+    round: state.round,
+    phase: state.phase,
+    activePlayerId: state.activePlayerId,
+    boardSide: side,
+    you: viewerId,
+    yourTurn: viewerId !== null && state.activePlayerId === viewerId,
+    players,
+    bagCount: state.bag.length,
+    zones: Object.fromEntries(Object.entries(state.zones).map(([k, v]) => [k, v.slice()])),
+    market: state.market.slice(),
+    deckCount: state.deck.length,
+    cubePool: state.cubePool,
+    endReason: state.endReason,
+    rankings: state.phase === "GAME_OVER" ? computeRankings4(state) : []
+  };
+}
+function botScore(state, p, a) {
+  if (a.type === "CONFIRM_PLACEMENT") return p.pending.length === 0 ? 1e3 : 5;
+  if (a.type === "END_TURN") return 1;
+  if (a.type === "TAKE_TOKENS") {
+    const toks = state.zones[a.zone] || [];
+    let sc = 100;
+    for (const t of toks) {
+      sc += t === "terr_green" || t === "terr_grey" ? 3 : t === "terr_brown" || t === "terr_red" ? 2 : 1;
+    }
+    return sc;
+  }
+  if (a.type === "PLACE_TOKEN") {
+    const trial = { ...p, staged: [...p.staged, { cell: a.cell, terr: a.terr }] };
+    let sc = 10 + effStack(p, a.cell).length * 2;
+    for (const hc of trial.hand) {
+      const def = CARD_BY_ID2[hc.cardId];
+      if (!def) continue;
+      if (matchHabitat(trial, def, state.boardSide, true)) {
+        sc += 40;
+        break;
+      }
+    }
+    sc += a.terr === "terr_blue" || a.terr === "terr_yellow" ? 6 : 0;
+    return sc;
+  }
+  if (a.type === "TAKE_CARD") {
+    const def = CARD_BY_ID2[a.cardId];
+    if (!def) return 0;
+    let sc = 20 + def.points[0] * 0.4;
+    for (const h of def.habitat) {
+      const terr = h.terr === "red_top" ? "terr_red" : h.terr;
+      for (const c of cellsOf(state.boardSide)) {
+        const st = p.board[c.id].stack;
+        if (st.length && st[st.length - 1] === terr) sc += 1;
+      }
+    }
+    return sc;
+  }
+  if (a.type === "PLACE_CUBE") return 70;
+  if (a.type === "UNDO_TOKEN") return 0;
+  return 0;
+}
+function materializePlayer(p) {
+  if (!p.staged.length) return p;
+  const board = {};
+  for (const cid of Object.keys(p.board)) {
+    board[cid] = { stack: p.board[cid].stack.slice(), cube: p.board[cid].cube };
+  }
+  for (const st of p.staged) {
+    if (board[st.cell]) board[st.cell].stack.push(st.terr);
+  }
+  return { ...p, board, staged: [] };
+}
+function cardFitness(p, def, side) {
+  var _a, _b;
+  const cells = cellsOf(side);
+  let best = 0;
+  const total = Math.max(1, def.pattern.length);
+  for (const home of cells) {
+    if ((_a = p.board[home.id]) == null ? void 0 : _a.cube) continue;
+    for (let k = 0; k < 6; k++) {
+      let m = 0;
+      let possible = true;
+      for (const pc of def.pattern) {
+        const [dq, dr] = rotateOffset(pc.dq, pc.dr, k);
+        const target = cellAt(side, home.q + dq, home.r + dr);
+        if (!target) {
+          possible = false;
+          break;
+        }
+        if (stackMatchesPattern(((_b = p.board[target.id]) == null ? void 0 : _b.stack) || [], pc)) m += 1;
+      }
+      if (possible && m > best) best = m;
+    }
+  }
+  return { ratio: best / total, full: best >= total, missing: total - best };
+}
+function evalHabitatPosition(state, pRaw, level) {
+  const side = state.boardSide;
+  const p = materializePlayer(pRaw);
+  const sd = scorePlayer(p, side);
+  let s = sd.total * 10;
+  for (const hc of p.hand) {
+    const def = CARD_BY_ID2[hc.cardId];
+    if (!def) continue;
+    const fit = cardFitness(p, def, side);
+    const gain = Math.max(0, (def.points[0] ?? 0) - (def.points[hc.cubesLeft] ?? 0)) + 3;
+    if (fit.full) {
+      s += gain * 10 * 0.9;
+    } else {
+      s += gain * 10 * fit.ratio * (fit.missing <= 1 ? 0.72 : 0.42);
+    }
+  }
+  return s;
+}
+function opponentTokenDemand(state, pId) {
+  const demand = {};
+  for (const o of state.players) {
+    if (o.id === pId) continue;
+    for (const hc of o.hand) {
+      const def = CARD_BY_ID2[hc.cardId];
+      if (!def) continue;
+      for (const pc of def.pattern) {
+        const terr = pc.building ? "terr_red" : pc.terr;
+        demand[terr] = (demand[terr] ?? 0) + 1 / Math.max(1, pc.building ? 2 : pc.h);
+      }
+    }
+  }
+  return demand;
+}
+function takeZoneValue(state, p, zone, level) {
+  const toks = state.zones[zone] || [];
+  if (!toks.length) return -1e6;
+  const side = state.boardSide;
+  const cells = cellsOf(side);
+  let trial = { ...p, pending: [], staged: p.staged.slice() };
+  for (const terr of toks) {
+    let bestVal = -Infinity;
+    let best = null;
+    for (const cell of cells) {
+      if (trial.board[cell.id].cube) continue;
+      if (!canStackOn(effStack(trial, cell.id), terr)) continue;
+      const nextTrial = { ...trial, staged: [...trial.staged, { cell: cell.id, terr }] };
+      const v = evalHabitatPosition(state, nextTrial, level);
+      if (v > bestVal) {
+        bestVal = v;
+        best = { cell: cell.id, terr };
+      }
+    }
+    if (best) trial = { ...trial, staged: [...trial.staged, best] };
+  }
+  let val = evalHabitatPosition(state, trial, level);
+  if (level >= 3) {
+    const demand = opponentTokenDemand(state, p.id);
+    for (const t of toks) val += (demand[t] ?? 0) * 0;
+  }
+  return val;
+}
+function pickBotActionSmart(state, playerId, difficulty) {
+  const valid = validActions(state, playerId);
+  if (!valid.length) return { type: "END_TURN" };
+  const level = difficulty === "hard" ? 3 : 2;
+  const p = getPlayer2(state, playerId);
+  if (state.phase === "TOKEN_PLACE" && p.pending.length === 0 && p.staged.length > 0) {
+    const confirm = valid.find((v) => v.action.type === "CONFIRM_PLACEMENT");
+    if (confirm) return confirm.action;
+  }
+  if (p.pending.length === 0 && p.staged.length === 0) {
+    const cube = valid.find((v) => v.action.type === "PLACE_CUBE");
+    if (cube) return cube.action;
+  }
+  const cands = [];
+  for (const v of valid) {
+    const a = v.action;
+    let sc = -Infinity;
+    if (a.type === "PLACE_TOKEN") {
+      const idx = p.pending.indexOf(a.terr);
+      if (idx < 0) continue;
+      const pend = p.pending.slice();
+      pend.splice(idx, 1);
+      const trial = { ...p, pending: pend, staged: [...p.staged, { cell: a.cell, terr: a.terr }] };
+      sc = evalHabitatPosition(state, trial, level);
+    } else if (a.type === "TAKE_TOKENS") {
+      sc = takeZoneValue(state, p, a.zone, level);
+    } else if (a.type === "UNDO_TOKEN") {
+      sc = -1e6;
+    } else if (a.type === "CONFIRM_PLACEMENT") {
+      sc = p.pending.length === 0 ? 1e6 : -1e3;
+    } else if (a.type === "TAKE_CARD" || a.type === "PLACE_CUBE" || a.type === "END_TURN") {
+      const r = applyAction4(state, playerId, a);
+      if (!r.valid || !r.nextState) continue;
+      const np = getPlayer2(r.nextState, playerId);
+      sc = evalHabitatPosition(r.nextState, np, level) + (a.type === "PLACE_CUBE" ? 6 : 0);
+    }
+    cands.push({ a, sc });
+  }
+  if (!cands.length) return valid[0].action;
+  cands.sort((x, y) => y.sc - x.sc);
+  const best = cands[0];
+  if (difficulty === "normal") {
+    let h = 2166136261;
+    const key = `${p.id}|${state.round}|${state.phase}|${p.completed.length}|${p.hand.map((x) => x.cardId + ":" + x.cubesLeft).join(",")}|${p.staged.length}|${emptyCells(p, state.boardSide)}`;
+    for (let i = 0; i < key.length; i++) {
+      h ^= key.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    if ((h >>> 0) % 3 === 0 && cands.length > 1) {
+      const pool = cands.slice(1).filter((c) => c.sc >= best.sc - 30 && c.sc > -1e4);
+      if (pool.length) return pool[(h >>> 4) % pool.length].a;
+    }
+  }
+  return best.a;
+}
+function pickBotAction4(state, playerId) {
+  var _a;
+  const difficulty = ((_a = state.config) == null ? void 0 : _a.difficulty) ?? DEFAULT_DIFFICULTY3;
+  if (difficulty !== "easy") return pickBotActionSmart(state, playerId, difficulty);
+  const valid = validActions(state, playerId);
+  if (!valid.length) return { type: "END_TURN" };
+  const p = getPlayer2(state, playerId);
+  let best = valid[0].action, bestScore = -Infinity;
+  for (const v of valid) {
+    const sc = botScore(state, p, v.action);
+    if (sc > bestScore) {
+      bestScore = sc;
+      best = v.action;
+    }
+  }
+  return best;
+}
+var plugin = {
+  meta: {
+    id: GAME_ID4,
+    minPlayers: MIN_PLAYERS2,
+    maxPlayers: MAX_PLAYERS2,
+    defaultSkinId: DEFAULT_SKIN_ID4,
+    defaultConfig: { ...DEFAULT_CONFIG4 },
+    configOptions: { turnTimeoutSeconds: VALID_TIMEOUTS4, boardSide: BOARD_SIDES, difficulty: VALID_DIFFICULTIES4 }
+  },
+  normalizeConfig: normalizeConfig4,
+  setup: setup4,
+  getTurnInfo(state) {
+    return { round: state.round, phase: state.phase, activePlayerIds: state.activePlayerId ? [state.activePlayerId] : [] };
+  },
+  getValidActions: validActions,
+  applyAction: applyAction4,
+  getPlayerView: getPlayerView4,
+  checkGameEnd(state) {
+    if (state.phase !== "GAME_OVER") return { ended: false };
+    return { ended: true, rankings: computeRankings4(state) };
+  },
+  pickBotAction: pickBotAction4
+};
+
+// ../../packages/games/island-core/src/data.ts
+var GAME_ID5 = "island_core";
+var DEFAULT_SKIN_ID5 = "island_core.cat_patisserie";
+var MIN_PLAYERS3 = 2;
+var MAX_PLAYERS3 = 4;
+var TURN_TIMEOUT_OPTIONS = [60, 120, 180, 300];
+var DEFAULT_TURN_TIMEOUT = 120;
+var DEFAULT_CONFIG5 = { turnTimeoutSeconds: DEFAULT_TURN_TIMEOUT, difficulty: "normal" };
+var GOOD_IDS = ["good_corn", "good_indigo", "good_sugar", "good_tobacco", "good_coffee"];
+var PLANTATION_IDS = [
+  "plant_corn",
+  "plant_indigo",
+  "plant_sugar",
+  "plant_tobacco",
+  "plant_coffee"
+];
+var ISLAND_TILE_IDS = [...PLANTATION_IDS, "quarry"];
+var ROLE_IDS = [
+  "role_settler",
+  "role_mayor",
+  "role_builder",
+  "role_craftsman",
+  "role_trader",
+  "role_captain",
+  "role_prospector"
+];
+var BUILDING_IDS = [
+  "bld_small_indigo",
+  "bld_small_sugar",
+  "bld_indigo",
+  "bld_sugar",
+  "bld_tobacco",
+  "bld_coffee",
+  "bld_small_market",
+  "bld_hacienda",
+  "bld_construction_hut",
+  "bld_small_warehouse",
+  "bld_hospice",
+  "bld_office",
+  "bld_large_market",
+  "bld_large_warehouse",
+  "bld_factory",
+  "bld_university",
+  "bld_harbor",
+  "bld_wharf",
+  "bld_guild_hall",
+  "bld_residence",
+  "bld_fortress",
+  "bld_customs_house",
+  "bld_city_hall"
+];
+var GOOD_PRICE = {
+  good_corn: 0,
+  good_indigo: 1,
+  good_sugar: 2,
+  good_tobacco: 3,
+  good_coffee: 4
+};
+var PLANT_OF_GOOD = {
+  good_corn: "plant_corn",
+  good_indigo: "plant_indigo",
+  good_sugar: "plant_sugar",
+  good_tobacco: "plant_tobacco",
+  good_coffee: "plant_coffee"
+};
+var GOOD_OF_PLANT = {
+  plant_corn: "good_corn",
+  plant_indigo: "good_indigo",
+  plant_sugar: "good_sugar",
+  plant_tobacco: "good_tobacco",
+  plant_coffee: "good_coffee"
+};
+var PRODUCTION_BUILDING = {
+  good_indigo: "bld_indigo",
+  good_sugar: "bld_sugar",
+  good_tobacco: "bld_tobacco",
+  good_coffee: "bld_coffee"
+};
+var PRODUCTION_BUILDINGS_BY_GOOD = {
+  good_corn: [],
+  good_indigo: ["bld_small_indigo", "bld_indigo"],
+  good_sugar: ["bld_small_sugar", "bld_sugar"],
+  good_tobacco: ["bld_tobacco"],
+  good_coffee: ["bld_coffee"]
+};
+var SMALL_PRODUCTION_IDS = ["bld_small_indigo", "bld_small_sugar"];
+var LARGE_PRODUCTION_IDS = ["bld_indigo", "bld_sugar", "bld_tobacco", "bld_coffee"];
+function bld(id, cat, cost, vp, col, cap, spaces) {
+  return { id, cat, cost, vp, col, cap, spaces };
+}
+var BUILDINGS = {
+  bld_small_indigo: bld("bld_small_indigo", "production", 1, 1, 1, 1, 1),
+  bld_small_sugar: bld("bld_small_sugar", "production", 2, 1, 1, 1, 1),
+  bld_indigo: bld("bld_indigo", "production", 3, 2, 2, 3, 1),
+  bld_sugar: bld("bld_sugar", "production", 4, 2, 2, 3, 1),
+  bld_tobacco: bld("bld_tobacco", "production", 5, 3, 3, 3, 1),
+  bld_coffee: bld("bld_coffee", "production", 6, 3, 3, 2, 1),
+  bld_small_market: bld("bld_small_market", "small_violet", 1, 1, 1, 1, 1),
+  bld_hacienda: bld("bld_hacienda", "small_violet", 2, 1, 1, 1, 1),
+  bld_construction_hut: bld("bld_construction_hut", "small_violet", 2, 1, 1, 1, 1),
+  bld_small_warehouse: bld("bld_small_warehouse", "small_violet", 3, 1, 1, 1, 1),
+  bld_hospice: bld("bld_hospice", "small_violet", 4, 2, 2, 1, 1),
+  bld_office: bld("bld_office", "small_violet", 5, 2, 2, 1, 1),
+  bld_large_market: bld("bld_large_market", "small_violet", 5, 2, 2, 1, 1),
+  bld_large_warehouse: bld("bld_large_warehouse", "small_violet", 6, 2, 2, 1, 1),
+  bld_factory: bld("bld_factory", "small_violet", 7, 3, 3, 1, 1),
+  bld_university: bld("bld_university", "small_violet", 8, 3, 3, 1, 1),
+  bld_harbor: bld("bld_harbor", "small_violet", 8, 3, 3, 1, 1),
+  bld_wharf: bld("bld_wharf", "small_violet", 9, 3, 3, 1, 1),
+  bld_guild_hall: bld("bld_guild_hall", "large_violet", 10, 4, 4, 1, 2),
+  bld_residence: bld("bld_residence", "large_violet", 10, 4, 4, 1, 2),
+  bld_fortress: bld("bld_fortress", "large_violet", 10, 4, 4, 1, 2),
+  bld_customs_house: bld("bld_customs_house", "large_violet", 10, 4, 4, 1, 2),
+  bld_city_hall: bld("bld_city_hall", "large_violet", 10, 4, 4, 1, 2)
+};
+var BUILDING_INDEX = BUILDING_IDS.reduce(
+  (acc, id, i) => {
+    acc[id] = i;
+    return acc;
+  },
+  {}
+);
+var COLUMN_QUARRY_LIMIT = [1, 2, 3, 4];
+var FACTORY_INCOME = [0, 0, 1, 2, 3, 5];
+var RESIDENCE_BONUS = [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 6, 7];
+var GUILD_HALL_WEIGHTS = { small: 1, large: 2 };
+var FORTRESS_DIVISOR = 3;
+var CUSTOMS_HOUSE_DIVISOR = 4;
+var CITY_HALL_PER_VIOLET = 1;
+var HARBOR_VP = 1;
+var CAPTAIN_FIRST_LOAD_VP = 1;
+var WAREHOUSE_SLOTS = { small: 1, large: 2, windrose: 1 };
+var TRADING_HOUSE_CAPACITY = 4;
+var ISLAND_SPACES = 12;
+var CITY_SPACES = 12;
+var SMALL_MARKET_BONUS = 1;
+var LARGE_MARKET_BONUS = 2;
+var ROLE_QUOTA = { 2: 3, 3: 1, 4: 1 };
+var UNSELECTED_ROLE_BONUS = 1;
+function buildingCapacity(id) {
+  return BUILDINGS[id] ? BUILDINGS[id].cap : 0;
+}
+function buildingSpaces(id) {
+  return BUILDINGS[id] ? BUILDINGS[id].spaces : 0;
+}
+var GOODS_SUPPLY_34 = {
+  good_corn: 10,
+  good_indigo: 11,
+  good_sugar: 11,
+  good_tobacco: 9,
+  good_coffee: 9
+};
+var GOODS_SUPPLY_2 = {
+  good_corn: 8,
+  good_indigo: 9,
+  good_sugar: 9,
+  good_tobacco: 7,
+  good_coffee: 7
+};
+var PLANT_COUNTS_34 = {
+  plant_corn: 10,
+  plant_indigo: 12,
+  plant_sugar: 11,
+  plant_tobacco: 9,
+  plant_coffee: 8
+};
+var PLANT_COUNTS_2 = {
+  plant_corn: 7,
+  plant_indigo: 9,
+  plant_sugar: 8,
+  plant_tobacco: 6,
+  plant_coffee: 5
+};
+var ROLES_IN_PLAY_NO_PROSPECTOR = [
+  "role_settler",
+  "role_mayor",
+  "role_builder",
+  "role_craftsman",
+  "role_trader",
+  "role_captain"
+];
+var ROLES_IN_PLAY_WITH_PROSPECTOR = [...ROLES_IN_PLAY_NO_PROSPECTOR, "role_prospector"];
+var PLAYER_COUNT_RULES3 = {
+  2: {
+    startDoubloons: 3,
+    startingPlantations: ["plant_indigo", "plant_corn"],
+    faceupCount: 3,
+    quarryCount: 5,
+    plantationCounts: PLANT_COUNTS_2,
+    goodsSupply: GOODS_SUPPLY_2,
+    roleTypesInPlay: ROLES_IN_PLAY_WITH_PROSPECTOR,
+    roleQuota: ROLE_QUOTA[2],
+    shipCapacities: [4, 6],
+    colonistSupply: 40,
+    vpPool: 65
+  },
+  3: {
+    startDoubloons: 2,
+    startingPlantations: ["plant_indigo", "plant_indigo", "plant_corn"],
+    faceupCount: 4,
+    quarryCount: 8,
+    plantationCounts: PLANT_COUNTS_34,
+    goodsSupply: GOODS_SUPPLY_34,
+    roleTypesInPlay: ROLES_IN_PLAY_NO_PROSPECTOR,
+    roleQuota: ROLE_QUOTA[3],
+    shipCapacities: [4, 5, 6],
+    colonistSupply: 55,
+    vpPool: 75
+  },
+  4: {
+    startDoubloons: 3,
+    startingPlantations: ["plant_indigo", "plant_indigo", "plant_corn", "plant_corn"],
+    faceupCount: 5,
+    quarryCount: 8,
+    plantationCounts: PLANT_COUNTS_34,
+    goodsSupply: GOODS_SUPPLY_34,
+    roleTypesInPlay: ROLES_IN_PLAY_WITH_PROSPECTOR,
+    roleQuota: ROLE_QUOTA[4],
+    shipCapacities: [5, 6, 7],
+    colonistSupply: 75,
+    vpPool: 100
+  }
+};
+function buildingSupplyCount(id, n) {
+  const b = BUILDINGS[id];
+  if (b.cat === "large_violet") return 1;
+  if (b.cat === "small_violet") return n === 2 ? 1 : 2;
+  if (n === 2) return 2;
+  if (id === "bld_small_indigo" || id === "bld_small_sugar") return 4;
+  return 3;
+}
+function roleQuotaFor(n) {
+  return PLAYER_COUNT_RULES3[n].roleQuota;
+}
+
+// ../../packages/games/island-core/src/engine.ts
+var VALID_TIMEOUTS5 = TURN_TIMEOUT_OPTIONS;
+var VALID_DIFFICULTIES5 = ["easy", "normal", "hard"];
+function normalizeConfig5(raw) {
+  const src = raw ?? {};
+  const t = Number(src.turnTimeoutSeconds);
+  const df = String(src.difficulty ?? "");
+  return {
+    turnTimeoutSeconds: VALID_TIMEOUTS5.includes(t) ? t : DEFAULT_TURN_TIMEOUT,
+    difficulty: VALID_DIFFICULTIES5.includes(df) ? df : DEFAULT_CONFIG5.difficulty
+  };
+}
+function illegal(code) {
+  return { illegal: true, code };
+}
+function isIllegal(e) {
+  return !!e && typeof e === "object" && e.illegal === true;
+}
+function validate(cond, code) {
+  if (!cond) throw illegal(code);
+}
+function cloneState2(s) {
+  return JSON.parse(JSON.stringify(s));
+}
+function isPlainObject(v) {
+  return v !== null && typeof v === "object" && !Array.isArray(v);
+}
+function zeroGoods() {
+  const o = {};
+  for (const g2 of GOOD_IDS) o[g2] = 0;
+  return o;
+}
+function zeroPlant() {
+  const o = {};
+  for (const t of PLANTATION_IDS) o[t] = 0;
+  return o;
+}
+function islandFilled(p) {
+  return p.island.quarries + PLANTATION_IDS.reduce((a, t) => a + p.island.plantations[t], 0);
+}
+function totalColonists(p) {
+  return PLANTATION_IDS.reduce((a, t) => a + p.staffed.plantations[t], 0) + p.staffed.quarries + p.buildings.reduce((a, b) => a + b.colonists, 0) + p.sanJuan;
+}
+function ownedBuilding(p, id) {
+  return p.buildings.find((b) => b.id === id) || null;
+}
+function hasStaffed(p, id) {
+  const b = ownedBuilding(p, id);
+  return !!(b && b.colonists >= 1);
+}
+function totalCircles(p) {
+  return islandFilled(p) + p.buildings.reduce((a, b) => a + buildingCapacity(b.id), 0);
+}
+function goodsCount(p) {
+  return GOOD_IDS.reduce((a, g2) => a + p.goods[g2], 0);
+}
+function warehouseSlots(p) {
+  return (hasStaffed(p, "bld_small_warehouse") ? WAREHOUSE_SLOTS.small : 0) + (hasStaffed(p, "bld_large_warehouse") ? WAREHOUSE_SLOTS.large : 0);
+}
+function chooserIdOf(state) {
+  return state.roleState && state.roleState.chooserId ? state.roleState.chooserId : null;
+}
+function copyGoods(o) {
+  const out = {};
+  for (const g2 of GOOD_IDS) if (o[g2]) out[g2] = o[g2];
+  return out;
+}
+function setup5(ctx) {
+  const roster = ctx.players.slice().sort((a, b) => a.seat - b.seat);
+  const n = roster.length;
+  const rules = PLAYER_COUNT_RULES3[n];
+  if (!rules) throw new Error("unsupported player count: " + n);
+  const seed = String(ctx.rngSeed == null ? "island-seed" : ctx.rngSeed);
+  const s = {
+    seed,
+    config: normalizeConfig5(ctx.config),
+    phase: "ROLE_SELECT",
+    round: 1,
+    governorSeat: 0,
+    selectorCursorSeat: 0,
+    picksThisRound: {},
+    activeSeat: 0,
+    currentRole: null,
+    roleState: null,
+    actionSeq: 0,
+    players: [],
+    roles: {},
+    faceup: [],
+    plantationDeck: [],
+    plantationDiscard: [],
+    reshuffleCount: 0,
+    quarrySupply: rules.quarryCount,
+    goodsSupply: { ...rules.goodsSupply },
+    buildingSupply: {},
+    tradingHouse: [],
+    ships: [],
+    colonistSupply: rules.colonistSupply,
+    colonistShip: n,
+    vpPool: rules.vpPool,
+    endTriggered: false,
+    endReasons: []
+  };
+  for (let i = 0; i < n; i += 1) {
+    s.players.push({
+      id: roster[i].id,
+      nickname: roster[i].nickname,
+      seat: i,
+      doubloons: rules.startDoubloons,
+      vp: 0,
+      island: { plantations: zeroPlant(), quarries: 0 },
+      staffed: { plantations: zeroPlant(), quarries: 0 },
+      buildings: [],
+      citySpacesUsed: 0,
+      sanJuan: 0,
+      goods: zeroGoods()
+    });
+  }
+  rules.startingPlantations.forEach((tile, i) => {
+    s.players[i].island.plantations[tile] += 1;
+  });
+  const pool = [];
+  for (const t of PLANTATION_IDS) {
+    const used = rules.startingPlantations.filter((x) => x === t).length;
+    const left = rules.plantationCounts[t] - used;
+    for (let i = 0; i < left; i += 1) pool.push(t);
+  }
+  s.plantationDeck = createRng(s.seed).shuffle(pool);
+  for (let i = 0; i < rules.faceupCount; i += 1) s.faceup.push(s.plantationDeck.shift());
+  for (const id of BUILDING_IDS) s.buildingSupply[id] = buildingSupplyCount(id, n);
+  for (const r of ROLE_IDS) s.roles[r] = { doubloons: 0, selectedBy: null };
+  for (const p of s.players) s.picksThisRound[p.id] = 0;
+  s.ships = rules.shipCapacities.map((cap) => ({ capacity: cap, kind: null, count: 0 }));
+  return s;
+}
+function addEndReason(state, reason) {
+  if (!state.endReasons.includes(reason)) state.endReasons.push(reason);
+  state.endTriggered = true;
+}
+function drawPlantTiles(state, count) {
+  const drawn = [];
+  for (let i = 0; i < count; i += 1) {
+    if (state.plantationDeck.length === 0 && state.plantationDiscard.length > 0) {
+      state.reshuffleCount += 1;
+      const rng = createRng(state.seed + ":reshuffle:" + state.reshuffleCount);
+      state.plantationDeck = rng.shuffle(state.plantationDiscard);
+      state.plantationDiscard = [];
+    }
+    if (state.plantationDeck.length === 0) break;
+    const t = state.plantationDeck.shift();
+    state.faceup.push(t);
+    drawn.push(t);
+  }
+  return drawn;
+}
+function takeColonistFromSupplyOrShip(state) {
+  if (state.colonistSupply > 0) {
+    state.colonistSupply -= 1;
+    return "supply";
+  }
+  if (state.colonistShip > 0) {
+    state.colonistShip -= 1;
+    return "ship";
+  }
+  return null;
+}
+function settlerPickOptions(state, p) {
+  const opts = [];
+  for (const t of PLANTATION_IDS) if (state.faceup.includes(t)) opts.push(t);
+  const chooserId = state.roleState ? state.roleState.chooserId : null;
+  const canQuarry = p.id === chooserId || hasStaffed(p, "bld_construction_hut");
+  if (canQuarry && state.quarrySupply > 0) opts.push("quarry");
+  return opts;
+}
+function finishSettler(state, events) {
+  const discarded = state.faceup.slice();
+  state.plantationDiscard.push(...discarded);
+  state.faceup = [];
+  const drawn = drawPlantTiles(state, state.players.length + 1);
+  events.push({ type: "TILES_REPLENISHED", discarded, drawn });
+  afterRolePhase(state, events);
+}
+function advanceSettler(state, events) {
+  const rs = state.roleState;
+  const n = state.players.length;
+  while (rs.actorIndex < n) {
+    const seat = (rs.chooserSeat + rs.actorIndex) % n;
+    const p = state.players[seat];
+    if (islandFilled(p) >= ISLAND_SPACES) {
+      rs.actorIndex += 1;
+      rs.step = "hacienda";
+      continue;
+    }
+    if (rs.step === "hacienda") {
+      if (hasStaffed(p, "bld_hacienda") && state.plantationDeck.length > 0) {
+        state.phase = "SETTLER_HACIENDA";
+        state.activeSeat = seat;
+        return;
+      }
+      rs.step = "pick";
+    }
+    if (settlerPickOptions(state, p).length > 0) {
+      state.phase = "SETTLER_PICK";
+      state.activeSeat = seat;
+      return;
+    }
+    rs.actorIndex += 1;
+    rs.step = "hacienda";
+  }
+  finishSettler(state, events);
+}
+function applySettlerHacienda(state, p, action, events) {
+  const rs = state.roleState;
+  validate(hasStaffed(p, "bld_hacienda") && state.plantationDeck.length > 0, "NO_HACIENDA");
+  validate(islandFilled(p) < ISLAND_SPACES, "NO_SPACE");
+  validate(typeof action.draw === "boolean", "INVALID_ACTION");
+  if (action.draw) {
+    const tile = state.plantationDeck.shift();
+    p.island.plantations[tile] += 1;
+    events.push({ type: "HACIENDA_TILE", actorId: p.id, tile });
+  }
+  rs.step = "pick";
+  advanceSettler(state, events);
+}
+function applySettlerPick(state, p, action, events) {
+  const rs = state.roleState;
+  validate(islandFilled(p) < ISLAND_SPACES, "NO_SPACE");
+  const tile = action.tile;
+  if (tile === null) {
+    rs.actorIndex += 1;
+    rs.step = "hacienda";
+    advanceSettler(state, events);
+    return;
+  }
+  validate(tile === "quarry" || PLANTATION_IDS.includes(tile), "TILE_NOT_AVAILABLE");
+  const chooserId = rs.chooserId;
+  let where;
+  let id;
+  let placedTile = null;
+  if (tile === "quarry") {
+    const allowed = p.id === chooserId || hasStaffed(p, "bld_construction_hut");
+    validate(allowed && state.quarrySupply > 0, "QUARRY_UNAVAILABLE");
+    state.quarrySupply -= 1;
+    p.island.quarries += 1;
+    where = "quarry";
+    id = "quarry";
+    events.push({ type: "TILE_TAKEN", actorId: p.id, tile: "quarry", source: "quarry" });
+  } else {
+    const pt = tile;
+    const idx = state.faceup.indexOf(pt);
+    validate(idx >= 0, "TILE_NOT_AVAILABLE");
+    state.faceup.splice(idx, 1);
+    p.island.plantations[pt] += 1;
+    where = "plantation";
+    id = pt;
+    placedTile = pt;
+    events.push({ type: "TILE_TAKEN", actorId: p.id, tile: pt, source: "faceup" });
+  }
+  if (hasStaffed(p, "bld_hospice")) {
+    const from = takeColonistFromSupplyOrShip(state);
+    if (from) {
+      if (where === "quarry") p.staffed.quarries += 1;
+      else if (placedTile) p.staffed.plantations[placedTile] += 1;
+      events.push({ type: "COLONIST_PLACED", actorId: p.id, where, id, from, reason: "hospice" });
+    }
+  }
+  rs.actorIndex += 1;
+  rs.step = "hacienda";
+  advanceSettler(state, events);
+}
+function zeroStaffedAndFill(p) {
+  for (const t of PLANTATION_IDS) p.staffed.plantations[t] = 0;
+  p.staffed.quarries = 0;
+  for (const b of p.buildings) b.colonists = 0;
+}
+function fillAllCircles(p) {
+  for (const t of PLANTATION_IDS) p.staffed.plantations[t] = p.island.plantations[t];
+  p.staffed.quarries = p.island.quarries;
+  for (const b of p.buildings) b.colonists = buildingCapacity(b.id);
+}
+function advanceMayorTake(state, events) {
+  const rs = state.roleState;
+  const n = state.players.length;
+  if (state.colonistShip <= 0) {
+    advanceMayorPlace(state, events);
+    return;
+  }
+  for (let k = 0; k < n; k += 1) {
+    const seat = (rs.takeCursorSeat + k) % n;
+    const pid = state.players[seat].id;
+    if (!rs.passed.includes(pid)) {
+      rs.takeCursorSeat = seat;
+      rs.stage = "take";
+      state.phase = "MAYOR_TAKE";
+      state.activeSeat = seat;
+      return;
+    }
+  }
+  advanceMayorPlace(state, events);
+}
+function advanceMayorPlace(state, events) {
+  const rs = state.roleState;
+  const n = state.players.length;
+  rs.stage = "place";
+  while (rs.placeIndex < n) {
+    const seat = (rs.chooserSeat + rs.placeIndex) % n;
+    const p = state.players[seat];
+    const T = totalColonists(p);
+    const C = totalCircles(p);
+    if (T === 0 || C === 0 || T >= C) {
+      if (T === 0) {
+        zeroStaffedAndFill(p);
+        p.sanJuan = 0;
+      } else if (C === 0) {
+        zeroStaffedAndFill(p);
+        p.sanJuan = T;
+      } else {
+        fillAllCircles(p);
+        p.sanJuan = T - C;
+      }
+      events.push({ type: "COLONISTS_PLACED", actorId: p.id, placed: Math.min(T, C), sanJuan: p.sanJuan });
+      rs.placeIndex += 1;
+      continue;
+    }
+    state.phase = "MAYOR_PLACE";
+    state.activeSeat = seat;
+    return;
+  }
+  finishMayor(state, events);
+}
+function finishMayor(state, events) {
+  const n = state.players.length;
+  let emptyBuildingCircles = 0;
+  for (const p of state.players) {
+    for (const b of p.buildings) emptyBuildingCircles += buildingCapacity(b.id) - b.colonists;
+  }
+  const need = Math.max(n, emptyBuildingCircles);
+  if (state.colonistSupply < need) {
+    addEndReason(state, "colonists");
+    const added = state.colonistSupply;
+    state.colonistShip += added;
+    state.colonistSupply = 0;
+    events.push({ type: "COLONIST_SHIP_REFILLED", need, added, shortfall: true });
+  } else {
+    state.colonistShip += need;
+    state.colonistSupply -= need;
+    events.push({ type: "COLONIST_SHIP_REFILLED", need, added: need, shortfall: false });
+  }
+  afterRolePhase(state, events);
+}
+function suggestMayorPlacement(state, p) {
+  const T = totalColonists(p);
+  const C = totalCircles(p);
+  const P = Math.min(T, C);
+  const plants = zeroPlant();
+  const blds = {};
+  for (const t of PLANTATION_IDS) plants[t] = Math.min(p.staffed.plantations[t] || 0, p.island.plantations[t]);
+  let quarries = Math.min(p.staffed.quarries || 0, p.island.quarries);
+  for (const b of p.buildings) blds[b.id] = Math.min(b.colonists || 0, buildingCapacity(b.id));
+  const sumNow = () => PLANTATION_IDS.reduce((a, t) => a + plants[t], 0) + quarries + Object.keys(blds).reduce((a, id) => a + (blds[id] || 0), 0);
+  if (P === 0) return { type: "MAYOR_PLACE", plantations: plants, quarries: 0, buildings: blds };
+  if (T >= C) {
+    for (const t of PLANTATION_IDS) plants[t] = p.island.plantations[t];
+    quarries = p.island.quarries;
+    for (const b of p.buildings) blds[b.id] = buildingCapacity(b.id);
+    return { type: "MAYOR_PLACE", plantations: plants, quarries, buildings: blds };
+  }
+  let extra = P - sumNow();
+  let guard = 0;
+  while (extra > 0 && guard < 60) {
+    guard += 1;
+    let best = null;
+    for (const b of p.buildings) {
+      const def = BUILDINGS[b.id];
+      const cur = blds[b.id] || 0;
+      if (cur >= def.cap) continue;
+      let score = 1;
+      if (def.cat === "production") {
+        const g2 = b.id === "bld_small_indigo" || b.id === "bld_indigo" ? "good_indigo" : b.id === "bld_small_sugar" || b.id === "bld_sugar" ? "good_sugar" : b.id === "bld_tobacco" ? "good_tobacco" : "good_coffee";
+        const pt = PLANT_OF_GOOD[g2];
+        const staffedT = plants[pt] || 0;
+        if (staffedT > cur) score = 6;
+        else if ((p.island.plantations[pt] || 0) > staffedT) score = 4;
+        else score = 1;
+      } else {
+        score = 3;
+      }
+      if (!best || score > best.score + 1e-9) best = { score, kind: "building", id: b.id };
+    }
+    for (const g2 of GOOD_IDS) {
+      const t = PLANT_OF_GOOD[g2];
+      if (plants[t] >= p.island.plantations[t]) continue;
+      let score = 1;
+      if (t === "plant_corn") score = 3.5;
+      else {
+        const pb = PRODUCTION_BUILDING[g2];
+        const owned = pb ? !!ownedBuilding(p, pb) : false;
+        if (owned && pb) {
+          const cols = blds[pb] || 0;
+          if (cols > 0 && cols < buildingCapacity(pb)) score = 5;
+          else score = 1.5;
+        } else score = 1;
+      }
+      if (!best || score > best.score + 1e-9) best = { score, kind: "plantation", id: t };
+    }
+    if (quarries < p.island.quarries) {
+      if (!best || 1 > best.score + 1e-9) best = { score: 1, kind: "quarry", id: "quarry" };
+    }
+    if (!best) break;
+    if (best.kind === "building") blds[best.id] = (blds[best.id] || 0) + 1;
+    else if (best.kind === "plantation") plants[best.id] += 1;
+    else quarries += 1;
+    extra -= 1;
+  }
+  return { type: "MAYOR_PLACE", plantations: plants, quarries, buildings: blds };
+}
+function applyMayorPlace(state, p, action, events) {
+  const rs = state.roleState;
+  const T = totalColonists(p);
+  const C = totalCircles(p);
+  const P = Math.min(T, C);
+  const plIn = action.plantations === void 0 ? {} : action.plantations;
+  validate(isPlainObject(plIn), "INVALID_PLACEMENT");
+  const newPl = zeroPlant();
+  let total = 0;
+  for (const key of Object.keys(plIn)) {
+    validate(PLANTATION_IDS.includes(key), "INVALID_PLACEMENT");
+    const v = plIn[key];
+    validate(typeof v === "number" && Number.isInteger(v) && v >= 0, "INVALID_PLACEMENT");
+    validate(v <= p.island.plantations[key], "INVALID_PLACEMENT");
+    newPl[key] = v;
+    total += v;
+  }
+  const q = action.quarries === void 0 ? 0 : action.quarries;
+  validate(typeof q === "number" && Number.isInteger(q) && q >= 0 && q <= p.island.quarries, "INVALID_PLACEMENT");
+  total += q;
+  const bIn = action.buildings === void 0 ? {} : action.buildings;
+  validate(isPlainObject(bIn), "INVALID_PLACEMENT");
+  const ownedIds = p.buildings.map((b) => b.id);
+  const bCounts = {};
+  for (const b of p.buildings) bCounts[b.id] = 0;
+  for (const key of Object.keys(bIn)) {
+    validate(!!BUILDINGS[key], "INVALID_PLACEMENT");
+    const v = bIn[key];
+    validate(typeof v === "number" && Number.isInteger(v) && v >= 0, "INVALID_PLACEMENT");
+    if (!ownedIds.includes(key)) {
+      validate(v === 0, "INVALID_PLACEMENT");
+      continue;
+    }
+    validate(v <= buildingCapacity(key), "INVALID_PLACEMENT");
+    bCounts[key] = v;
+    total += v;
+  }
+  validate(total === P, "INVALID_PLACEMENT");
+  p.staffed.plantations = newPl;
+  p.staffed.quarries = q;
+  for (const b of p.buildings) b.colonists = bCounts[b.id] || 0;
+  p.sanJuan = T - total;
+  events.push({ type: "COLONISTS_PLACED", actorId: p.id, placed: total, sanJuan: p.sanJuan });
+  rs.placeIndex += 1;
+  advanceMayorPlace(state, events);
+}
+function buildCostFields(p, id, isChooser) {
+  const def = BUILDINGS[id];
+  const baseCost = def.cost;
+  const quarryDiscount = Math.min(p.staffed.quarries, COLUMN_QUARRY_LIMIT[def.col - 1]);
+  const privilegeDiscount = isChooser ? 1 : 0;
+  const cost = Math.max(0, baseCost - quarryDiscount - privilegeDiscount);
+  return { baseCost, quarryDiscount, privilegeDiscount, cost, spaces: def.spaces };
+}
+function buildableList(state, p) {
+  const chooserId = state.roleState ? state.roleState.chooserId : null;
+  const isChooser = p.id === chooserId;
+  const free = CITY_SPACES - p.citySpacesUsed;
+  const out = [];
+  for (const id of BUILDING_IDS) {
+    if (state.buildingSupply[id] <= 0) continue;
+    if (ownedBuilding(p, id)) continue;
+    if (buildingSpaces(id) > free) continue;
+    const c = buildCostFields(p, id, isChooser);
+    if (c.cost > p.doubloons) continue;
+    out.push({
+      buildingId: id,
+      cost: c.cost,
+      baseCost: c.baseCost,
+      quarryDiscount: c.quarryDiscount,
+      privilegeDiscount: c.privilegeDiscount,
+      spaces: c.spaces
+    });
+  }
+  out.sort((a, b) => a.cost - b.cost || BUILDING_INDEX[a.buildingId] - BUILDING_INDEX[b.buildingId]);
+  return out;
+}
+function advanceBuilder(state, events) {
+  const rs = state.roleState;
+  const n = state.players.length;
+  while (rs.actorIndex < n) {
+    const seat = (rs.chooserSeat + rs.actorIndex) % n;
+    const p = state.players[seat];
+    if (buildableList(state, p).length > 0) {
+      state.phase = "BUILDER";
+      state.activeSeat = seat;
+      return;
+    }
+    rs.actorIndex += 1;
+  }
+  afterRolePhase(state, events);
+}
+function applyBuilderBuild(state, p, action, events) {
+  const rs = state.roleState;
+  const id = action.buildingId;
+  validate(typeof id === "string" && !!BUILDINGS[id], "BUILDING_UNAVAILABLE");
+  const def = BUILDINGS[id];
+  validate(state.buildingSupply[id] > 0, "BUILDING_UNAVAILABLE");
+  validate(!ownedBuilding(p, id), "ALREADY_OWNED");
+  validate(CITY_SPACES - p.citySpacesUsed >= def.spaces, "NOT_ENOUGH_SPACES");
+  const c = buildCostFields(p, id, p.id === rs.chooserId);
+  validate(c.cost <= p.doubloons, "NOT_ENOUGH_MONEY");
+  const hadUniversity = hasStaffed(p, "bld_university");
+  p.doubloons -= c.cost;
+  state.buildingSupply[id] -= 1;
+  const built = { id, colonists: 0 };
+  p.buildings.push(built);
+  p.citySpacesUsed += def.spaces;
+  events.push({
+    type: "BUILDING_BUILT",
+    actorId: p.id,
+    buildingId: id,
+    paid: c.cost,
+    quarryDiscount: c.quarryDiscount,
+    privilegeDiscount: c.privilegeDiscount
+  });
+  if (hadUniversity) {
+    const from = takeColonistFromSupplyOrShip(state);
+    if (from) {
+      built.colonists = 1;
+      events.push({ type: "COLONIST_PLACED", actorId: p.id, where: "building", id, from, reason: "university" });
+    }
+  }
+  if (p.citySpacesUsed === CITY_SPACES) addEndReason(state, "city12");
+  rs.actorIndex += 1;
+  advanceBuilder(state, events);
+}
+function rawProductionFor(p) {
+  const raw = zeroGoods();
+  raw.good_corn = p.staffed.plantations.plant_corn;
+  for (const g2 of ["good_indigo", "good_sugar", "good_tobacco", "good_coffee"]) {
+    const pt = PLANT_OF_GOOD[g2];
+    let circles = 0;
+    for (const bid2 of PRODUCTION_BUILDINGS_BY_GOOD[g2]) {
+      circles += p.buildings.filter((b) => b.id === bid2).reduce((a, b) => a + b.colonists, 0);
+    }
+    raw[g2] = Math.min(p.staffed.plantations[pt], circles);
+  }
+  return raw;
+}
+function craftsmanOptions(state, rs, chooser) {
+  return GOOD_IDS.filter((g2) => {
+    const raw = rs.raws[chooser.id];
+    return !!raw && (raw[g2] || 0) >= 1 && state.goodsSupply[g2] > 0;
+  });
+}
+function enterCraftsman(state, events) {
+  const n = state.players.length;
+  const chooserSeat = state.selectorCursorSeat;
+  const chooserId = state.players[chooserSeat].id;
+  const rs = { chooserId, chooserSeat, produced: {}, totals: {}, raws: {} };
+  state.roleState = rs;
+  const blockedBy = {};
+  for (let k = 0; k < n; k += 1) {
+    const seat = (chooserSeat + k) % n;
+    const p = state.players[seat];
+    const raw = rawProductionFor(p);
+    const got = zeroGoods();
+    for (const g2 of GOOD_IDS) {
+      got[g2] = Math.min(raw[g2], state.goodsSupply[g2]);
+      state.goodsSupply[g2] -= got[g2];
+      p.goods[g2] += got[g2];
+    }
+    rs.raws[p.id] = copyGoods(raw);
+    rs.produced[p.id] = copyGoods(got);
+    rs.totals[p.id] = GOOD_IDS.reduce((a, g2) => a + got[g2], 0);
+    const blockedOut = {};
+    for (const g2 of GOOD_IDS) if (raw[g2] > got[g2]) blockedOut[g2] = raw[g2] - got[g2];
+    blockedBy[p.id] = blockedOut;
+  }
+  for (let k = 0; k < n; k += 1) {
+    const seat = (chooserSeat + k) % n;
+    const p = state.players[seat];
+    const produced = rs.produced[p.id] || {};
+    const kinds = GOOD_IDS.filter((g2) => (produced[g2] || 0) > 0).length;
+    const factoryIncome = hasStaffed(p, "bld_factory") ? FACTORY_INCOME[kinds] : 0;
+    if (factoryIncome > 0) p.doubloons += factoryIncome;
+    const producedOut = {};
+    for (const g2 of GOOD_IDS) if ((produced[g2] || 0) > 0) producedOut[g2] = produced[g2];
+    const blockedOut = blockedBy[p.id];
+    const blocked = blockedOut && Object.keys(blockedOut).length > 0 ? { blocked: blockedOut } : {};
+    events.push({ type: "GOODS_PRODUCED", actorId: p.id, produced: producedOut, ...blocked, factoryIncome });
+  }
+  const chooser = state.players[chooserSeat];
+  const opts = craftsmanOptions(state, rs, chooser);
+  if ((rs.totals[chooser.id] || 0) >= 1 && opts.length > 0) {
+    state.phase = "CRAFTSMAN";
+    state.activeSeat = chooserSeat;
+    return;
+  }
+  afterRolePhase(state, events);
+}
+function applyCraftsmanExtra(state, p, action, events) {
+  const rs = state.roleState;
+  const good = action.good;
+  if (good !== null) {
+    validate(typeof good === "string" && GOOD_IDS.includes(good), "GOOD_NOT_PRODUCIBLE");
+    const raw = rs.raws[p.id];
+    validate(!!raw && (raw[good] || 0) >= 1, "GOOD_NOT_PRODUCIBLE");
+    validate(state.goodsSupply[good] > 0, "SUPPLY_EMPTY");
+    state.goodsSupply[good] -= 1;
+    p.goods[good] += 1;
+    events.push({ type: "EXTRA_GOOD_TAKEN", actorId: p.id, good });
+  }
+  afterRolePhase(state, events);
+}
+function traderPrice(state, p, g2) {
+  const chooserId = chooserIdOf(state);
+  const privileged = p.id === chooserId ? 1 : 0;
+  const marketBonus = (hasStaffed(p, "bld_small_market") ? SMALL_MARKET_BONUS : 0) + (hasStaffed(p, "bld_large_market") ? LARGE_MARKET_BONUS : 0);
+  return {
+    good: g2,
+    price: GOOD_PRICE[g2] + privileged + marketBonus,
+    basePrice: GOOD_PRICE[g2],
+    privileged: privileged === 1,
+    marketBonus
+  };
+}
+function sellableList(state, p) {
+  if (state.tradingHouse.length >= TRADING_HOUSE_CAPACITY) return [];
+  const out = [];
+  for (const g2 of GOOD_IDS) {
+    if (p.goods[g2] <= 0) continue;
+    if (state.tradingHouse.includes(g2) && !hasStaffed(p, "bld_office")) continue;
+    out.push(traderPrice(state, p, g2));
+  }
+  return out;
+}
+function advanceTrader(state, events) {
+  const rs = state.roleState;
+  const n = state.players.length;
+  while (rs.actorIndex < n) {
+    if (state.tradingHouse.length >= TRADING_HOUSE_CAPACITY) {
+      finishTrader(state, events);
+      return;
+    }
+    const seat = (rs.chooserSeat + rs.actorIndex) % n;
+    const p = state.players[seat];
+    if (sellableList(state, p).length > 0) {
+      state.phase = "TRADER";
+      state.activeSeat = seat;
+      return;
+    }
+    rs.actorIndex += 1;
+  }
+  finishTrader(state, events);
+}
+function finishTrader(state, events) {
+  if (state.tradingHouse.length >= TRADING_HOUSE_CAPACITY) {
+    const goods = state.tradingHouse.slice();
+    for (const g2 of goods) state.goodsSupply[g2] += 1;
+    state.tradingHouse = [];
+    events.push({ type: "TRADING_HOUSE_EMPTIED", goods });
+  }
+  afterRolePhase(state, events);
+}
+function applyTraderSell(state, p, action, events) {
+  const rs = state.roleState;
+  const good = action.good;
+  if (good === null) {
+    rs.actorIndex += 1;
+    advanceTrader(state, events);
+    return;
+  }
+  validate(typeof good === "string" && GOOD_IDS.includes(good), "GOOD_NOT_AVAILABLE");
+  validate(p.goods[good] > 0, "GOOD_NOT_AVAILABLE");
+  validate(state.tradingHouse.length < TRADING_HOUSE_CAPACITY, "TRADE_HOUSE_FULL");
+  validate(!state.tradingHouse.includes(good) || hasStaffed(p, "bld_office"), "DUPLICATE_GOOD");
+  const pr = traderPrice(state, p, good);
+  p.goods[good] -= 1;
+  state.tradingHouse.push(good);
+  p.doubloons += pr.price;
+  events.push({ type: "GOOD_SOLD", actorId: p.id, good, price: pr.price, privileged: pr.privileged, marketBonus: pr.marketBonus });
+  if (state.tradingHouse.length >= TRADING_HOUSE_CAPACITY) {
+    finishTrader(state, events);
+  } else {
+    rs.actorIndex += 1;
+    advanceTrader(state, events);
+  }
+}
+function legalLoadOptions(state, p) {
+  const rs = state.roleState;
+  if (!rs || state.currentRole !== "role_captain") return [];
+  const cap = rs;
+  const opts = [];
+  const harbor = hasStaffed(p, "bld_harbor");
+  const captainBonus = p.id === cap.chooserId && !cap.firstLoadDone;
+  const vpOf = (count) => count + (harbor ? HARBOR_VP : 0) + (captainBonus ? CAPTAIN_FIRST_LOAD_VP : 0);
+  for (const g2 of GOOD_IDS) {
+    const held = p.goods[g2];
+    if (held <= 0) continue;
+    const sameIdx = state.ships.findIndex((s) => s.kind === g2);
+    if (sameIdx >= 0) {
+      const s = state.ships[sameIdx];
+      if (s.count < s.capacity) {
+        const k = Math.min(held, s.capacity - s.count);
+        opts.push({ kind: "ship", good: g2, shipIndex: sameIdx, count: k, vp: vpOf(k) });
+      }
+    } else {
+      const empties = [];
+      state.ships.forEach((s, i) => {
+        if (s.kind === null) empties.push(i);
+      });
+      if (empties.length > 0) {
+        const ks = empties.map((i) => Math.min(held, state.ships[i].capacity));
+        const kmax = Math.max(...ks);
+        if (kmax >= 1) {
+          empties.forEach((idx, j) => {
+            if (ks[j] === kmax) opts.push({ kind: "ship", good: g2, shipIndex: idx, count: kmax, vp: vpOf(kmax) });
+          });
+        }
+      }
+    }
+    if (hasStaffed(p, "bld_wharf") && !(cap.wharfUsed && cap.wharfUsed[p.id])) {
+      opts.push({ kind: "wharf", good: g2, count: held, vp: vpOf(held) });
+    }
+  }
+  return opts;
+}
+function awardVp(state, p, amount) {
+  if (amount <= 0) return;
+  const fromPool = Math.min(amount, state.vpPool);
+  state.vpPool -= fromPool;
+  p.vp += amount;
+  if (state.vpPool === 0 && !state.endReasons.includes("vp_pool")) addEndReason(state, "vp_pool");
+}
+function advanceCaptainLoading(state, events) {
+  const rs = state.roleState;
+  const n = state.players.length;
+  for (let k = 0; k < n; k += 1) {
+    const seat = (rs.cursorSeat + k) % n;
+    const p = state.players[seat];
+    if (legalLoadOptions(state, p).length > 0) {
+      rs.cursorSeat = seat;
+      state.phase = "CAPTAIN";
+      state.activeSeat = seat;
+      return;
+    }
+  }
+  advanceCaptainStore(state, events);
+}
+function keepAllPossible(p) {
+  const held = GOOD_IDS.filter((g2) => p.goods[g2] > 0);
+  const h = held.length;
+  if (h === 0) return true;
+  const W = warehouseSlots(p);
+  if (h <= W) return true;
+  if (h === W + 1 && held.some((g2) => p.goods[g2] === 1)) return true;
+  return false;
+}
+function advanceCaptainStore(state, events) {
+  const rs = state.roleState;
+  const n = state.players.length;
+  while (rs.storeIndex < n) {
+    const seat = (rs.chooserSeat + rs.storeIndex) % n;
+    const p = state.players[seat];
+    if (!keepAllPossible(p)) {
+      state.phase = "CAPTAIN_STORE";
+      state.activeSeat = seat;
+      return;
+    }
+    rs.storeIndex += 1;
+  }
+  finishCaptain(state, events);
+}
+function lexLess(a, b) {
+  for (let i = 0; i < Math.min(a.length, b.length); i += 1) {
+    const ia = GOOD_IDS.indexOf(a[i]);
+    const ib = GOOD_IDS.indexOf(b[i]);
+    if (ia !== ib) return ia < ib;
+  }
+  return a.length < b.length;
+}
+function suggestCaptainStore(state, p) {
+  const W = warehouseSlots(p);
+  const held = GOOD_IDS.filter((g2) => p.goods[g2] > 0);
+  const val = (g2) => 1 + GOOD_PRICE[g2];
+  const holder = { best: null };
+  const checkSubset = (subset) => {
+    if (subset.length > W) return;
+    const remaining = held.filter((g2) => !subset.includes(g2));
+    let win = null;
+    for (const g2 of remaining) {
+      if (win === null || val(g2) > val(win)) win = g2;
+    }
+    const score = subset.reduce((a, g2) => a + p.goods[g2] * val(g2), 0) + (win ? val(win) : 0);
+    const cur = holder.best;
+    if (!cur || score > cur.score + 1e-9 || Math.abs(score - cur.score) < 1e-9 && (subset.length < cur.subset.length || subset.length === cur.subset.length && lexLess(subset, cur.subset))) {
+      holder.best = { score, subset: subset.slice(), win };
+    }
+  };
+  const nHeld = held.length;
+  for (let mask = 0; mask < 1 << nHeld; mask += 1) {
+    const subset = [];
+    held.forEach((g2, i) => {
+      if (mask & 1 << i) subset.push(g2);
+    });
+    if (subset.length <= W) checkSubset(subset);
+  }
+  const chosen = holder.best;
+  const action = {
+    type: "CAPTAIN_STORE",
+    warehouseKinds: chosen ? chosen.subset.slice() : []
+  };
+  if (chosen && chosen.win) action.windroseGood = chosen.win;
+  return action;
+}
+function applyCaptainLoad(state, p, action, events) {
+  const rs = state.roleState;
+  const opts = legalLoadOptions(state, p);
+  const opt = opts.find((o) => o.kind === "ship" && o.good === action.good && o.shipIndex === action.shipIndex);
+  validate(!!opt, "ILLEGAL_LOAD");
+  const k = opt.count;
+  const ship = state.ships[action.shipIndex];
+  p.goods[action.good] -= k;
+  ship.kind = action.good;
+  ship.count += k;
+  const harbor = hasStaffed(p, "bld_harbor");
+  const captainBonus = p.id === rs.chooserId && !rs.firstLoadDone;
+  const vp = k + (harbor ? HARBOR_VP : 0) + (captainBonus ? CAPTAIN_FIRST_LOAD_VP : 0);
+  if (captainBonus) rs.firstLoadDone = true;
+  awardVp(state, p, vp);
+  events.push({
+    type: "GOODS_SHIPPED",
+    actorId: p.id,
+    good: action.good,
+    shipIndex: action.shipIndex,
+    count: k,
+    vp,
+    harbor,
+    captainBonus
+  });
+  rs.cursorSeat = (p.seat + 1) % state.players.length;
+  advanceCaptainLoading(state, events);
+}
+function applyCaptainWharf(state, p, action, events) {
+  const rs = state.roleState;
+  validate(typeof action.good === "string" && GOOD_IDS.includes(action.good), "ILLEGAL_LOAD");
+  const allowed = hasStaffed(p, "bld_wharf") && !rs.wharfUsed[p.id] && p.goods[action.good] > 0;
+  validate(allowed, "WHARF_UNAVAILABLE");
+  const k = p.goods[action.good];
+  p.goods[action.good] = 0;
+  state.goodsSupply[action.good] += k;
+  rs.wharfUsed[p.id] = true;
+  const harbor = hasStaffed(p, "bld_harbor");
+  const captainBonus = p.id === rs.chooserId && !rs.firstLoadDone;
+  const vp = k + (harbor ? HARBOR_VP : 0) + (captainBonus ? CAPTAIN_FIRST_LOAD_VP : 0);
+  if (captainBonus) rs.firstLoadDone = true;
+  if (!rs.wharfCargo) rs.wharfCargo = {};
+  rs.wharfCargo[p.id] = { good: action.good, count: k, vp };
+  awardVp(state, p, vp);
+  events.push({ type: "WHARF_USED", actorId: p.id, good: action.good, count: k, vp, harbor, captainBonus });
+  rs.cursorSeat = (p.seat + 1) % state.players.length;
+  advanceCaptainLoading(state, events);
+}
+function applyCaptainStore(state, p, action, events) {
+  const rs = state.roleState;
+  const W = warehouseSlots(p);
+  const wk = action.warehouseKinds;
+  validate(Array.isArray(wk), "INVALID_STORAGE");
+  const uniq = [];
+  for (const g2 of wk) {
+    validate(typeof g2 === "string" && GOOD_IDS.includes(g2), "INVALID_STORAGE");
+    validate(!uniq.includes(g2), "INVALID_STORAGE");
+    validate(p.goods[g2] > 0, "INVALID_STORAGE");
+    uniq.push(g2);
+  }
+  validate(uniq.length <= W, "INVALID_STORAGE");
+  const win = action.windroseGood;
+  if (win !== void 0 && win !== null) {
+    validate(typeof win === "string" && GOOD_IDS.includes(win), "INVALID_STORAGE");
+    validate(p.goods[win] > 0, "INVALID_STORAGE");
+    validate(!uniq.includes(win), "INVALID_STORAGE");
+  }
+  const kept = {};
+  const returned = {};
+  for (const g2 of GOOD_IDS) {
+    const keep = uniq.includes(g2) ? p.goods[g2] : win === g2 ? 1 : 0;
+    const back = p.goods[g2] - keep;
+    p.goods[g2] = keep;
+    state.goodsSupply[g2] += back;
+    if (keep > 0) kept[g2] = keep;
+    if (back > 0) returned[g2] = back;
+  }
+  events.push({ type: "GOODS_STORED", actorId: p.id, kept, returned });
+  rs.storeIndex += 1;
+  advanceCaptainStore(state, events);
+}
+function finishCaptain(state, events) {
+  const unloaded = [];
+  state.ships.forEach((s, i) => {
+    if (s.kind !== null && s.count === s.capacity) {
+      state.goodsSupply[s.kind] += s.count;
+      unloaded.push({ index: i, good: s.kind, count: s.count });
+      s.kind = null;
+      s.count = 0;
+    }
+  });
+  if (unloaded.length > 0) events.push({ type: "SHIPS_UNLOADED", ships: unloaded });
+  afterRolePhase(state, events);
+}
+function scorePlayer2(state, p) {
+  let buildingVp = 0;
+  for (const b of p.buildings) buildingVp += BUILDINGS[b.id].vp;
+  let largeBonus = 0;
+  const occupied = (id) => p.buildings.some((b) => b.id === id && b.colonists >= 1);
+  if (occupied("bld_guild_hall")) {
+    const small = p.buildings.filter((b) => SMALL_PRODUCTION_IDS.includes(b.id)).length;
+    const large = p.buildings.filter((b) => LARGE_PRODUCTION_IDS.includes(b.id)).length;
+    largeBonus += GUILD_HALL_WEIGHTS.small * small + GUILD_HALL_WEIGHTS.large * large;
+  }
+  if (occupied("bld_residence")) {
+    largeBonus += RESIDENCE_BONUS[Math.min(12, islandFilled(p))];
+  }
+  if (occupied("bld_fortress")) {
+    largeBonus += Math.floor(totalColonists(p) / FORTRESS_DIVISOR);
+  }
+  if (occupied("bld_customs_house")) {
+    largeBonus += Math.floor(p.vp / CUSTOMS_HOUSE_DIVISOR);
+  }
+  if (occupied("bld_city_hall")) {
+    const violet = p.buildings.filter(
+      (b) => BUILDINGS[b.id].cat === "small_violet" || BUILDINGS[b.id].cat === "large_violet"
+    ).length;
+    largeBonus += CITY_HALL_PER_VIOLET * violet;
+  }
+  const score = p.vp + buildingVp + largeBonus;
+  const gCount = goodsCount(p);
+  const tiebreak = p.doubloons + gCount;
+  return {
+    score,
+    details: {
+      vp: p.vp,
+      buildingVp,
+      largeBonus,
+      doubloons: p.doubloons,
+      goodsCount: gCount,
+      tiebreak,
+      islandFilled: islandFilled(p),
+      buildings: p.buildings.length,
+      colonists: totalColonists(p),
+      citySpaces: p.citySpacesUsed
+    },
+    tiebreak
+  };
+}
+function buildRankings(state) {
+  const rows = state.players.map((p) => {
+    const sc = scorePlayer2(state, p);
+    return { playerId: p.id, seat: p.seat, score: sc.score, tiebreak: sc.tiebreak, details: sc.details };
+  });
+  rows.sort((a, b) => b.score - a.score || b.tiebreak - a.tiebreak || a.seat - b.seat);
+  let prev = null;
+  const out = [];
+  rows.forEach((r, i) => {
+    let rank = i + 1;
+    if (prev && prev.score === r.score && prev.tiebreak === r.tiebreak) rank = prev.rank;
+    const entry = { playerId: r.playerId, rank, score: r.score, details: r.details };
+    out.push(entry);
+    prev = { rank, score: r.score, tiebreak: r.tiebreak };
+  });
+  return out;
+}
+function finishRound(state, events) {
+  const n = state.players.length;
+  const inPlay = PLAYER_COUNT_RULES3[n].roleTypesInPlay;
+  const unselected = [];
+  for (const role of inPlay) {
+    if (state.roles[role].selectedBy === null) {
+      state.roles[role].doubloons += UNSELECTED_ROLE_BONUS;
+      unselected.push(role);
+    }
+  }
+  for (const role of ROLE_IDS) state.roles[role].selectedBy = null;
+  state.governorSeat = (state.governorSeat + 1) % n;
+  state.selectorCursorSeat = state.governorSeat;
+  for (const p of state.players) state.picksThisRound[p.id] = 0;
+  events.push({
+    type: "ROUND_ENDED",
+    round: state.round,
+    nextGovernorId: state.players[state.governorSeat].id,
+    unselected
+  });
+  if (state.endTriggered) {
+    const rankings = buildRankings(state);
+    state.rankings = rankings;
+    state.phase = "GAME_OVER";
+    state.activeSeat = null;
+    state.currentRole = null;
+    state.roleState = null;
+    events.push({ type: "GAME_OVER", rankings });
+  } else {
+    state.round += 1;
+    state.phase = "ROLE_SELECT";
+    state.activeSeat = state.governorSeat;
+    state.currentRole = null;
+    state.roleState = null;
+    events.push({ type: "ROUND_START", round: state.round, governorId: state.players[state.governorSeat].id });
+  }
+}
+function afterRolePhase(state, events) {
+  const n = state.players.length;
+  const quota = roleQuotaFor(n);
+  const allDone = state.players.every((p) => (state.picksThisRound[p.id] || 0) >= quota);
+  if (allDone) {
+    finishRound(state, events);
+    return;
+  }
+  for (let k = 1; k <= n; k += 1) {
+    const seat = (state.selectorCursorSeat + k) % n;
+    const pid = state.players[seat].id;
+    if ((state.picksThisRound[pid] || 0) < quota) {
+      state.selectorCursorSeat = seat;
+      state.phase = "ROLE_SELECT";
+      state.activeSeat = seat;
+      state.currentRole = null;
+      state.roleState = null;
+      return;
+    }
+  }
+  finishRound(state, events);
+}
+function beginRole(state, role, events) {
+  const chooserSeat = state.selectorCursorSeat;
+  const chooserId = state.players[chooserSeat].id;
+  if (role === "role_settler") {
+    state.roleState = { chooserId, chooserSeat, actorIndex: 0, step: "hacienda" };
+    advanceSettler(state, events);
+  } else if (role === "role_mayor") {
+    const rs = { chooserId, chooserSeat, stage: "take", takeCursorSeat: chooserSeat, passed: [], placeIndex: 0 };
+    state.roleState = rs;
+    if (state.colonistSupply > 0) {
+      state.colonistSupply -= 1;
+      state.players[chooserSeat].sanJuan += 1;
+      events.push({ type: "COLONIST_TAKEN", actorId: chooserId, from: "supply", reason: "privilege" });
+    }
+    advanceMayorTake(state, events);
+  } else if (role === "role_builder") {
+    state.roleState = { chooserId, chooserSeat, actorIndex: 0 };
+    advanceBuilder(state, events);
+  } else if (role === "role_craftsman") {
+    enterCraftsman(state, events);
+  } else if (role === "role_trader") {
+    state.roleState = { chooserId, chooserSeat, actorIndex: 0 };
+    advanceTrader(state, events);
+  } else if (role === "role_captain") {
+    state.roleState = { chooserId, chooserSeat, cursorSeat: chooserSeat, firstLoadDone: false, wharfUsed: {}, wharfCargo: {}, storeIndex: 0 };
+    advanceCaptainLoading(state, events);
+  } else {
+    afterRolePhase(state, events);
+  }
+}
+function applyAction5(state, playerId, action) {
+  let next;
+  const events = [];
+  try {
+    next = cloneState2(state);
+    const actorSeat = next.players.findIndex((p2) => p2.id === playerId);
+    validate(actorSeat >= 0, "NOT_YOUR_TURN");
+    validate(next.phase !== "GAME_OVER" && next.activeSeat !== null && actorSeat === next.activeSeat, "NOT_YOUR_TURN");
+    validate(!!action && typeof action === "object" && typeof action.type === "string", "INVALID_ACTION");
+    const p = next.players[actorSeat];
+    const type = action.type;
+    switch (next.phase) {
+      case "ROLE_SELECT": {
+        validate(type === "SELECT_ROLE", "INVALID_ACTION");
+        const a = action;
+        const n = next.players.length;
+        const inPlay = PLAYER_COUNT_RULES3[n].roleTypesInPlay;
+        const role = a.role;
+        validate(typeof role === "string" && inPlay.includes(role), "ROLE_NOT_AVAILABLE");
+        validate(next.roles[role].selectedBy === null, "ROLE_ALREADY_TAKEN");
+        const taken = next.roles[role].doubloons + (role === "role_prospector" ? 1 : 0);
+        p.doubloons += taken;
+        next.roles[role].doubloons = 0;
+        next.roles[role].selectedBy = p.id;
+        next.picksThisRound[p.id] = (next.picksThisRound[p.id] || 0) + 1;
+        events.push({ type: "ROLE_SELECTED", actorId: p.id, role, doubloonsTaken: taken });
+        next.currentRole = role;
+        next.roleState = null;
+        if (role === "role_prospector") {
+          next.currentRole = null;
+          afterRolePhase(next, events);
+        } else {
+          beginRole(next, role, events);
+        }
+        break;
+      }
+      case "SETTLER_HACIENDA": {
+        validate(type === "SETTLER_HACIENDA", "INVALID_ACTION");
+        applySettlerHacienda(next, p, action, events);
+        break;
+      }
+      case "SETTLER_PICK": {
+        validate(type === "SETTLER_PICK", "INVALID_ACTION");
+        applySettlerPick(next, p, action, events);
+        break;
+      }
+      case "MAYOR_TAKE": {
+        validate(type === "MAYOR_TAKE", "INVALID_ACTION");
+        const a = action;
+        const rs = next.roleState;
+        validate(typeof a.take === "boolean", "INVALID_ACTION");
+        validate(next.colonistShip > 0, "SHIP_EMPTY");
+        if (a.take) {
+          next.colonistShip -= 1;
+          p.sanJuan += 1;
+          rs.takeCursorSeat = (actorSeat + 1) % next.players.length;
+          events.push({ type: "COLONIST_TAKEN", actorId: p.id, from: "ship", reason: "ship" });
+        } else {
+          if (!rs.passed.includes(p.id)) rs.passed.push(p.id);
+          rs.takeCursorSeat = (actorSeat + 1) % next.players.length;
+        }
+        advanceMayorTake(next, events);
+        break;
+      }
+      case "MAYOR_PLACE": {
+        validate(type === "MAYOR_PLACE", "INVALID_ACTION");
+        applyMayorPlace(next, p, action, events);
+        break;
+      }
+      case "BUILDER": {
+        validate(type === "BUILDER_BUILD" || type === "BUILDER_PASS", "INVALID_ACTION");
+        if (type === "BUILDER_BUILD") {
+          applyBuilderBuild(next, p, action, events);
+        } else {
+          next.roleState.actorIndex += 1;
+          advanceBuilder(next, events);
+        }
+        break;
+      }
+      case "CRAFTSMAN": {
+        validate(type === "CRAFTSMAN_EXTRA", "INVALID_ACTION");
+        applyCraftsmanExtra(next, p, action, events);
+        break;
+      }
+      case "TRADER": {
+        validate(type === "TRADER_SELL", "INVALID_ACTION");
+        applyTraderSell(next, p, action, events);
+        break;
+      }
+      case "CAPTAIN": {
+        validate(type === "CAPTAIN_LOAD" || type === "CAPTAIN_WHARF", "INVALID_ACTION");
+        if (type === "CAPTAIN_LOAD") applyCaptainLoad(next, p, action, events);
+        else applyCaptainWharf(next, p, action, events);
+        break;
+      }
+      case "CAPTAIN_STORE": {
+        validate(type === "CAPTAIN_STORE", "INVALID_ACTION");
+        applyCaptainStore(next, p, action, events);
+        break;
+      }
+      default: {
+        validate(false, "INVALID_ACTION");
+      }
+    }
+    next.actionSeq = (next.actionSeq || 0) + 1;
+    return { valid: true, nextState: next, events };
+  } catch (e) {
+    if (isIllegal(e)) {
+      return { valid: false, errorCode: e.code, error: e.code };
+    }
+    throw e;
+  }
+}
+function getValidActions4(state, playerId) {
+  if (!state || state.phase === "GAME_OVER") return [];
+  const seat = state.players.findIndex((p2) => p2.id === playerId);
+  if (seat < 0 || state.activeSeat !== seat) return [];
+  const p = state.players[seat];
+  const push = (action, label) => ({
+    type: action.type,
+    label,
+    action
+  });
+  const out = [];
+  switch (state.phase) {
+    case "ROLE_SELECT": {
+      const inPlay = PLAYER_COUNT_RULES3[state.players.length].roleTypesInPlay;
+      for (const role of inPlay) {
+        if (state.roles[role].selectedBy === null) out.push(push({ type: "SELECT_ROLE", role }, "SELECT_ROLE:" + role));
+      }
+      break;
+    }
+    case "SETTLER_HACIENDA": {
+      out.push(push({ type: "SETTLER_HACIENDA", draw: true }, "SETTLER_HACIENDA:true"));
+      out.push(push({ type: "SETTLER_HACIENDA", draw: false }, "SETTLER_HACIENDA:false"));
+      break;
+    }
+    case "SETTLER_PICK": {
+      for (const tile of settlerPickOptions(state, p)) out.push(push({ type: "SETTLER_PICK", tile }, "SETTLER_PICK:" + tile));
+      out.push(push({ type: "SETTLER_PICK", tile: null }, "SETTLER_PICK:null"));
+      break;
+    }
+    case "MAYOR_TAKE": {
+      out.push(push({ type: "MAYOR_TAKE", take: true }, "MAYOR_TAKE:true"));
+      out.push(push({ type: "MAYOR_TAKE", take: false }, "MAYOR_TAKE:false"));
+      break;
+    }
+    case "MAYOR_PLACE": {
+      out.push(push(suggestMayorPlacement(state, p), "MAYOR_PLACE:suggested"));
+      break;
+    }
+    case "BUILDER": {
+      for (const item of buildableList(state, p)) {
+        out.push(push({ type: "BUILDER_BUILD", buildingId: item.buildingId }, "BUILDER_BUILD:" + item.buildingId));
+      }
+      out.push(push({ type: "BUILDER_PASS" }, "BUILDER_PASS"));
+      break;
+    }
+    case "CRAFTSMAN": {
+      const rs = state.roleState;
+      for (const g2 of craftsmanOptions(state, rs, p)) out.push(push({ type: "CRAFTSMAN_EXTRA", good: g2 }, "CRAFTSMAN_EXTRA:" + g2));
+      out.push(push({ type: "CRAFTSMAN_EXTRA", good: null }, "CRAFTSMAN_EXTRA:null"));
+      break;
+    }
+    case "TRADER": {
+      for (const s of sellableList(state, p)) out.push(push({ type: "TRADER_SELL", good: s.good }, "TRADER_SELL:" + s.good));
+      out.push(push({ type: "TRADER_SELL", good: null }, "TRADER_SELL:null"));
+      break;
+    }
+    case "CAPTAIN": {
+      for (const o of legalLoadOptions(state, p)) {
+        if (o.kind === "ship") {
+          out.push(push({ type: "CAPTAIN_LOAD", good: o.good, shipIndex: o.shipIndex }, "CAPTAIN_LOAD:" + o.good + ":" + o.shipIndex));
+        } else {
+          out.push(push({ type: "CAPTAIN_WHARF", good: o.good }, "CAPTAIN_WHARF:" + o.good));
+        }
+      }
+      break;
+    }
+    case "CAPTAIN_STORE": {
+      out.push(push(suggestCaptainStore(state, p), "CAPTAIN_STORE:suggested"));
+      break;
+    }
+    default:
+      break;
+  }
+  return out;
+}
+function getHints(state, playerId) {
+  const p = state.players.find((x) => x.id === playerId) || state.players[0];
+  const isActive = state.activeSeat !== null && !!state.players[state.activeSeat] && state.players[state.activeSeat].id === p.id;
+  const hints = {
+    canAct: isActive && state.phase !== "GAME_OVER",
+    activeSeat: state.activeSeat,
+    selectableRoles: [],
+    settler: { canHacienda: false, pickOptions: [], islandFree: ISLAND_SPACES - islandFilled(p) },
+    mayor: {
+      totalColonists: totalColonists(p),
+      totalCircles: totalCircles(p),
+      mustPlace: Math.min(totalColonists(p), totalCircles(p)),
+      emptyCircles: 0
+    },
+    builder: { freeSpaces: CITY_SPACES - p.citySpacesUsed, buildable: buildableList(state, p) },
+    craftsman: { production: {}, privilegeOptions: [] },
+    trader: { sellable: sellableList(state, p), tradeHouseFull: state.tradingHouse.length >= TRADING_HOUSE_CAPACITY },
+    captain: { loads: [], wharfAvailable: false, storeNeeded: !keepAllPossible(p), warehouseSlots: warehouseSlots(p) }
+  };
+  if (state.phase === "ROLE_SELECT" && isActive) {
+    const inPlay = PLAYER_COUNT_RULES3[state.players.length].roleTypesInPlay;
+    hints.selectableRoles = inPlay.filter((r) => state.roles[r].selectedBy === null);
+  }
+  if (state.phase === "SETTLER_HACIENDA" && isActive) hints.settler.canHacienda = true;
+  if (state.phase === "SETTLER_PICK" && isActive) hints.settler.pickOptions = settlerPickOptions(state, p);
+  const T = totalColonists(p);
+  const C = totalCircles(p);
+  hints.mayor.totalColonists = T;
+  hints.mayor.totalCircles = C;
+  hints.mayor.mustPlace = Math.min(T, C);
+  const used = PLANTATION_IDS.reduce((a, t) => a + p.staffed.plantations[t], 0) + p.staffed.quarries + p.buildings.reduce((a, b) => a + b.colonists, 0);
+  hints.mayor.emptyCircles = C - used;
+  if (state.roleState && state.roleState.chooserId && state.phase === "MAYOR_PLACE") {
+    hints.mayor.suggested = suggestMayorPlacement(state, p);
+  }
+  if (state.currentRole === "role_craftsman" && state.roleState) {
+    const rs = state.roleState;
+    const prod = rs.produced ? rs.produced[p.id] : void 0;
+    if (prod) {
+      const raws = rs.raws[p.id] || {};
+      for (const g2 of GOOD_IDS) {
+        const raw = raws[g2] || 0;
+        const got = prod[g2] || 0;
+        if (raw > 0 || got > 0) hints.craftsman.production[g2] = { raw, got };
+      }
+      if (state.phase === "CRAFTSMAN" && rs.chooserId === p.id) {
+        hints.craftsman.privilegeOptions = craftsmanOptions(state, rs, p);
+      }
+    }
+  }
+  hints.trader.sellable = sellableList(state, p);
+  const chId = chooserIdOf(state);
+  const harbor = hasStaffed(p, "bld_harbor");
+  const cap = state.currentRole === "role_captain" && state.roleState ? state.roleState : null;
+  const capBonus = chId === p.id && !!cap && !cap.firstLoadDone;
+  hints.captain.loads = legalLoadOptions(state, p).map((o) => ({
+    ...o,
+    vp: o.count + (harbor ? HARBOR_VP : 0) + (capBonus ? CAPTAIN_FIRST_LOAD_VP : 0)
+  }));
+  hints.captain.wharfAvailable = hasStaffed(p, "bld_wharf") && !(cap && cap.wharfUsed && cap.wharfUsed[p.id]);
+  hints.captain.storeNeeded = !keepAllPossible(p);
+  hints.captain.warehouseSlots = warehouseSlots(p);
+  if (hints.captain.storeNeeded) hints.captain.suggestedStore = suggestCaptainStore(state, p);
+  return hints;
+}
+function emptyHints2(state) {
+  return {
+    canAct: false,
+    activeSeat: state.activeSeat,
+    selectableRoles: [],
+    settler: { canHacienda: false, pickOptions: [], islandFree: 0 },
+    mayor: { totalColonists: 0, totalCircles: 0, mustPlace: 0, emptyCircles: 0 },
+    builder: { freeSpaces: 0, buildable: [] },
+    craftsman: { production: {}, privilegeOptions: [] },
+    trader: { sellable: [], tradeHouseFull: state.tradingHouse.length >= TRADING_HOUSE_CAPACITY },
+    captain: { loads: [], wharfAvailable: false, storeNeeded: false, warehouseSlots: 0 }
+  };
+}
+function getPlayerView5(state, viewerId) {
+  const rules = PLAYER_COUNT_RULES3[state.players.length];
+  const inPlay = rules.roleTypesInPlay;
+  const gameOver2 = state.phase === "GAME_OVER";
+  const youId = viewerId ?? "";
+  const you = viewerId ? state.players.find((p) => p.id === viewerId) || null : null;
+  const players = state.players.map((p) => ({
+    id: p.id,
+    nickname: p.nickname,
+    seat: p.seat,
+    doubloons: p.doubloons,
+    vp: gameOver2 || you !== null && p.id === you.id ? p.vp : null,
+    island: { plantations: { ...p.island.plantations }, quarries: p.island.quarries },
+    staffed: { plantations: { ...p.staffed.plantations }, quarries: p.staffed.quarries },
+    buildings: p.buildings.map((b) => ({ id: b.id, colonists: b.colonists })),
+    citySpacesUsed: p.citySpacesUsed,
+    sanJuan: p.sanJuan,
+    goods: { ...p.goods },
+    totalColonists: totalColonists(p),
+    islandFilled: islandFilled(p)
+  }));
+  const roles = {};
+  for (const r of ROLE_IDS) {
+    roles[r] = {
+      doubloons: state.roles[r].doubloons,
+      selectedBy: state.roles[r].selectedBy,
+      inPlay: inPlay.includes(r)
+    };
+  }
+  const view = {
+    youId,
+    phase: state.phase,
+    round: state.round,
+    governorId: state.players[state.governorSeat].id,
+    selectorId: state.phase === "ROLE_SELECT" ? state.players[state.selectorCursorSeat].id : null,
+    currentRole: state.currentRole,
+    activePlayerId: state.activeSeat === null ? null : state.players[state.activeSeat].id,
+    actionSeq: state.actionSeq,
+    roleQuota: rules.roleQuota,
+    picksThisRound: { ...state.picksThisRound },
+    players,
+    roles,
+    roleState: state.roleState ? JSON.parse(JSON.stringify(state.roleState)) : null,
+    faceup: state.faceup.slice(),
+    quarrySupply: state.quarrySupply,
+    deckCount: state.plantationDeck.length,
+    discardCount: state.plantationDiscard.length,
+    goodsSupply: { ...state.goodsSupply },
+    buildingSupply: { ...state.buildingSupply },
+    tradingHouse: state.tradingHouse.slice(),
+    ships: state.ships.map((s) => ({ ...s })),
+    colonistSupply: state.colonistSupply,
+    colonistShip: state.colonistShip,
+    vpPool: state.vpPool,
+    endTriggered: state.endTriggered,
+    endReasons: state.endReasons.slice(),
+    hints: you ? getHints(state, you.id) : emptyHints2(state)
+  };
+  if (state.rankings) view.rankings = state.rankings;
+  return view;
+}
+function productionBuildingsOwned(p, g2) {
+  return PRODUCTION_BUILDINGS_BY_GOOD[g2].some((bid2) => ownedBuilding(p, bid2));
+}
+function builderValue(state, p, id) {
+  const def = BUILDINGS[id];
+  const matchPlantations = (good) => p.island.plantations[PLANT_OF_GOOD[good]] || 0;
+  const staffedPlantations = (good) => p.staffed.plantations[PLANT_OF_GOOD[good]] || 0;
+  if (id === "bld_small_indigo") return 2.2 + (matchPlantations("good_indigo") > 0 ? 1 : -0.5);
+  if (id === "bld_small_sugar") return 2.2 + (matchPlantations("good_sugar") > 0 ? 1 : -0.5);
+  if (id === "bld_indigo") {
+    return 3.2 + (staffedPlantations("good_indigo") > 0 && !ownedBuilding(p, "bld_indigo") ? 1 : 0) + (matchPlantations("good_indigo") === 0 ? -1 : 0);
+  }
+  if (id === "bld_sugar") return 3.2 + (staffedPlantations("good_sugar") > 0 ? 1 : 0) + (matchPlantations("good_sugar") === 0 ? -1 : 0);
+  if (id === "bld_tobacco") return 3.2 + (staffedPlantations("good_tobacco") > 0 ? 1 : 0) + (matchPlantations("good_tobacco") === 0 ? -1 : 0);
+  if (id === "bld_coffee") return 3.2 + (staffedPlantations("good_coffee") > 0 ? 1 : 0) + (matchPlantations("good_coffee") === 0 ? -1 : 0);
+  switch (id) {
+    case "bld_small_market":
+      return 2.4;
+    case "bld_large_market":
+      return 4.2;
+    case "bld_office":
+      return 3 + (state.tradingHouse.length > 0 ? 1 : 0);
+    case "bld_small_warehouse":
+      return 1.8;
+    case "bld_large_warehouse":
+      return 3.2;
+    case "bld_hacienda":
+      return 2 + (state.plantationDeck.length >= 5 ? 1 : 0);
+    case "bld_construction_hut":
+      return state.quarrySupply > 0 && p.island.quarries < 2 ? 3 : 1.6;
+    case "bld_hospice":
+      return 2.6;
+    case "bld_factory": {
+      const kinds = ["bld_indigo", "bld_sugar", "bld_tobacco", "bld_coffee", "bld_small_indigo", "bld_small_sugar"].filter(
+        (b) => hasStaffed(p, b)
+      ).length;
+      return kinds >= 2 ? 5 : 3.5;
+    }
+    case "bld_university":
+      return 3;
+    case "bld_harbor":
+      return 3.5;
+    case "bld_wharf":
+      return 4.8;
+    case "bld_guild_hall":
+      return def.vp + (1 + p.buildings.filter((b) => SMALL_PRODUCTION_IDS.includes(b.id) || LARGE_PRODUCTION_IDS.includes(b.id)).length) * 0.6;
+    case "bld_residence":
+      return def.vp + Math.min(4, islandFilled(p) * 0.45) * 0.6;
+    case "bld_fortress":
+      return def.vp + Math.floor(totalColonists(p) / 3) * 0.6;
+    case "bld_customs_house":
+      return def.vp + Math.floor(p.vp / 4) * 0.6;
+    case "bld_city_hall":
+      return def.vp + p.buildings.filter((b) => BUILDINGS[b.id].cat === "small_violet" || BUILDINGS[b.id].cat === "large_violet").length * 0.6;
+    default:
+      return def.vp;
+  }
+}
+function pickBotActionEasy2(state, actorId) {
+  const seat = state.players.findIndex((p2) => p2.id === actorId);
+  const firstValid = () => {
+    const va = getValidActions4(state, actorId);
+    return va.length ? va[0].action : null;
+  };
+  if (seat < 0) return firstValid();
+  const p = state.players[seat];
+  const n = state.players.length;
+  let action = null;
+  try {
+    switch (state.phase) {
+      case "ROLE_SELECT": {
+        const inPlay = PLAYER_COUNT_RULES3[n].roleTypesInPlay.filter((r) => state.roles[r].selectedBy === null);
+        const free = ISLAND_SPACES - islandFilled(p);
+        let best = null;
+        let bestScore = -1e9;
+        for (const role of inPlay) {
+          let s = 0;
+          if (role === "role_settler") {
+            s = free >= 1 ? 5 : 0.5;
+            if (free >= 1 && p.buildings.length > 0) s += 1;
+          } else if (role === "role_mayor") {
+            const T = totalColonists(p);
+            const C = totalCircles(p);
+            s = 2 + 0.35 * Math.max(0, C - Math.min(T, C)) + (state.colonistShip >= n ? 1.5 : 0) - (state.colonistSupply < 2 * n ? 2 : 0);
+          } else if (role === "role_builder") {
+            const bl = buildableList(state, p);
+            const hasProd = p.buildings.some((b) => BUILDINGS[b.id].cat === "production");
+            s = 1 + (bl.length ? 3 : 0) + (p.doubloons >= 8 ? 1 : 0) - (islandFilled(p) < 4 && !hasProd ? 1 : 0);
+          } else if (role === "role_craftsman") {
+            const raw = rawProductionFor(p);
+            const totalRaw = GOOD_IDS.reduce((a, g2) => a + raw[g2], 0);
+            const kinds = GOOD_IDS.filter((g2) => raw[g2] > 0).length;
+            const hasProd = p.buildings.some((b) => BUILDINGS[b.id].cat === "production" && b.colonists > 0);
+            s = 0.5 + totalRaw * 0.8 + (kinds >= 2 && hasStaffed(p, "bld_factory") ? 2 : 0) - (!hasProd ? 3 : 0);
+          } else if (role === "role_trader") {
+            const sl = sellableList(state, p);
+            const maxPrice = sl.reduce((a, x) => Math.max(a, x.price), 0);
+            s = 0.5 + (maxPrice > 0 && state.tradingHouse.length < TRADING_HOUSE_CAPACITY ? maxPrice * 0.7 : 0) + (state.tradingHouse.length >= 1 && state.tradingHouse.length <= 2 ? 0.5 : 0);
+          } else if (role === "role_captain") {
+            const held = goodsCount(p);
+            s = 1 + (held >= 3 ? held * 0.35 : 0) + (hasStaffed(p, "bld_wharf") ? 1.5 : 0) - (held === 0 ? 1 : 0);
+          } else if (role === "role_prospector") {
+            s = 1.5 + (p.doubloons < 4 ? 1.5 : 0) + state.roles[role].doubloons * 0.5;
+          }
+          s += state.roles[role].doubloons * 0.35;
+          if (s > bestScore + 1e-9) {
+            bestScore = s;
+            best = role;
+          }
+        }
+        action = { type: "SELECT_ROLE", role: best || inPlay[0] };
+        break;
+      }
+      case "SETTLER_HACIENDA": {
+        const free = ISLAND_SPACES - islandFilled(p);
+        let draw = false;
+        if (free >= 2) draw = true;
+        else if (free === 1) {
+          const raw = rawProductionFor(p);
+          let deficit2 = false;
+          for (const g2 of GOOD_IDS) {
+            const t = PLANT_OF_GOOD[g2];
+            if ((p.island.plantations[t] || 0) > (p.staffed.plantations[t] || 0) && raw[g2] > 0) {
+              deficit2 = true;
+              break;
+            }
+            if (g2 === "good_corn" && (p.island.plantations.plant_corn || 0) > (p.staffed.plantations.plant_corn || 0)) {
+              deficit2 = true;
+              break;
+            }
+          }
+          draw = deficit2;
+        }
+        action = { type: "SETTLER_HACIENDA", draw };
+        break;
+      }
+      case "SETTLER_PICK": {
+        const opts = settlerPickOptions(state, p);
+        let best = null;
+        let bestScore = -1e9;
+        for (const t of opts) {
+          let s = 0;
+          if (t === "plant_corn") {
+            const unstaffed = (p.island.plantations.plant_corn || 0) - (p.staffed.plantations.plant_corn || 0);
+            s = p.island.plantations.plant_corn === 0 && unstaffed === 0 ? 7 : 4;
+          } else if (t === "quarry") {
+            s = 6 + (p.doubloons >= 6 || p.buildings.length >= 1 ? 2 : 0);
+            if (p.staffed.quarries + p.island.quarries >= 3) s = 4;
+          } else {
+            const g2 = GOOD_OF_PLANT[t];
+            const owned = productionBuildingsOwned(p, g2);
+            const unstaffed = (p.island.plantations[t] || 0) - (p.staffed.plantations[t] || 0);
+            if (owned) {
+              let cols = 0;
+              for (const bid2 of PRODUCTION_BUILDINGS_BY_GOOD[g2]) {
+                const b = ownedBuilding(p, bid2);
+                if (b && b.colonists) cols += b.colonists;
+              }
+              s = 6 + (cols - (p.staffed.plantations[t] || 0)) + (unstaffed > 0 ? 1 : 0);
+            } else if (unstaffed === 0) {
+              s = 3;
+            } else s = 2;
+          }
+          if (s > bestScore + 1e-9) {
+            bestScore = s;
+            best = t;
+          }
+        }
+        action = { type: "SETTLER_PICK", tile: best };
+        break;
+      }
+      case "MAYOR_TAKE": {
+        action = { type: "MAYOR_TAKE", take: state.colonistShip > 0 };
+        break;
+      }
+      case "MAYOR_PLACE": {
+        action = suggestMayorPlacement(state, p);
+        break;
+      }
+      case "BUILDER": {
+        const list = buildableList(state, p);
+        if (!list.length) {
+          action = { type: "BUILDER_PASS" };
+          break;
+        }
+        let best = null;
+        let bestNet = -1e9;
+        let allLow = true;
+        for (const item of list) {
+          const val = builderValue(state, p, item.buildingId);
+          const net = val - item.cost * 0.3;
+          if (p.doubloons - item.cost >= 3 || val >= 4) allLow = false;
+          if (net > bestNet + 1e-9) {
+            bestNet = net;
+            best = item;
+          }
+        }
+        if (allLow || bestNet <= 0 || !best) action = { type: "BUILDER_PASS" };
+        else action = { type: "BUILDER_BUILD", buildingId: best.buildingId };
+        break;
+      }
+      case "CRAFTSMAN": {
+        const rs = state.roleState;
+        const opts = craftsmanOptions(state, rs, p);
+        if (!opts.length) {
+          action = { type: "CRAFTSMAN_EXTRA", good: null };
+          break;
+        }
+        opts.sort((a, b) => GOOD_PRICE[b] - GOOD_PRICE[a] || state.goodsSupply[a] - state.goodsSupply[b]);
+        action = { type: "CRAFTSMAN_EXTRA", good: opts[0] };
+        break;
+      }
+      case "TRADER": {
+        const sl = sellableList(state, p);
+        if (!sl.length) {
+          action = { type: "TRADER_SELL", good: null };
+          break;
+        }
+        sl.sort((a, b) => b.price - a.price || GOOD_IDS.indexOf(a.good) - GOOD_IDS.indexOf(b.good));
+        const top = sl[0];
+        if (top.price === 0 && state.tradingHouse.length < 3) action = { type: "TRADER_SELL", good: null };
+        else action = { type: "TRADER_SELL", good: top.good };
+        break;
+      }
+      case "CAPTAIN": {
+        const loads = legalLoadOptions(state, p).slice();
+        loads.sort(
+          (a, b) => b.vp - a.vp || (b.kind === "wharf" ? 1 : 0) - (a.kind === "wharf" ? 1 : 0) || b.count - a.count || (a.shipIndex == null ? -1 : a.shipIndex) - (b.shipIndex == null ? -1 : b.shipIndex)
+        );
+        const top = loads[0];
+        if (!top) {
+          action = firstValid();
+          break;
+        }
+        if (top.kind === "ship") action = { type: "CAPTAIN_LOAD", good: top.good, shipIndex: top.shipIndex };
+        else action = { type: "CAPTAIN_WHARF", good: top.good };
+        break;
+      }
+      case "CAPTAIN_STORE": {
+        action = suggestCaptainStore(state, p);
+        break;
+      }
+      default:
+        action = firstValid();
+    }
+  } catch (e) {
+    action = firstValid();
+  }
+  if (!action) action = firstValid();
+  return action;
+}
+function builderValueSmart(state, p, id, level) {
+  const def = BUILDINGS[id];
+  let val = builderValue(state, p, id);
+  if (level < 2) return val;
+  for (const g2 of GOOD_IDS) {
+    const list = PRODUCTION_BUILDINGS_BY_GOOD[g2] || [];
+    if (!list.some((b) => b === id)) continue;
+    const t = PLANT_OF_GOOD[g2];
+    const staffedPlant = p.staffed.plantations[t] ?? 0;
+    const rawPlant = p.island.plantations[t] ?? 0;
+    val += Math.min(staffedPlant, 2) * 0.4 + (rawPlant > 0 ? 0.3 : -0.25);
+    if (def.cat === "production") val += 0.5;
+  }
+  const free = CITY_SPACES - p.citySpacesUsed;
+  if (def.cat === "large_violet") {
+    if (free <= def.spaces + 1) val += 1.1;
+    else if (free >= 7) val -= 0.3;
+  }
+  if (def.cat === "small_violet" && free <= 2) val += 0.3;
+  if (level >= 3 && def.cat === "production") {
+    if (ownedBuilding(p, id)) val -= 2;
+  }
+  return val;
+}
+function opponentDenyPlantation(state, me, tile, good) {
+  let worst = 0;
+  for (const o of state.players) {
+    if (o.id === me.id) continue;
+    let staffedCap = 0;
+    for (const bid2 of PRODUCTION_BUILDINGS_BY_GOOD[good] || []) {
+      const b = ownedBuilding(o, bid2);
+      if (b && b.colonists > 0) staffedCap += b.colonists;
+    }
+    const havePlant = o.island.plantations[tile] ?? 0;
+    const staffedPlant = o.staffed.plantations[tile] ?? 0;
+    const demand = staffedCap - staffedPlant + (havePlant === 0 ? 0.4 : 0);
+    if (demand > 0) worst = Math.max(worst, Math.min(demand, 3));
+  }
+  return worst;
+}
+function pickBotActionSmart2(state, actorId, difficulty) {
+  const level = difficulty === "hard" ? 3 : 2;
+  const seat = state.players.findIndex((p2) => p2.id === actorId);
+  const firstValid = () => {
+    const va = getValidActions4(state, actorId);
+    return va.length ? va[0].action : null;
+  };
+  if (seat < 0) return firstValid();
+  const p = state.players[seat];
+  const n = state.players.length;
+  const opponents = state.players.filter((x) => x.id !== actorId);
+  let action = null;
+  try {
+    switch (state.phase) {
+      case "ROLE_SELECT": {
+        const inPlay = PLAYER_COUNT_RULES3[n].roleTypesInPlay.filter((r) => state.roles[r].selectedBy === null);
+        const free = ISLAND_SPACES - islandFilled(p);
+        const bl = buildableList(state, p);
+        let best = null;
+        let bestScore = -1e9;
+        for (const role of inPlay) {
+          let s = 0;
+          if (role === "role_settler") {
+            s = free >= 1 ? 5.5 + Math.min(free, 5) * 0.35 : 0.5;
+            if (free >= 1 && p.buildings.length > 0) s += 0.8;
+            if (level >= 3) {
+              const hasQuarry = state.quarrySupply > 0 && p.island.quarries < 2 && p.doubloons >= 5;
+              if (free >= 1 && hasQuarry) s += 0.6;
+            }
+          } else if (role === "role_mayor") {
+            const T = totalColonists(p);
+            const C = totalCircles(p);
+            const gap = Math.max(0, C - T);
+            s = 2.2 + gap * 0.75 + (state.colonistShip >= n ? 1.2 : 0) - (state.colonistSupply < 2 * n ? 2 : 0);
+          } else if (role === "role_builder") {
+            let bestNet = 0;
+            for (const item of bl) {
+              const val = builderValueSmart(state, p, item.buildingId, level);
+              bestNet = Math.max(bestNet, val - item.cost * 0.4);
+            }
+            s = 1 + (bl.length ? 2.4 + Math.min(bestNet, 6) : 0) + (p.doubloons >= 8 ? 0.8 : 0) - (p.doubloons < 4 ? 1 : 0);
+            if (islandFilled(p) < 4 && !p.buildings.some((b) => BUILDINGS[b.id].cat === "production")) s -= 0.8;
+          } else if (role === "role_craftsman") {
+            const raw = rawProductionFor(p);
+            let income = 0;
+            let kinds = 0;
+            for (const g2 of GOOD_IDS) {
+              const r = raw[g2] || 0;
+              if (r <= 0) continue;
+              kinds += 1;
+              const usable = Math.min(r, state.goodsSupply[g2] ?? 0);
+              income += usable * (GOOD_PRICE[g2] / 3 + 0.6);
+            }
+            const hasProd = p.buildings.some((b) => BUILDINGS[b.id].cat === "production" && b.colonists > 0);
+            s = 0.5 + income + (kinds >= 2 && hasStaffed(p, "bld_factory") ? 2 : 0) - (!hasProd ? 3 : 0);
+          } else if (role === "role_trader") {
+            const sl = sellableList(state, p);
+            const maxPrice = sl.reduce((a, x) => Math.max(a, x.price), 0);
+            s = 0.5 + (maxPrice > 0 && state.tradingHouse.length < TRADING_HOUSE_CAPACITY ? maxPrice * 0.8 : 0) + (state.tradingHouse.length >= 1 && state.tradingHouse.length <= 2 ? 0.4 : 0);
+          } else if (role === "role_captain") {
+            const held = goodsCount(p);
+            let oppHeld = 0;
+            for (const o of opponents) oppHeld += goodsCount(o);
+            s = 1 + (held >= 3 ? held * 0.4 : 0) + (hasStaffed(p, "bld_wharf") ? 1.5 : 0) - (held === 0 ? 1.2 : 0);
+          } else if (role === "role_prospector") {
+            s = 1.5 + (p.doubloons < 4 ? 1.6 : 0) + state.roles[role].doubloons * 0.5;
+          }
+          s += state.roles[role].doubloons * (level >= 3 ? 0.55 : 0.4);
+          if (s > bestScore + 1e-9) {
+            bestScore = s;
+            best = role;
+          }
+        }
+        action = { type: "SELECT_ROLE", role: best || inPlay[0] };
+        break;
+      }
+      case "SETTLER_HACIENDA": {
+        const free = ISLAND_SPACES - islandFilled(p);
+        let draw = false;
+        if (free >= 2) draw = true;
+        else if (free === 1) {
+          const raw = rawProductionFor(p);
+          for (const g2 of GOOD_IDS) {
+            const t = PLANT_OF_GOOD[g2];
+            if ((p.island.plantations[t] || 0) > (p.staffed.plantations[t] || 0) && raw[g2] > 0) {
+              draw = true;
+              break;
+            }
+          }
+        }
+        action = { type: "SETTLER_HACIENDA", draw };
+        break;
+      }
+      case "SETTLER_PICK": {
+        const opts = settlerPickOptions(state, p);
+        let best = null;
+        let bestScore = -1e9;
+        for (const t of opts) {
+          let s = 0;
+          if (t === "plant_corn") {
+            const unstaffed = (p.island.plantations.plant_corn || 0) - (p.staffed.plantations.plant_corn || 0);
+            s = p.island.plantations.plant_corn === 0 && unstaffed === 0 ? 7.4 : 4.2;
+          } else if (t === "quarry") {
+            s = 6.2 + (p.doubloons >= 6 || p.buildings.length >= 1 ? 1.8 : 0);
+            if (p.staffed.quarries + p.island.quarries >= 3) s = 4;
+            if (p.island.quarries < 2 && p.doubloons >= 5) s += 0.8;
+            if (p.buildings.length >= 3 && p.doubloons < 5) s -= 0.8;
+          } else {
+            const pt = t;
+            const g2 = GOOD_OF_PLANT[pt];
+            const owned = productionBuildingsOwned(p, g2);
+            const unstaffed = (p.island.plantations[pt] || 0) - (p.staffed.plantations[pt] || 0);
+            if (owned) {
+              let cols = 0;
+              for (const bid2 of PRODUCTION_BUILDINGS_BY_GOOD[g2]) {
+                const b = ownedBuilding(p, bid2);
+                if (b && b.colonists) cols += b.colonists;
+              }
+              s = 6 + (cols - (p.staffed.plantations[pt] || 0)) + (unstaffed > 0 ? 0.8 : 0);
+            } else if (unstaffed === 0) {
+              s = 3 + (p.doubloons >= 3 ? 0.4 : 0);
+            } else s = 2;
+            if (level >= 3) s += opponentDenyPlantation(state, p, pt, g2) * 1.5;
+          }
+          if (s > bestScore + 1e-9) {
+            bestScore = s;
+            best = t;
+          }
+        }
+        action = { type: "SETTLER_PICK", tile: best };
+        break;
+      }
+      case "MAYOR_TAKE": {
+        action = { type: "MAYOR_TAKE", take: state.colonistShip > 0 };
+        break;
+      }
+      case "MAYOR_PLACE": {
+        action = suggestMayorPlacement(state, p);
+        break;
+      }
+      case "BUILDER": {
+        const list = buildableList(state, p);
+        if (!list.length) {
+          action = { type: "BUILDER_PASS" };
+          break;
+        }
+        let best = null;
+        let bestNet = -1e9;
+        let allLow = true;
+        const costWeight = 0.2;
+        for (const item of list) {
+          const val = builderValueSmart(state, p, item.buildingId, level);
+          const net = val - item.cost * costWeight;
+          if (p.doubloons - item.cost >= 1 || val >= 4) allLow = false;
+          if (net > bestNet + 1e-9) {
+            bestNet = net;
+            best = item;
+          }
+        }
+        const minNet = 0.1;
+        if (allLow || bestNet <= minNet || !best) action = { type: "BUILDER_PASS" };
+        else action = { type: "BUILDER_BUILD", buildingId: best.buildingId };
+        break;
+      }
+      case "CRAFTSMAN": {
+        const rs = state.roleState;
+        const opts = craftsmanOptions(state, rs, p);
+        if (!opts.length) {
+          action = { type: "CRAFTSMAN_EXTRA", good: null };
+          break;
+        }
+        opts.sort((a, b) => {
+          const sa = GOOD_PRICE[a] + Math.min(4, state.goodsSupply[a] ?? 0) * 0.2;
+          const sb = GOOD_PRICE[b] + Math.min(4, state.goodsSupply[b] ?? 0) * 0.2;
+          return sb - sa || state.goodsSupply[a] - state.goodsSupply[b];
+        });
+        action = { type: "CRAFTSMAN_EXTRA", good: opts[0] };
+        break;
+      }
+      case "TRADER": {
+        const sl = sellableList(state, p);
+        if (!sl.length) {
+          action = { type: "TRADER_SELL", good: null };
+          break;
+        }
+        sl.sort((a, b) => b.price - a.price || GOOD_IDS.indexOf(a.good) - GOOD_IDS.indexOf(b.good));
+        const top = sl[0];
+        if (top.price === 0 && state.tradingHouse.length < 3) action = { type: "TRADER_SELL", good: null };
+        else action = { type: "TRADER_SELL", good: top.good };
+        break;
+      }
+      case "CAPTAIN": {
+        const loads = legalLoadOptions(state, p).slice();
+        const oppHold = (good) => {
+          let c = 0;
+          for (const o of opponents) c += o.goods[good] ?? 0;
+          return c;
+        };
+        loads.sort((a, b) => {
+          if (b.vp !== a.vp) return b.vp - a.vp;
+          if (level >= 3) {
+            const d = oppHold(a.good) - oppHold(b.good);
+            if (d !== 0) return d;
+          }
+          return (b.kind === "wharf" ? 1 : 0) - (a.kind === "wharf" ? 1 : 0) || b.count - a.count || (a.shipIndex == null ? -1 : a.shipIndex) - (b.shipIndex == null ? -1 : b.shipIndex);
+        });
+        const top = loads[0];
+        if (!top) {
+          action = firstValid();
+          break;
+        }
+        if (top.kind === "ship") action = { type: "CAPTAIN_LOAD", good: top.good, shipIndex: top.shipIndex };
+        else action = { type: "CAPTAIN_WHARF", good: top.good };
+        break;
+      }
+      case "CAPTAIN_STORE": {
+        action = suggestCaptainStore(state, p);
+        break;
+      }
+      default:
+        action = firstValid();
+    }
+  } catch (e) {
+    action = firstValid();
+  }
+  if (!action) action = firstValid();
+  return action;
+}
+function pickBotAction5(state, actorId) {
+  var _a;
+  const difficulty = ((_a = state.config) == null ? void 0 : _a.difficulty) ?? "normal";
+  if (difficulty === "easy") return pickBotActionEasy2(state, actorId);
+  return pickBotActionSmart2(state, actorId, difficulty);
+}
+function getTurnInfo4(state) {
+  return {
+    round: state.round,
+    phase: state.phase,
+    activePlayerIds: state.activeSeat === null ? [] : [state.players[state.activeSeat].id]
+  };
+}
+function checkGameEnd4(state) {
+  if (state.phase !== "GAME_OVER") return { ended: false };
+  return { ended: true, rankings: state.rankings || buildRankings(state) };
+}
+var plugin2 = {
+  meta: {
+    id: GAME_ID5,
+    minPlayers: MIN_PLAYERS3,
+    maxPlayers: MAX_PLAYERS3,
+    defaultSkinId: DEFAULT_SKIN_ID5,
+    defaultConfig: { ...DEFAULT_CONFIG5 },
+    configOptions: { turnTimeoutSeconds: TURN_TIMEOUT_OPTIONS, difficulty: VALID_DIFFICULTIES5 }
+  },
+  normalizeConfig: normalizeConfig5,
+  setup: setup5,
+  getTurnInfo: getTurnInfo4,
+  getValidActions: getValidActions4,
+  applyAction: applyAction5,
+  getPlayerView: getPlayerView5,
+  checkGameEnd: checkGameEnd4,
+  pickBotAction: pickBotAction5
+};
+
+// src/online/room-sync.ts
+function roomSig(room) {
+  if (!room || typeof room !== "object") return "";
+  const members = Array.isArray(room.members) ? room.members : [];
+  const chat = Array.isArray(room.chat) ? room.chat : [];
+  const lastChat = chat.length ? chat[chat.length - 1] : null;
+  const cfg = room.config && typeof room.config === "object" ? room.config : null;
+  const cfgPairs = cfg ? Object.keys(cfg).sort().map((k) => [k, cfg[k]]) : [];
+  return JSON.stringify([
+    room.code || "",
+    room.gameId || "",
+    room.status || "",
+    Number(room.stateVersion) || 0,
+    Number(room.seq) || 0,
+    room.selfPid || "",
+    room.isHost ? 1 : 0,
+    room.canStart ? 1 : 0,
+    Number(room.startedAt) || 0,
+    Number(room.endedAt) || 0,
+    Number(room.turnStartedAt) || 0,
+    Number(room.turnDeadline) || 0,
+    room.ended ? 1 : 0,
+    room.rankings || null,
+    cfgPairs,
+    members.map((m) => [
+      Number(m.seat) || 0,
+      m.pid || "",
+      m.nickname || "",
+      m.avatar || "",
+      m.isBot ? 1 : 0,
+      m.isHost ? 1 : 0,
+      m.ready ? 1 : 0,
+      m.isSelf ? 1 : 0,
+      m.online ? 1 : 0,
+      m.left ? 1 : 0
+    ]),
+    [chat.length, lastChat ? lastChat.id : 0, lastChat ? lastChat.ts : 0]
+  ]);
+}
+
 // src/online/room-core.ts
+{
+  const g2 = typeof globalThis !== "undefined" ? globalThis : Function("return this")();
+  if (typeof g2.structuredClone !== "function") {
+    g2.structuredClone = (value) => value === void 0 ? void 0 : JSON.parse(JSON.stringify(value));
+  }
+}
 var ROOM_GAME_PLUGINS = {
   gems_core: gemsCorePlugin,
   gizmos_core: gizmosCorePlugin,
-  grid_core: gridCorePlugin
+  grid_core: gridCorePlugin,
+  habitat_core: plugin,
+  island_core: plugin2
 };
 var OFFLINE_GRACE_MS = 15e3;
+var PRESENCE_SAVE_MS = 4e3;
 var AVATAR_CHOICES = [
   "fox",
   "cat",
@@ -3779,7 +7874,7 @@ function createRoomEngine(deps) {
       m.pid = `p${i + 1}`;
     });
   }
-  function buildPublicRoom(doc, openid, t) {
+  function buildPublicRoom(doc, openid, t, sinceSeq) {
     const G = games[doc.gameId] || {};
     const meta4 = G.meta || {};
     const me = doc.members.find((m) => !m.isBot && m.openid === openid) || null;
@@ -3789,6 +7884,13 @@ function createRoomEngine(deps) {
     if (doc.state && me && doc.status !== "waiting") {
       view = G.getPlayerView(doc.state, me.pid);
       if (doc.status === "playing") actions = G.getValidActions(doc.state, me.pid) || [];
+    }
+    const totalEvents = doc.state ? doc.events : [];
+    let events = totalEvents;
+    let delta = null;
+    if (doc.state && typeof sinceSeq === "number" && sinceSeq >= 0 && sinceSeq <= doc.seq) {
+      events = totalEvents.filter((e) => e && e.seq > sinceSeq);
+      delta = { eventsDelta: true, eventsBaseSeq: sinceSeq };
     }
     const members = doc.members.slice().sort((a, b) => a.seat - b.seat).map((m) => ({
       seat: m.seat,
@@ -3818,6 +7920,7 @@ function createRoomEngine(deps) {
       maxPlayers,
       stateVersion: doc.stateVersion,
       seq: doc.seq,
+      roomRev: doc.version,
       serverNow: t,
       startedAt: doc.startedAt,
       endedAt: doc.endedAt,
@@ -3826,7 +7929,8 @@ function createRoomEngine(deps) {
       ended: doc.status === "ended",
       rankings: doc.status === "ended" ? doc.rankings : null,
       view,
-      events: doc.state ? doc.events : [],
+      events,
+      ...delta || {},
       actions,
       configOptions: { ...meta4.configOptions || {} },
       chat: Array.isArray(doc.chat) ? doc.chat.slice(-30) : []
@@ -3911,7 +8015,7 @@ function createRoomEngine(deps) {
     return changed;
   }
   async function mutate(code, fn) {
-    for (let attempt = 0; attempt < 8; attempt++) {
+    for (let attempt = 0; attempt < 12; attempt++) {
       const doc = await store.getRoom(code);
       if (!doc) return { response: deny("ROOM_NOT_FOUND"), doc: null };
       const draft = clone(doc);
@@ -3924,8 +8028,10 @@ function createRoomEngine(deps) {
       if (!res.save) return { response: res.response, doc: draft };
       draft.version = doc.version + 1;
       draft.updatedAt = t;
+      if (res.response && res.response.room) res.response.room.roomRev = draft.version;
       const ok = await store.saveRoom(draft, doc.version);
       if (ok) return { response: res.response, doc: draft };
+      await new Promise((resolve) => setTimeout(resolve, 15 + Math.floor(random() * 30)));
     }
     return { response: deny("BUSY"), doc: null };
   }
@@ -3982,20 +8088,29 @@ function createRoomEngine(deps) {
     }
     return response;
   }
-  async function doSync(code, openid) {
+  async function doSync(code, openid, data) {
+    const sinceSeq = data && typeof data.sinceSeq === "number" ? data.sinceSeq : void 0;
+    const clientSig = data && typeof data.sig === "string" ? data.sig : "";
     const { response } = await mutate(code, (doc, t) => {
       const m = doc.members.find((x) => !x.isBot && x.openid === openid);
       if (!m) return { save: false, response: deny("NOT_IN_ROOM") };
       const before = m.lastSeenAt || 0;
       m.lastSeenAt = t;
-      let dirty = t - before > 3e3;
+      let dirty = t - before > PRESENCE_SAVE_MS;
       if (m.left) {
         m.left = false;
         dirty = true;
       }
       const ticked = tick(doc, t);
       if (ticked) dirty = true;
-      return { save: dirty, response: { ok: true, room: buildPublicRoom(doc, openid, t) } };
+      const room = buildPublicRoom(doc, openid, t, sinceSeq);
+      if (clientSig && clientSig === roomSig(room)) {
+        return {
+          save: dirty,
+          response: { ok: true, unchanged: true, serverNow: t, seq: doc.seq, stateVersion: doc.stateVersion }
+        };
+      }
+      return { save: dirty, response: { ok: true, room } };
     });
     return response;
   }
@@ -4227,15 +8342,17 @@ function createRoomEngine(deps) {
       }
       case "move": {
         if (!code0) return deny("BAD_CODE");
+        const moveSinceSeq = data && typeof data.sinceSeq === "number" ? data.sinceSeq : void 0;
         const { response } = await mutate(code0, (doc, t) => {
+          const pub = () => buildPublicRoom(doc, openid, t, moveSinceSeq);
           const m = doc.members.find((x) => !x.isBot && x.openid === openid);
           if (!m) return { save: false, response: deny("NOT_IN_ROOM") };
           const before = m.lastSeenAt || 0;
           m.lastSeenAt = t;
           if (m.left) m.left = false;
-          let dirty = t - before > 3e3;
-          if (doc.status === "ended") return { save: dirty, response: deny("GAME_OVER", { room: buildPublicRoom(doc, openid, t) }) };
-          if (doc.status !== "playing") return { save: dirty, response: deny("ROOM_NOT_STARTED", { room: buildPublicRoom(doc, openid, t) }) };
+          let dirty = t - before > PRESENCE_SAVE_MS;
+          if (doc.status === "ended") return { save: dirty, response: deny("GAME_OVER", { room: pub() }) };
+          if (doc.status !== "playing") return { save: dirty, response: deny("ROOM_NOT_STARTED", { room: pub() }) };
           const G = games[doc.gameId];
           if (!G) return { save: dirty, response: deny("UNKNOWN_GAME") };
           let pid = currentPid(G, doc);
@@ -4243,14 +8360,14 @@ function createRoomEngine(deps) {
             if (tick(doc, t)) dirty = true;
             pid = currentPid(G, doc);
             if (doc.status !== "playing") {
-              return { save: dirty, response: { ok: false, error: "GAME_OVER", room: buildPublicRoom(doc, openid, t) } };
+              return { save: dirty, response: { ok: false, error: "GAME_OVER", room: pub() } };
             }
             if (pid !== m.pid) {
-              return { save: dirty, response: deny("NOT_YOUR_TURN", { room: buildPublicRoom(doc, openid, t) }) };
+              return { save: dirty, response: deny("NOT_YOUR_TURN", { room: pub() }) };
             }
           }
           const action2 = data && data.gameAction !== void 0 ? data.gameAction : data && typeof data.action === "object" ? data.action : null;
-          if (!action2 || typeof action2 !== "object") return { save: dirty, response: deny("INVALID_ACTION", { room: buildPublicRoom(doc, openid, t) }) };
+          if (!action2 || typeof action2 !== "object") return { save: dirty, response: deny("INVALID_ACTION", { room: pub() }) };
           let res = null;
           try {
             res = G.applyAction(doc.state, m.pid, action2);
@@ -4259,7 +8376,7 @@ function createRoomEngine(deps) {
           }
           if (!res || !res.valid || !res.nextState) {
             const errCode = res && res.errorCode || "INVALID_ACTION";
-            return { save: dirty, response: deny(errCode, { room: buildPublicRoom(doc, openid, t) }) };
+            return { save: dirty, response: deny(errCode, { room: pub() }) };
           }
           recordResult(doc, G, res, t);
           if (doc.status === "playing") {
@@ -4267,13 +8384,13 @@ function createRoomEngine(deps) {
             doc.turnDeadline = t + timeoutMs(doc);
           }
           tick(doc, t);
-          return { save: true, response: { ok: true, room: buildPublicRoom(doc, openid, t) } };
+          return { save: true, response: { ok: true, room: pub() } };
         });
         return response;
       }
       case "sync": {
         if (!code0) return deny("BAD_CODE");
-        return doSync(code0, openid);
+        return doSync(code0, openid, data);
       }
       case "myRoom": {
         const code = await store.getUserRoom(openid);
@@ -4378,6 +8495,7 @@ function createMemoryStore(initial) {
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   OFFLINE_GRACE_MS,
+  PRESENCE_SAVE_MS,
   ROOM_GAME_PLUGINS,
   createMemoryStore,
   createRoomEngine,

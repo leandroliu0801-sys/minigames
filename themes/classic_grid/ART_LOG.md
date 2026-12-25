@@ -16,3 +16,9 @@
 
 - 新增 `preview/gems-cover.svg`（720×960，矢量）：墨线描边 + 羊皮纸 + 铜/黄铜/蜡封红 + 楷体标题「珍宝阁」，副标「收集宝石 · 购买宝石卡 · 赢得贵族青睐」；主体为三层陈列柜（矿脉 / 工坊 / 皇室）内的宝石切面（蓝琉璃、红玛瑙加冠、翡翠、白水晶、黑曜石、鎏金锭、原石水晶簇）。
 - `packs/gems_core.json` 顶层补 `brand: { tagline: "收集宝石、购买宝石卡、赢得贵族青睐", preview: { cover: "preview/gems-cover.svg" } }`；构建期由 `theme-pipeline` 物化为 `images/cover_classic_grid_gems_core.png`，替代原先回退到主题封面（《电力公司》封面）与主题 tagline 的行为。
+
+## gems_core 美术迭代：AI 卡面与贵族油画头像（2026-12-25）
+
+- 卡面：`assets/gems_core/cards/art/tier_{1..3}.res_{1..5}.jpg`（A 版）与 `tier_{1..3}.res_{1..5}.b.jpg`（B 版）共 30 张（192×336 q80，AI 生图，源图在 workspace `gems_gen/`）；`packs/gems_core.json` 的 `assets.cardArtByCard` 为 90 张卡逐卡指定 A/B 版，`cardArtByTier` / `cardArtByTierResource` 指向 A 版。
+- 贵族：`assets/gems_core/patrons/p-01..p-10.svg` 改为内嵌 216×216 q82 油画半身像（保留金色相框包装）；`default.svg` 仍为占位剪影。
+- `tools/gen-classic-gems.mjs` 已同步卡面映射，并对已内嵌 base64 头像的 `p-XX.svg` 跳过覆盖。

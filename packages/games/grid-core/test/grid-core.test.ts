@@ -1326,7 +1326,7 @@ describe('case 35-39: view, safety, bot, config, performance', () => {
   });
 
   it('case 38: config normalization falls back to defaults', () => {
-    expect(normalizeConfig(undefined)).toEqual({ mapId: 'usa', turnTimeoutSeconds: 120, twoPlayerVariant: 'classic', regionsMode: 'auto', regions: [] });
+    expect(normalizeConfig(undefined)).toEqual({ mapId: 'usa', turnTimeoutSeconds: 120, twoPlayerVariant: 'classic', regionsMode: 'auto', regions: [], difficulty: 'normal' });
     expect(normalizeConfig({ turnTimeoutSeconds: 60 })).toMatchObject({ turnTimeoutSeconds: 60 });
     expect(normalizeConfig({ turnTimeoutSeconds: 300 })).toMatchObject({ turnTimeoutSeconds: 300 });
     expect(normalizeConfig({ turnTimeoutSeconds: 180, mapId: 'germany', twoPlayerVariant: 'trust', regionsMode: 'manual' })).toEqual({
@@ -1335,7 +1335,12 @@ describe('case 35-39: view, safety, bot, config, performance', () => {
       twoPlayerVariant: 'classic',
       regionsMode: 'manual',
       regions: [],
+      difficulty: 'normal',
     });
+    expect(normalizeConfig({ difficulty: 'hard' }).difficulty).toBe('hard');
+    expect(normalizeConfig({ difficulty: 'easy' }).difficulty).toBe('easy');
+    expect(normalizeConfig({ difficulty: 'god' as never }).difficulty).toBe('normal');
+    expect(gridCorePlugin.meta.configOptions?.difficulty).toEqual(['easy', 'normal', 'hard']);
     expect(normalizeConfig({ turnTimeoutSeconds: 45 }).turnTimeoutSeconds).toBe(120);
     expect(normalizeConfig({ turnTimeoutSeconds: 30 }).turnTimeoutSeconds).toBe(120);
     expect(gridCorePlugin.meta).toMatchObject({
@@ -1445,3 +1450,55 @@ describe('manual region selection (config)', () => {
 
 // 避免未使用告警：类型占位
 export type _Unused = GridPlayerView | FuelId;
+
+describe('AI 难度三档（easy / normal / hard）', () => {
+  type Diff = 'easy' | 'normal' | 'hard';
+  const DIFFS: Diff[] = ['easy', 'normal', 'hard'];
+  function play2(seed: string, diffs: [Diff, Diff]) {
+    const roster = [
+      { id: 'p1', nickname: 'P1', seat: 0 },
+      { id: 'p2', nickname: 'P2', seat: 1 },
+    ];
+    let state = gridCorePlugin.setup({ players: roster, config: normalizeConfig({ difficulty: 'normal' }), rngSeed: seed });
+    for (let step = 0; step < 20000; step++) {
+      const end = gridCorePlugin.checkGameEnd(state);
+      if (end.ended) return end.rankings as Array<{ playerId: string; rank: number; score: number }>;
+      const pid = gridCorePlugin.getTurnInfo(state).activePlayerIds[0];
+      const idx = pid === 'p1' ? 0 : 1;
+      const proxy = { ...state, config: { ...state.config, difficulty: diffs[idx] } };
+      const a = gridCorePlugin.pickBotAction(proxy, pid);
+      const r = gridCorePlugin.applyAction(state, pid, a);
+      expect(r.valid, `${diffs[idx]} 档 ${pid} 在 ${state.phase} 返回了非法动作 ${JSON.stringify(a)}`).toBe(true);
+      state = r.nextState as typeof state;
+    }
+    throw new Error(`对局未结束：${diffs.join(' vs ')} / ${seed}`);
+  }
+  function avgScores(a: Diff, b: Diff): { a: number; b: number } {
+    let sa = 0;
+    let sb = 0;
+    let n = 0;
+    for (let i = 0; i < 24; i += 1) {
+      for (const swap of [false, true]) {
+        const diffs: [Diff, Diff] = swap ? [b, a] : [a, b];
+        const rk = play2(`ai-diff-${i}`, diffs);
+        const aId = diffs[0] === a ? 'p1' : 'p2';
+        const bId = aId === 'p1' ? 'p2' : 'p1';
+        sa += rk.find((r) => r.playerId === aId)!.score;
+        sb += rk.find((r) => r.playerId === bId)!.score;
+        n += 1;
+      }
+    }
+    return { a: sa / n, b: sb / n };
+  }
+  it('meta 提供三档难度选项，任意非法难度回落 normal', () => {
+    expect(gridCorePlugin.meta.configOptions?.difficulty).toEqual(DIFFS);
+    expect(gridCorePlugin.normalizeConfig!({ difficulty: 'hard' }).difficulty).toBe('hard');
+    expect(gridCorePlugin.normalizeConfig!({ difficulty: 'whatever' }).difficulty).toBe('normal');
+  });
+  it('三档都能合法托管打完 2 人局，平均得分 normal > easy、hard > normal', () => {
+    const ne = avgScores('normal', 'easy');
+    expect(ne.a).toBeGreaterThan(ne.b);
+    const hn = avgScores('hard', 'normal');
+    expect(hn.a).toBeGreaterThan(hn.b);
+  });
+});

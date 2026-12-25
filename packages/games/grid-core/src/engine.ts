@@ -35,6 +35,7 @@ import {
 import type {
   AuctionState,
   CityId,
+  Difficulty,
   FuelId,
   GridAction,
   GridBuildHint,
@@ -51,12 +52,16 @@ import type {
   Step,
 } from './types';
 
+export const VALID_DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard'];
+export const DEFAULT_DIFFICULTY: Difficulty = 'normal';
+
 export const DEFAULT_CONFIG: GridConfig = {
   mapId: 'usa',
   turnTimeoutSeconds: 120,
   twoPlayerVariant: 'classic',
   regionsMode: 'auto',
   regions: [],
+  difficulty: DEFAULT_DIFFICULTY,
 };
 
 const VALID_TIMEOUTS = [60, 120, 180, 300];
@@ -74,12 +79,14 @@ export function normalizeConfig(raw: unknown): GridConfig {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const tt = Number(r.turnTimeoutSeconds);
   const manual = r.regionsMode === 'manual';
+  const df = String(r.difficulty ?? '');
   return {
     mapId: 'usa',
     turnTimeoutSeconds: VALID_TIMEOUTS.includes(tt) ? (tt as GridConfig['turnTimeoutSeconds']) : DEFAULT_CONFIG.turnTimeoutSeconds,
     twoPlayerVariant: 'classic',
     regionsMode: manual ? 'manual' : 'auto',
     regions: manual ? normalizeRegions(r.regions) : [],
+    difficulty: (VALID_DIFFICULTIES as string[]).includes(df) ? (df as Difficulty) : DEFAULT_CONFIG.difficulty,
   };
 }
 
@@ -1373,7 +1380,7 @@ function plantValue(p: GridPlayerState, num: number): number {
   );
 }
 
-function pickBotAction(state: GridState, playerId: string): GridAction {
+function pickBotActionEasy(state: GridState, playerId: string): GridAction {
   const p = getPlayer(state, playerId);
   const v = variantOf(state);
 
@@ -1477,6 +1484,204 @@ function pickBotAction(state: GridState, playerId: string): GridAction {
   return { type: 'AUCTION_PASS' };
 }
 
+/* ---------------------------------------------------------------------------
+ * 中等 / 困难档 AI：按「电厂价值 = 容量 + 环保/混合溢价 − 燃料成本」估值出价与建厂，
+ * 只为本回合真正要发电的电厂备燃料，并在低价时囤 1–2 枚；困难档更保守地留现金、
+ * 更积极地冲刺终局城市数。easy 档保持原策略不变。
+ * ------------------------------------------------------------------------- */
+
+function plantWorthSmart(state: GridState, p: GridPlayerState, num: number, level: number): number {
+  const d = PLANT_BY_NUMBER[num];
+  if (!d) return 0;
+  const cities = cityCount(state, p.id);
+  const totalCap = p.plants.reduce((s, n) => s + (PLANT_BY_NUMBER[n]?.capacity ?? 0), 0);
+  let worth = d.capacity * 3.2;
+  if (d.kind === 'eco') worth += 3.0;
+  else if (d.kind === 'hybrid') worth += 1.5;
+  else worth -= d.fuelCost * 0.5;
+  if (d.capacity > totalCap) worth += 1.6;
+  if (cities > 0 && totalCap >= cities + 2) worth -= 1.2;
+  if (state.step === 3 && d.kind === 'eco') worth += 1.0;
+  if (level >= 3) {
+    const px = d.kind === 'eco' ? 0 : d.kind === 'hybrid' ? 1 : state.fuelMarket[d.kind] > 0 ? unitPrice(d.kind, state.fuelMarket[d.kind]) : 8;
+    worth -= px * 0.25 * d.fuelCost;
+  }
+  return worth;
+}
+
+function smartBidCeiling(state: GridState, p: GridPlayerState, num: number, level: number): number {
+  const worth = plantWorthSmart(state, p, num, level);
+  const reserve = p.plants.length === 0 ? 1 : level >= 3 ? 10 : 8;
+  const moneyCap = Math.max(0, p.money - reserve);
+  const worthCap = Math.floor(worth * (level >= 3 ? 1.75 : 1.9));
+  return Math.min(moneyCap, worthCap);
+}
+
+function openNeighborCount(state: GridState, cityId: CityId): number {
+  let n = 0;
+  for (const l of ALL_LINKS) {
+    const other = l.a === cityId ? l.b : l.b === cityId ? l.a : null;
+    if (!other) continue;
+    const houses = state.cities[other]?.houses ?? [];
+    if (!houses.length) n += 1;
+  }
+  return n;
+}
+
+function pickBotAction(state: GridState, playerId: string): GridAction {
+  const difficulty: Difficulty = state.config?.difficulty ?? DEFAULT_DIFFICULTY;
+  if (difficulty === 'easy') return pickBotActionEasy(state, playerId);
+  const level = difficulty === 'hard' ? 3 : 2;
+  const p = getPlayer(state, playerId);
+  const v = variantOf(state);
+  const cities = cityCount(state, playerId);
+
+  if (state.phase === 'AUCTION') {
+    const a = state.phase2.auction;
+    if (a) {
+      const limit = smartBidCeiling(state, p, a.plantNumber, level);
+      if (a.highestBidder === p.id) return { type: 'BID_PASS' };
+      const next = a.highestBid + 1;
+      if (next <= limit && next <= p.money) return { type: 'BID', amount: next };
+      return { type: 'BID_PASS' };
+    }
+    const reserve = p.plants.length === 0 ? 1 : level >= 3 ? 10 : 8;
+    const scored = currentMarket(state)
+      .filter((num) => num <= p.money - reserve)
+      .map((num) => ({ num, score: plantWorthSmart(state, p, num, level) - num * 0.35 }))
+      .sort((x, y) => y.score - x.score || x.num - y.num);
+    if (state.round === 1) {
+      if (!scored.length) {
+        const fallback = currentMarket(state)
+          .filter((num) => num <= p.money)
+          .sort((x, y) => plantWorthSmart(state, p, y, level) - plantWorthSmart(state, p, x, level) || x - y);
+        if (!fallback.length) return { type: 'AUCTION_PASS' };
+        return { type: 'NOMINATE', plantNumber: fallback[0], bid: fallback[0] };
+      }
+      return { type: 'NOMINATE', plantNumber: scored[0].num, bid: scored[0].num };
+    }
+    const best = scored[0];
+    if (best && best.score >= 2.2 && (p.plants.length < v.maxPlants || best.score >= 4.5)) {
+      return { type: 'NOMINATE', plantNumber: best.num, bid: best.num };
+    }
+    return { type: 'AUCTION_PASS' };
+  }
+
+  if (state.phase === 'AUCTION_DISCARD') {
+    const pending = state.pendingDiscardPlant;
+    if (!pending) return { type: 'END_BUILD' };
+    const existing = p.plants
+      .filter((num) => num !== pending.newPlantNumber)
+      .sort(
+        (x, y) =>
+          plantWorthSmart(state, p, x, level) - plantWorthSmart(state, p, y, level) ||
+          (PLANT_BY_NUMBER[x]?.capacity ?? 0) - (PLANT_BY_NUMBER[y]?.capacity ?? 0) ||
+          x - y,
+      );
+    return { type: 'DISCARD_PLANT', plantNumber: existing[0] ?? pending.newPlantNumber };
+  }
+
+  if (state.phase === 'DISCARD_FUEL') {
+    return { type: 'DISCARD_FUEL', fuel: minimalFuelDiscard(p.plants, p.fuel) };
+  }
+
+  if (state.phase === 'BUY_FUEL') {
+    // 只给本回合打算发电的电厂备燃料：按容量从大到小凑够 cities 座城市所需产能
+    const sorted = p.plants
+      .slice()
+      .sort((x, y) => (PLANT_BY_NUMBER[y]?.capacity ?? 0) - (PLANT_BY_NUMBER[x]?.capacity ?? 0));
+    const need = emptyFuel();
+    let capSum = 0;
+    for (const num of sorted) {
+      const d = PLANT_BY_NUMBER[num];
+      if (!d) continue;
+      if (cities > 0 && capSum >= cities) break;
+      capSum += d.capacity;
+      if (d.kind === 'eco') continue;
+      if (d.kind === 'hybrid') {
+        const coalCheaper =
+          state.fuelMarket.fuel_1 > 0 &&
+          (state.fuelMarket.fuel_2 <= 0 ||
+            unitPrice('fuel_1', state.fuelMarket.fuel_1) <= unitPrice('fuel_2', state.fuelMarket.fuel_2));
+        need[coalCheaper ? 'fuel_1' : 'fuel_2'] += d.fuelCost;
+      } else {
+        need[d.kind] += d.fuelCost;
+      }
+    }
+    const reserve = cities >= 1 && cities < v.endCities ? 10 : 0;
+    // 按当前单价从便宜到贵买「必需的量」
+    const units: Array<{ f: FuelId; price: number }> = [];
+    for (const f of FUEL_IDS) {
+      const missing = need[f] - p.fuel[f];
+      for (let i = 0; i < Math.min(missing, state.fuelMarket[f]); i += 1) {
+        units.push({ f, price: unitPrice(f, state.fuelMarket[f] - i) });
+      }
+    }
+    units.sort((a, b) => a.price - b.price);
+    const fuelNow: Record<FuelId, number> = { ...p.fuel };
+    const bought: Record<FuelId, number> = { fuel_1: 0, fuel_2: 0, fuel_3: 0, fuel_4: 0 };
+    let money = p.money - reserve;
+    for (const u of units) {
+      if (u.price > money) continue;
+      const nf: Record<FuelId, number> = { ...fuelNow, [u.f]: fuelNow[u.f] + 1 };
+      if (!isStorageFeasible(p.plants, nf)) continue;
+      fuelNow[u.f] += 1;
+      money -= u.price;
+      bought[u.f] += 1;
+    }
+    for (const f of FUEL_IDS) {
+      if (bought[f] > 0) return { type: 'BUY_FUEL', fuel: f, count: bought[f] };
+    }
+    // 必需量已备齐：低价时顺手囤 1–2 枚留给下回合
+    const extraCap = level >= 3 ? 2 : 1;
+    const cheapMax = level >= 3 ? 6 : 5;
+    const keepMoney = Math.max(reserve, 15);
+    const order = FUEL_IDS.filter((f) => state.fuelMarket[f] > 0).sort(
+      (x, y) => unitPrice(x, state.fuelMarket[x]) - unitPrice(y, state.fuelMarket[y]),
+    );
+    for (const f of order) {
+      if (unitPrice(f, state.fuelMarket[f]) > cheapMax) continue;
+      let count = 0;
+      let nf: Record<FuelId, number> = { ...p.fuel };
+      let cost = 0;
+      while (count < extraCap && count < state.fuelMarket[f]) {
+        const px = unitPrice(f, state.fuelMarket[f] - count);
+        const attempt: Record<FuelId, number> = { ...nf, [f]: nf[f] + 1 };
+        if (cost + px > p.money - keepMoney) break;
+        if (!isStorageFeasible(p.plants, attempt)) break;
+        nf = attempt;
+        cost += px;
+        count += 1;
+      }
+      if (count > 0) return { type: 'BUY_FUEL', fuel: f, count };
+    }
+    return { type: 'END_BUY' };
+  }
+
+  if (state.phase === 'BUILD') {
+    const scoredQuotes = ALL_CITIES.map((c) => ({ cityId: c.id, q: buildQuoteFor(state, playerId, c.id) }))
+      .filter((x): x is { cityId: CityId; q: GridBuildHint } => !!x.q && x.q.affordable)
+      .map((x) => ({
+        ...x,
+        sortKey: level >= 3 ? x.q.total - 0.6 * openNeighborCount(state, x.cityId) : x.q.total,
+      }))
+      .sort((a, b) => a.sortKey - b.sortKey || a.q.total - b.q.total || a.cityId.localeCompare(b.cityId));
+    if (!scoredQuotes.length) return { type: 'END_BUILD' };
+    const pick = scoredQuotes[0];
+    const nextCount = cities + 1;
+    const endgamePush = nextCount >= v.endCities || (level >= 3 && nextCount >= v.endCities - 1);
+    const keep = level >= 3 ? 8 : 6;
+    if (!endgamePush && cities >= 2 && p.money - pick.q.total < keep) return { type: 'END_BUILD' };
+    return { type: 'BUILD_CITY', cityId: pick.cityId };
+  }
+
+  if (state.phase === 'BUREAUCRACY') {
+    return { type: 'POWER_PLANTS', plan: maxPowerable(p.plants, p.fuel).plan };
+  }
+
+  return { type: 'AUCTION_PASS' };
+}
+
 function checkGameEnd(state: GridState): GameEndResult {
   if (state.phase !== 'GAME_OVER') return { ended: false };
   return { ended: true, rankings: state.rankings ?? computeRankings(state) };
@@ -1490,6 +1695,7 @@ const meta: GameMeta & { defaultConfig: GridConfig } = {
   defaultConfig: { ...DEFAULT_CONFIG },
   configOptions: {
     turnTimeoutSeconds: VALID_TIMEOUTS,
+    difficulty: VALID_DIFFICULTIES,
     regionSelection: {
       optionKey: 'regions',
       modeKey: 'regionsMode',

@@ -12,6 +12,7 @@ import {
   type RoomDoc,
   type RoomStore,
 } from '../../apps/minigame/src/online/room-core.ts';
+import { mergeIncomingRoom, roomSig } from '../../apps/minigame/src/online/room-sync.ts';
 
 const PROFILES: Record<string, { nickname: string; avatar: string }> = {
   openidA: { nickname: '小刘', avatar: 'cat' },
@@ -586,8 +587,8 @@ describe('S7 联机文案与错误码映射', () => {
   it('两主题 S7 新增 40 条 game.remote.* 文案齐全、互不相同、插值正确', () => {
     const cat = new GemsTheme('cat_patisserie');
     const cls = new GemsTheme('classic_grid');
-    expect(Object.keys(cat.data.ui).length).toBe(178);
-    expect(Object.keys(cls.data.ui).length).toBe(178);
+    expect(Object.keys(cat.data.ui).length).toBe(187);
+    expect(Object.keys(cls.data.ui).length).toBe(187);
     expect(Object.keys(cat.data.ui).sort()).toEqual(Object.keys(cls.data.ui).sort());
     const remoteErrKeys = Object.keys(ROOM_ERROR_KEYS).map((c) => c).filter((c) => c.startsWith('ROOM') || c === 'BAD_CODE');
     // 所有映射目标 key 在两主题都存在
@@ -747,5 +748,249 @@ describe('S7 OnlineGemsSession（客户端联机会话）', () => {
     expect(s.isSelfTurn()).toBe(false);
     expect(s.hasView).toBe(false);
     expect(s.validActions()).toEqual([]);
+  });
+});
+
+describe('S7 联机同步优化（轻量签名 / 事件增量 / 心跳节流 / 提交对账）', () => {
+  /** 两真人（A 房主、B 加入并准备）开一局 gems_core，返回环境与房号 */
+  async function startGems() {
+    const env = makeEnv();
+    const c = await env.call('openidA', 'createRoom', { gameId: 'gems_core' });
+    const code = c.room.code;
+    const j = await env.call('openidB', 'joinRoom', { code });
+    expect(j.ok).toBe(true);
+    await env.call('openidB', 'readyRoom', { code });
+    const s = await env.call('openidA', 'startRoom', { code });
+    expect(s.ok).toBe(true);
+    return { env, code };
+  }
+
+  it('sync 带本地签名且界面无变化时只回极小的 unchanged 包（不回 room / view / events / chat）', async () => {
+    const { env, code } = await startGems();
+    const r1 = await env.call('openidA', 'sync', { code });
+    expect(r1.ok).toBe(true);
+    const sig = roomSig(r1.room);
+    expect(sig).toBeTruthy();
+    expect(sig).toBe(roomSig(r1.room));
+    env.advance(2000);
+    const r2 = await env.call('openidA', 'sync', { code, sig, sinceSeq: r1.room.seq });
+    expect(r2).toEqual({ ok: true, unchanged: true, serverNow: env.now(), seq: r1.room.seq, stateVersion: r1.room.stateVersion });
+    expect(r2.room).toBeUndefined();
+    // 对局有推进（当前行动者走一步）→ 签名不一致，正常回 room（只含增量事件）
+    const d0 = await env.doc(code);
+    const pid0 = gemsCorePlugin.getTurnInfo(d0.state as GemsState).activePlayerIds[0];
+    const who0 = pid0 === 'p1' ? 'openidA' : 'openidB';
+    const act0 = gemsCorePlugin.pickBotAction(d0.state as GemsState, pid0) as GemsAction;
+    expect((await env.call(who0, 'move', { code, action: act0 })).ok).toBe(true);
+    env.advance(1000);
+    const r3 = await env.call('openidA', 'sync', { code, sig, sinceSeq: r1.room.seq });
+    expect(r3.ok).toBe(true);
+    expect(r3.room).toBeTruthy();
+    expect(roomSig(r3.room)).not.toBe(sig);
+  });
+
+  it('move / sync 支持事件增量（eventsDelta + eventsBaseSeq），客户端合并后与全量历史一致', async () => {
+    const { env, code } = await startGems();
+    const r1 = await env.call('openidA', 'sync', { code, sinceSeq: 0 });
+    expect(r1.room.eventsDelta).toBe(true);
+    expect(r1.room.eventsBaseSeq).toBe(0);
+    // 当前行动者走一步（带 sinceSeq）
+    const doc = await env.doc(code);
+    const pid = gemsCorePlugin.getTurnInfo(doc.state as GemsState).activePlayerIds[0];
+    const who = pid === 'p1' ? 'openidA' : 'openidB';
+    const action = gemsCorePlugin.pickBotAction(doc.state as GemsState, pid) as GemsAction;
+    const mv = await env.call(who, 'move', { code, action, sinceSeq: r1.room.seq });
+    expect(mv.ok).toBe(true);
+    expect(mv.room.eventsDelta).toBe(true);
+    expect(mv.room.eventsBaseSeq).toBe(r1.room.seq);
+    expect(mv.room.events.length).toBeGreaterThan(0);
+    expect(mv.room.events.every((e: any) => e.seq > r1.room.seq)).toBe(true);
+    // 增量合并后与全量下发完全一致
+    const merged = mergeIncomingRoom(r1.room, mv.room);
+    expect(merged.eventsDelta).toBe(false);
+    const full = (await env.call(who, 'sync', { code })).room;
+    expect(full.eventsDelta).toBeUndefined();
+    expect(merged.events).toEqual(full.events);
+    // 旧调用方式（不传 sinceSeq）仍回完整历史（首次进入 / 旧客户端兼容）
+    expect(full.events.length).toBe(mv.room.events.length + r1.room.events.length);
+  });
+
+  it('心跳落库节流：4 秒内的 sync 不反复写库，超过 4 秒才落一次 lastSeenAt', async () => {
+    const { env, code } = await startGems();
+    const v0 = (await env.doc(code)).version;
+    env.advance(2000);
+    const a = await env.call('openidA', 'sync', { code });
+    expect(a.ok).toBe(true);
+    expect((await env.doc(code)).version).toBe(v0);
+    env.advance(4000); // 距上次落库 6 秒 > 4 秒 → 落库
+    await env.call('openidA', 'sync', { code });
+    expect((await env.doc(code)).version).toBe(v0 + 1);
+  });
+
+  it('mergeIncomingRoom：增量事件按 seq 去重排序合并；非增量快照原样返回', () => {
+    const prev = { events: [{ seq: 1 }, { seq: 2 }, { seq: 3 }], seq: 3 };
+    const delta = { eventsDelta: true, eventsBaseSeq: 3, events: [{ seq: 4 }, { seq: 3 }], seq: 4 };
+    const merged = mergeIncomingRoom(prev, delta);
+    expect(merged.events.map((e: any) => e.seq)).toEqual([1, 2, 3, 4]);
+    expect(merged.eventsDelta).toBe(false);
+    expect(merged.eventsBaseSeq).toBe(0);
+    const full = { events: [{ seq: 1 }], seq: 1 };
+    expect(mergeIncomingRoom(prev, full)).toBe(full);
+    // 增量基准早于本地最新事件（并发响应乱序）：保留基准前旧事件 + 去重合并增量
+    const gap = { eventsDelta: true, eventsBaseSeq: 1, events: [{ seq: 2 }, { seq: 3 }, { seq: 4 }], seq: 4 };
+    expect(mergeIncomingRoom(prev, gap).events.map((e: any) => e.seq)).toEqual([1, 2, 3, 4]);
+  });
+
+  function sessionRoom(over: any = {}) {
+    const now = Date.now();
+    return {
+      code: '123456', gameId: 'gems_core', status: 'playing',
+      config: { targetPoints: 15, turnTimeoutSeconds: 120 },
+      members: [
+        { pid: 'p1', nickname: '小刘', avatar: 'cat', seat: 0, isBot: false, isHost: true, ready: true, isSelf: true, online: true },
+        { pid: 'p2', nickname: '阿珍', avatar: 'fox', seat: 1, isBot: false, isHost: false, ready: true, isSelf: false, online: true },
+      ],
+      selfPid: 'p1', isHost: true, canStart: false, minPlayers: 2, maxPlayers: 4,
+      stateVersion: 3, seq: 5, serverNow: now, startedAt: now - 5000, endedAt: 0,
+      turnStartedAt: now - 1000, turnDeadline: now + 119000,
+      ended: false, rankings: null,
+      view: {
+        viewerId: 'p1', phase: 'TURN', config: { targetPoints: 15, turnTimeoutSeconds: 120 },
+        players: [
+          { id: 'p1', nickname: '小刘', avatar: 'cat' },
+          { id: 'p2', nickname: '阿珍', avatar: 'fox' },
+        ],
+        currentSeat: 0, round: 1, tiers: [], bank: {}, decks: {}, patrons: [], events: [], self: {}, opponents: [],
+      },
+      events: [{ seq: 5, id: 'e5', createdAt: now, event: { type: 'X' } }],
+      actions: [{ type: 'TAKE_THREE', resources: [] }],
+      configOptions: {},
+      ...over,
+    };
+  }
+
+  const flush = () => new Promise<void>((r) => setTimeout(r, 0));
+
+  it('OnlineSession：move 超时后自动对账，确认未生效才重发；重发成功不弹错误', async () => {
+    const base = sessionRoom();
+    const moved = sessionRoom({ stateVersion: 4, seq: 6, eventsDelta: true, eventsBaseSeq: 5, events: [{ seq: 6, id: 'e6', createdAt: Date.now(), event: { type: 'Y' } }] });
+    const calls: string[] = [];
+    let moveCount = 0;
+    let updates = 0;
+    const errors: string[] = [];
+    const s = new OnlineGemsSession({
+      code: '123456', selfName: '我', botNames: [], room: base,
+      call: async (action: string) => {
+        calls.push(action);
+        if (action === 'move') {
+          moveCount += 1;
+          return moveCount === 1 ? null : { ok: true, room: moved };
+        }
+        if (action === 'sync') return { ok: true, unchanged: true };
+        return null;
+      },
+      onUpdate: () => { updates += 1; },
+      onError: (c: string) => { errors.push(c); },
+    });
+    const r = s.submit({ type: 'TAKE_THREE', resources: [] } as any);
+    expect(r.ok).toBe(true);
+    expect(s.busy).toBe(true);
+    await flush();
+    await flush();
+    expect(calls).toEqual(['move', 'sync', 'move']);
+    expect(errors).toEqual([]);
+    expect(updates).toBe(1);
+    expect(s.busy).toBe(false);
+    // 增量事件合并进会话本地历史
+    expect(s.events.map((e: any) => e.seq)).toEqual([5, 6]);
+    expect(s.stateVersion).toBe(4);
+  });
+
+  it('OnlineSession：move 超时后对账发现状态已推进（动作已生效）→ 不重发、不报错，直接刷新', async () => {
+    const base = sessionRoom();
+    const advanced = sessionRoom({ stateVersion: 4, seq: 6, turnDeadline: Date.now() + 60000 });
+    const calls: string[] = [];
+    let updates = 0;
+    const errors: string[] = [];
+    const s = new OnlineGemsSession({
+      code: '123456', selfName: '我', botNames: [], room: base,
+      call: async (action: string) => {
+        calls.push(action);
+        if (action === 'move') return null; // 回包丢了，但服务端已生效
+        if (action === 'sync') return { ok: true, room: advanced };
+        return null;
+      },
+      onUpdate: () => { updates += 1; },
+      onError: (c: string) => { errors.push(c); },
+    });
+    s.submit({ type: 'TAKE_THREE', resources: [] } as any);
+    await flush();
+    await flush();
+    expect(calls).toEqual(['move', 'sync']);
+    expect(errors).toEqual([]);
+    expect(updates).toBe(1);
+    expect(s.busy).toBe(false);
+    expect(s.stateVersion).toBe(4);
+  });
+
+  it('OnlineSession：BUSY（服务端明确未落库）自动重试一次；对账确认没变化且仍轮到自己才重发', async () => {
+    const base = sessionRoom();
+    const moved = sessionRoom({ stateVersion: 4, seq: 6 });
+    let moveCount = 0;
+    let errors = 0;
+    const s = new OnlineGemsSession({
+      code: '123456', selfName: '我', botNames: [], room: base,
+      call: async (action: string) => {
+        if (action === 'move') {
+          moveCount += 1;
+          return moveCount === 1 ? { ok: false, error: 'BUSY' } : { ok: true, room: moved };
+        }
+        return null;
+      },
+      onUpdate: () => {},
+      onError: () => { errors += 1; },
+    });
+    s.submit({ type: 'TAKE_THREE', resources: [] } as any);
+    await flush();
+    await flush();
+    expect(moveCount).toBe(2);
+    expect(errors).toBe(0);
+    expect(s.busy).toBe(false);
+  });
+
+  it('房间修订号 roomRev：改房间配置 / 拉取房间都会递增，供客户端丢弃乱序到达的旧快照', async () => {
+    const env = makeEnv();
+    const c = await env.call('openidA', 'createRoom', { gameId: 'gems_core' });
+    const code = c.room.code;
+    expect(typeof c.room.roomRev).toBe('number');
+    const rev0 = c.room.roomRev;
+    const u = await env.call('openidA', 'updateRoomConfig', { code, config: { difficulty: 'hard' } });
+    expect(u.ok).toBe(true);
+    expect(u.room.config.difficulty).toBe('hard');
+    expect(u.room.roomRev).toBeGreaterThan(rev0);
+    const u2 = await env.call('openidA', 'updateRoomConfig', { code, config: { turnTimeoutSeconds: 300 } });
+    expect(u2.ok).toBe(true);
+    expect(u2.room.roomRev).toBeGreaterThan(u.room.roomRev);
+    expect(u2.room.config.turnTimeoutSeconds).toBe(300);
+    expect(u2.room.config.difficulty).toBe('hard');
+    const sync = await env.call('openidA', 'sync', { code });
+    expect(sync.ok).toBe(true);
+    expect(sync.room.roomRev).toBeGreaterThanOrEqual(u2.room.roomRev);
+  });
+
+  it('OnlineSession：网络彻底断开（move 与对账 sync 都失败）才提示网络错误并释放锁', async () => {
+    const base = sessionRoom();
+    const errors: string[] = [];
+    const s = new OnlineGemsSession({
+      code: '123456', selfName: '我', botNames: [], room: base,
+      call: async () => null,
+      onUpdate: () => {},
+      onError: (c: string) => { errors.push(c); },
+    });
+    s.submit({ type: 'TAKE_THREE', resources: [] } as any);
+    await flush();
+    await flush();
+    expect(errors).toEqual(['NETWORK']);
+    expect(s.busy).toBe(false);
   });
 });

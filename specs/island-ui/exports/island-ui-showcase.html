@@ -1,0 +1,94 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>island-ui · 波多黎各主页四页签设计稿总览</title>
+<style>
+body{margin:0;background:#f7f2e8;color:#3e2e22;font-family:"PingFang SC","Hiragino Sans GB",sans-serif}
+.wrap{max-width:1620px;margin:0 auto;padding:34px 28px 60px}
+h1{font-size:30px;margin:0 0 8px;letter-spacing:.5px}
+.lead{color:#7a6656;font-size:14px;line-height:1.7;margin:0 0 26px}
+.theme{margin:30px 0 10px;padding:22px 24px 26px;border-radius:20px;background:#fffdf9;box-shadow:0 10px 30px rgba(120,90,60,.10)}
+.theme.classic{background:#fbf3df}
+.thead{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 18px;margin-bottom:16px}
+.tn{font-size:24px;font-weight:800}
+.te{font-size:13px;color:#9c8878;letter-spacing:.5px}
+.tvibe{flex-basis:100%;margin:0;font-size:13px;color:#7a6656;line-height:1.65}
+.swatches{flex-basis:100%;display:flex;gap:10px;flex-wrap:wrap}
+.sw{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#8a7565;background:#f5ecdd;padding:3px 8px 3px 4px;border-radius:999px}
+.sw i{width:14px;height:14px;border-radius:50%;display:inline-block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.shots{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.s2head{margin:26px 0 12px;font-size:15px;color:#96603e}
+.shots.s2{grid-template-columns:repeat(4,1fr)}
+.shot{margin:0;background:#fff;border-radius:14px;padding:10px 10px 12px;box-shadow:0 4px 14px rgba(120,90,60,.10)}
+.shot img{width:100%;height:auto;border-radius:10px;display:block}
+.shot figcaption{padding:10px 4px 0;display:flex;flex-direction:column;gap:5px}
+.shot b{font-size:14px}
+.shot span{font-size:12px;color:#7a6656;line-height:1.6}
+</style></head><body><div class="wrap">
+<h1>波多黎各（island-core）· 主页四页签 UI 设计稿</h1>
+<p class="lead">同一局面（第 3 圈 · 选角阶段 · 4 人）下四个页签：玩家 / 庄园 / 店铺 / 甜品（经典主题对应 玩家 / 岛屿 / 城市 / 货物）。插图全部来自 92 张美术包（4 页签 + 1 吉祥物 + 23 建筑 + 7 角色 + 6 田块 + 5 货物，每主题 46 张）；布局骨架两主题完全一致，只换材质、配色、字体与插图。</p>
+
+      <section class="theme cat" id="cat">
+        <header class="thead">
+          <div class="tname"><span class="tn">喵喵庄园</span><span class="te">CAT PATISSERIE · 奶油草莓茶会 / 圆体贴纸</span></div>
+          <p class="tvibe">奶油糖霜底 + 粉色果冻按钮 + 贴纸白描边；页签与插画用同一套水彩猫咪贴纸，角色卡是圆形肖像、货品是布丁罐与糖袋。</p>
+          <div class="swatches"><span class="sw"><i style="background:#FFF4E8"></i>#FFF4E8</span><span class="sw"><i style="background:#FF8FA3"></i>#FF8FA3</span><span class="sw"><i style="background:#FFC857"></i>#FFC857</span><span class="sw"><i style="background:#FFFDF9"></i>#FFFDF9</span><span class="sw"><i style="background:#5B4636"></i>#5B4636</span></div>
+        </header>
+        <div class="shots">
+        <figure class="shot">
+          <img src="../assets/pages/island-players-cat.png" width="750" height="1624" alt="喵喵庄园 · 玩家页签" loading="lazy">
+          <figcaption><b>玩家页签</b><span>7 张职业卡（带职业能力说明与卡上金币）+ 同桌 4 人卡片；内容超出可上下滑动，下滑看到同桌卡片与提示。</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="../assets/pages/island-island-cat.png" width="750" height="1624" alt="喵喵庄园 · 庄园页签" loading="lazy">
+          <figcaption><b>庄园页签</b><span>上半屏 12 格水彩农田（有帮工的田才带帮工徽章），下半屏 12 格小镇（大型铺占 2 格）；海洋暖色场景垫底，一屏放得下。</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="../assets/pages/island-city-cat.png" width="750" height="1624" alt="喵喵庄园 · 店铺页签" loading="lazy">
+          <figcaption><b>店铺页签</b><span>23 种店铺库存卡（4 列 6 行不滚动）：左侧色条区分生产/小公共/大公共，右上「已拥有」粉标、售罄置灰、余量 ×N；第 24 格为我的小镇入口。</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="../assets/pages/island-goods-cat.png" width="750" height="1624" alt="喵喵庄园 · 甜品页签" loading="lazy">
+          <figcaption><b>甜品页签</b><span>公共储备 → 我的甜品 → 甜品橱窗大图（3/4，4 格）→ 三艘货船大图（每艘一行、船身内按载量放货格）→ 今日行情表；整页可上下滑动。</span></figcaption>
+        </figure></div><h3 class="s2head">↕ 下滑后（页签内容超出时可上下滑动）</h3><div class="shots s2">
+        <figure class="shot">
+          <img src="../assets/pages/island-players-cat-s2.png" width="750" height="1624" alt="喵喵庄园 · 玩家页签 · 下滑后" loading="lazy">
+          <figcaption><b>玩家页签 · 下滑后 ↕</b><span>7 张职业卡（带职业能力说明与卡上金币）+ 同桌 4 人卡片；内容超出可上下滑动，下滑看到同桌卡片与提示。</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="../assets/pages/island-goods-cat-s2.png" width="750" height="1624" alt="喵喵庄园 · 甜品页签 · 下滑后" loading="lazy">
+          <figcaption><b>甜品页签 · 下滑后 ↕</b><span>公共储备 → 我的甜品 → 甜品橱窗大图（3/4，4 格）→ 三艘货船大图（每艘一行、船身内按载量放货格）→ 今日行情表；整页可上下滑动。</span></figcaption>
+        </figure></div>
+      </section>
+
+      <section class="theme classic" id="classic">
+        <header class="thead">
+          <div class="tname"><span class="tn">新大陆总督</span><span class="te">CLASSIC GRID · 羊皮纸铜版画 / 深青书框</span></div>
+          <p class="tvibe">旧羊皮纸 + 深青书框 + 砖红蜡封按钮 + 宋体标题；角色卡是铜版画肖像章、建筑与岛屿是 19 世纪博物志手绘。</p>
+          <div class="swatches"><span class="sw"><i style="background:#f1e3c4"></i>#f1e3c4</span><span class="sw"><i style="background:#a93c2c"></i>#a93c2c</span><span class="sw"><i style="background:#b06a33"></i>#b06a33</span><span class="sw"><i style="background:#fbf3df"></i>#fbf3df</span><span class="sw"><i style="background:#33261a"></i>#33261a</span></div>
+        </header>
+        <div class="shots">
+        <figure class="shot">
+          <img src="../assets/pages/island-players-classic.png" width="750" height="1624" alt="新大陆总督 · 玩家页签" loading="lazy">
+          <figcaption><b>玩家页签</b><span>7 张职业卡（带职业能力说明与卡上金币）+ 同桌 4 人卡片；内容超出可上下滑动，下滑看到同桌卡片与提示。</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="../assets/pages/island-island-classic.png" width="750" height="1624" alt="新大陆总督 · 庄园页签" loading="lazy">
+          <figcaption><b>庄园页签</b><span>上半屏 12 格水彩农田（有帮工的田才带帮工徽章），下半屏 12 格小镇（大型铺占 2 格）；海洋暖色场景垫底，一屏放得下。</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="../assets/pages/island-city-classic.png" width="750" height="1624" alt="新大陆总督 · 店铺页签" loading="lazy">
+          <figcaption><b>店铺页签</b><span>23 种店铺库存卡（4 列 6 行不滚动）：左侧色条区分生产/小公共/大公共，右上「已拥有」粉标、售罄置灰、余量 ×N；第 24 格为我的小镇入口。</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="../assets/pages/island-goods-classic.png" width="750" height="1624" alt="新大陆总督 · 甜品页签" loading="lazy">
+          <figcaption><b>甜品页签</b><span>公共储备 → 我的甜品 → 甜品橱窗大图（3/4，4 格）→ 三艘货船大图（每艘一行、船身内按载量放货格）→ 今日行情表；整页可上下滑动。</span></figcaption>
+        </figure></div><h3 class="s2head">↕ 下滑后（页签内容超出时可上下滑动）</h3><div class="shots s2">
+        <figure class="shot">
+          <img src="../assets/pages/island-players-classic-s2.png" width="750" height="1624" alt="新大陆总督 · 玩家页签 · 下滑后" loading="lazy">
+          <figcaption><b>玩家页签 · 下滑后 ↕</b><span>7 张职业卡（带职业能力说明与卡上金币）+ 同桌 4 人卡片；内容超出可上下滑动，下滑看到同桌卡片与提示。</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="../assets/pages/island-goods-classic-s2.png" width="750" height="1624" alt="新大陆总督 · 甜品页签 · 下滑后" loading="lazy">
+          <figcaption><b>甜品页签 · 下滑后 ↕</b><span>公共储备 → 我的甜品 → 甜品橱窗大图（3/4，4 格）→ 三艘货船大图（每艘一行、船身内按载量放货格）→ 今日行情表；整页可上下滑动。</span></figcaption>
+        </figure></div>
+      </section>
+</div></body></html>

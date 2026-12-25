@@ -214,9 +214,9 @@
       "game.room.needMore": "至少再来 1 位玩家",
       "game.room.configTimeout": "每回合时间",
       "game.room.configDifficulty": "AI 难度",
-      "game.room.difficulty.easy": "学徒",
-      "game.room.difficulty.normal": "熟手",
-      "game.room.difficulty.hard": "大师",
+      "game.room.difficulty.easy": "简单",
+      "game.room.difficulty.normal": "中等",
+      "game.room.difficulty.hard": "困难",
       "game.room.minutes": "{min} 分钟",
       "game.room.hostHint": "你是店长，安排好糖屋伙伴就能开张啦～",
       "game.room.playerHint": "等店长安排座位，一起开张～",
@@ -337,6 +337,12 @@
       "game.result.rank": "第 {rank} 名",
       "game.result.champion": "冠军",
       "game.result.tie": "并列第一，共同获胜！",
+      "game.result.win": "糖屋大赢家！",
+      "game.result.detailTitle": "我的得分明细",
+      "game.result.totalLabel": "总甜心值",
+      "game.result.cardPoints": "卡牌得分",
+      "game.result.bonusPoints": "奖励得分",
+      "game.result.filed": "档案 {n} 张",
       "game.remote.title": "联机糖屋",
       "game.remote.codeLabel": "房间房号",
       "game.remote.copy": "复制",
@@ -417,7 +423,8 @@
       "game.freeBuild.title": "免费建造：挑 1 张 1 级发明",
       "game.freeBuild.skip": "这次不建了",
       "game.card.costAny": "需要 {n} 颗爆珠（任意组合）",
-      "game.my.gems": "我的爆珠"
+      "game.my.gems": "我的爆珠",
+      "game.remote.settings": "房间设置"
     },
     "botNames": [
       "布丁",
@@ -628,7 +635,8 @@
       "emptySlot": "assets/gizmos_core/decor/empty-slot.svg",
       "victory": "assets/gizmos_core/decor/victory.svg",
       "archive": "assets/gizmos_core/decor/archive.jpg"
-    }
+    },
+    "roomScene": "assets/gizmos_core/room/scene.jpg"
   },
   "isDefault": true,
   "brand": {

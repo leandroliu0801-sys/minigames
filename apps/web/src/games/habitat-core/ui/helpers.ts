@@ -1,11 +1,12 @@
 import type { CSSProperties } from 'react';
 import {
   ANIMAL_CARDS,
+  BOARD_CELL_IDS,
   CARD_BY_ID,
-  CELL_IDS,
   CELL_SIZE,
   TERR_IDS,
   habitatCoreInternals,
+  type BoardSide,
   type CellSummary,
   type HabitatPlayerState,
   type HabitatPlayerView,
@@ -102,7 +103,7 @@ export function themeImageVars(theme: ThemeApi): CSSProperties {
  */
 export function toEnginePlayer(pv: HabitatPlayerView): HabitatPlayerState {
   const board: HabitatPlayerState['board'] = {};
-  for (const cid of CELL_IDS) {
+  for (const cid of Object.keys(pv.board)) {
     const c: CellSummary = pv.board[cid] ?? { top: null, height: 0, cube: false };
     const stack = c.top && c.height > 0 ? Array.from({ length: c.height }, () => c.top as string) : [];
     board[cid] = { stack, cube: c.cube };
@@ -139,8 +140,8 @@ export function scoreOf(pv: HabitatPlayerView, side: 'river' | 'island') {
   return habitatCoreInternals.scorePlayer(toEnginePlayer(pv), side);
 }
 
-export function matchTarget(pv: HabitatPlayerView, card: CardDef): string | null {
-  return habitatCoreInternals.matchHabitat(toEnginePlayer(pv), card);
+export function matchTarget(pv: HabitatPlayerView, card: CardDef, side: BoardSide = 'river'): string | null {
+  return habitatCoreInternals.matchHabitat(toEnginePlayer(pv), card, side);
 }
 
 /* ------------------------------------------------------------- phase & error */
@@ -310,11 +311,12 @@ export interface BoardGeometry {
   nodes: Record<string, { x: number; y: number }>;
 }
 
-/** Board geometry derived from the theme asset cellNodes (no hard-coded coordinates). */
-export function boardGeometry(assets: HabitatAssets): BoardGeometry {
-  const raw = assets.cellNodes ?? {};
+/** Board geometry derived from the theme asset cellNodes / cellNodesIsland (no hard-coded coordinates). */
+export function boardGeometry(assets: HabitatAssets, side: BoardSide = 'river'): BoardGeometry {
+  const extra = assets as unknown as { cellNodes?: Record<string, { x: number; y: number }>; cellNodesIsland?: Record<string, { x: number; y: number }> };
+  const raw = (side === 'island' ? extra.cellNodesIsland ?? extra.cellNodes : extra.cellNodes) ?? {};
   const nodes: Record<string, { x: number; y: number }> = {};
-  for (const id of CELL_IDS) {
+  for (const id of BOARD_CELL_IDS[side]) {
     const n = raw[id];
     if (n) nodes[id] = { x: n.x, y: n.y };
   }
