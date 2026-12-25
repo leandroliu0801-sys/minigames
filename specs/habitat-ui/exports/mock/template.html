@@ -47,7 +47,7 @@
   .paper{position:absolute;left:7px;right:7px;top:40px;bottom:7px;border-radius:10px;z-index:0;
     background:repeating-linear-gradient(0deg,rgba(120,84,38,.045) 0 1px,transparent 1px 3px),radial-gradient(120% 70% at 20% 0%,rgba(255,250,235,.55),transparent 60%),linear-gradient(172deg,#f8ecd4 0%,#f1e3c4 48%,#e8d6b0 100%);
     border:2px solid #6d4a2a;box-shadow:inset 0 0 0 2px #fbf3df,inset 0 0 0 4px rgba(176,106,51,.4),inset 0 0 40px rgba(120,84,38,.22),0 0 0 6px #162c2e;}
-  .app{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;gap:6px;padding:0 10px}
+  .app{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;gap:5px;padding:0 10px}
   .theme-classic .app{padding:9px 13px 0;gap:5px}
 
   /* common bits */
@@ -59,29 +59,32 @@
 
   /* ---------- topbar ---------- */
   .topbar{height:38px;display:flex;align-items:center;gap:6px;flex:0 0 38px}
-  .me-pill{display:flex;align-items:center;gap:6px;height:36px;padding:0 10px 0 3px;background:var(--surface);border-radius:999px;border:var(--card-border);box-shadow:var(--shadow);min-width:0}
+  .me-pill{display:flex;align-items:center;gap:6px;height:36px;padding:0 10px 0 3px;background:var(--surface);border-radius:999px;border:var(--card-border);box-shadow:var(--shadow);min-width:0;flex:1 1 auto}
   .theme-classic .me-pill{border:1px solid #7a4d28;border-radius:999px;box-shadow:inset 0 0 0 1.5px #fbf3df,inset 0 0 0 2.2px rgba(176,106,51,.4),0 1.5px 0 rgba(60,40,20,.25)}
   .avatar{width:30px;height:30px;border-radius:50%;overflow:hidden;flex:0 0 30px;background:linear-gradient(160deg,#FFE3EC,#FFD0C0);border:1.5px solid #fff;display:grid;place-items:center}
   .theme-classic .avatar{background:linear-gradient(160deg,#f1e2c2,#e3cda4);border:1px solid #7a4d28}
   .avatar svg{width:26px;height:26px}
-  .me-txt{display:flex;flex-direction:column;line-height:1.05;min-width:0}
-  .me-name{font-size:11.5px;font-weight:800;white-space:nowrap}
+  .me-txt{display:flex;flex-direction:column;line-height:1.05;min-width:0;overflow:hidden}
+  .me-name{font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .me-sub{font-size:8px;color:var(--muted);margin-top:2px;white-space:nowrap}
-  .score-pill{height:28px;padding:0 9px 0 6px;border-radius:999px;display:flex;align-items:center;gap:3px;font-weight:800;font-size:12px;
+  .score-pill{height:28px;padding:0 9px 0 6px;border-radius:999px;display:flex;align-items:center;gap:3px;font-weight:800;font-size:12px;flex:0 0 auto;white-space:nowrap;
     background:linear-gradient(180deg,#FFE08A,#FFC857);color:#6B4A12;box-shadow:0 2px 0 rgba(178,128,26,.45),inset 0 1px 0 rgba(255,255,255,.6);border:1.5px solid #fff}
   .theme-classic .score-pill{background:linear-gradient(180deg,#e8cf94,#d3b169);color:#3a2a16;border:1px solid #7a5a2a;border-radius:999px;box-shadow:inset 0 0 0 1.5px #f7ecd2,0 1.5px 0 rgba(50,32,12,.35)}
   .score-pill svg{width:13px;height:13px}
-  .bag-pill{height:26px;padding:0 8px;border-radius:999px;display:flex;align-items:center;gap:4px;font-size:9.5px;font-weight:700;color:var(--ink);
+  .bag-pill{height:26px;padding:0 8px;border-radius:999px;display:flex;align-items:center;gap:4px;font-size:9.5px;font-weight:700;color:var(--ink);flex:0 0 auto;white-space:nowrap;
     background:var(--surface2);border:1.5px solid var(--surface);box-shadow:var(--shadow)}
   .theme-classic .bag-pill{border:1px solid #8a6436;box-shadow:none;background:rgba(236,220,185,.75)}
   .bag-pill svg{width:12px;height:12px}
   .icon-btn{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:0 0 30px;background:var(--surface);border:var(--card-border);box-shadow:var(--shadow);color:var(--ink)}
   .theme-classic .icon-btn{border:1px solid #7a4d28;box-shadow:inset 0 0 0 1.5px #fbf3df,inset 0 0 0 2px rgba(176,106,51,.4),0 1.5px 0 rgba(60,40,20,.25)}
   .icon-btn svg{width:15px;height:15px}
+  .chat-btn{position:relative}
+  .chat-btn .badge{position:absolute;right:-4px;top:-4px;min-width:15px;height:15px;padding:0 3px;border-radius:999px;background:#FF5C7C;color:#fff;font-size:8px;font-weight:800;line-height:15px;text-align:center;border:1.5px solid #fff;box-shadow:0 1px 0 rgba(180,60,80,.3);letter-spacing:0}
+  .theme-classic .chat-btn .badge{border-radius:3px;background:#a93c2c;border:1px solid #e9c08f;box-shadow:none;font-family:var(--font-b)}
 
   /* ---------- phase ribbon ---------- */
-  .phase{height:26px;display:flex;align-items:center;gap:6px;flex:0 0 26px}
-  .phase-pill{height:26px;padding:0 10px;border-radius:999px;display:flex;align-items:center;gap:5px;font-size:10px;font-weight:800;color:#fff;
+  .phase{height:24px;display:flex;align-items:center;gap:6px;flex:0 0 24px}
+  .phase-pill{height:24px;padding:0 10px;border-radius:999px;display:flex;align-items:center;gap:5px;font-size:10px;font-weight:800;color:#fff;
     background:linear-gradient(180deg,#FFA9B9,#FF8FA3);box-shadow:0 2px 0 #E06F86,inset 0 1px 0 rgba(255,255,255,.5);letter-spacing:.2px}
   .phase-pill .dot{width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
   .theme-classic .phase-pill{background:linear-gradient(180deg,#b8483a,#9a3324);border-radius:6px;box-shadow:inset 0 0 0 1px #e9c08f,0 2px 0 #5c1e15;font-family:var(--font-d);font-weight:700;letter-spacing:.5px}
@@ -92,8 +95,8 @@
   .pending .pt.used{opacity:.55}
 
   /* ---------- opponents ---------- */
-  .opps{height:32px;display:flex;gap:6px;flex:0 0 32px}
-  .opp{flex:1;display:flex;align-items:center;gap:5px;height:32px;padding:0 8px 0 3px;border-radius:999px;background:var(--surface);border:var(--card-border);box-shadow:var(--shadow);min-width:0}
+  .opps{height:30px;display:flex;gap:6px;flex:0 0 30px}
+  .opp{flex:1;display:flex;align-items:center;gap:5px;height:30px;padding:0 8px 0 3px;border-radius:999px;background:var(--surface);border:var(--card-border);box-shadow:var(--shadow);min-width:0}
   .theme-classic .opp{border:1px solid #8a6436;box-shadow:none;background:rgba(251,243,223,.8);border-radius:999px}
   .opp .oava{width:24px;height:24px;border-radius:50%;flex:0 0 24px;display:grid;place-items:center;overflow:hidden;border:1.5px solid #fff}
   .theme-classic .opp .oava{border:1px solid #7a4d28}
@@ -104,27 +107,27 @@
   .opp.active{border-color:var(--primary);box-shadow:0 0 0 1.5px var(--primary),var(--shadow)}
 
   /* ---------- market · 参照 habitat-core AnimalCard：插图 + 分值 + 栖息地图案（含爪印居住格） + 爪印方块数 ---------- */
-  .market{flex:0 0 111px;display:flex;flex-direction:column;gap:4px}
-  .sec-head{display:flex;align-items:center;gap:5px;height:14px;font-size:10px;font-weight:800;color:var(--ink)}
+  .market{flex:0 0 128px;display:flex;flex-direction:column;gap:3px}
+  .sec-head{display:flex;align-items:center;gap:5px;height:12px;font-size:10px;font-weight:800;color:var(--ink)}
   .sec-head .sub{font-size:8.5px;font-weight:600;color:var(--muted)}
   .sec-head .line{flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
-  .mk-row{display:flex;gap:5px;height:93px}
-  .mcard{flex:1;min-width:0;height:93px;border-radius:13px;position:relative;padding:3px;cursor:pointer;font:inherit;color:inherit;
+  .mk-row{display:flex;gap:5px;height:113px}
+  .mcard{flex:1;min-width:0;height:113px;border-radius:13px;position:relative;padding:2px 3px;cursor:pointer;font:inherit;color:inherit;
     background:var(--surface);border:var(--card-border);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;align-items:center}
   .theme-classic .mcard{border:1px solid #7a4d28;border-radius:6px;box-shadow:inset 0 0 0 1.2px #fbf3df,inset 0 0 0 2px rgba(176,106,51,.42),0 1.5px 0 rgba(60,40,20,.22)}
-  .mcard .art{width:100%;height:38px;flex:0 0 38px;border-radius:8px;position:relative;display:grid;place-items:center;overflow:hidden}
+  .mcard .mtop{width:100%;height:14px;flex:0 0 14px;display:flex;align-items:center;justify-content:space-between;gap:2px;padding:0 1px;position:relative;z-index:3}
+  .mcard .art{width:100%;height:48px;flex:0 0 48px;border-radius:8px;position:relative;display:grid;place-items:center;overflow:hidden}
   .theme-classic .mcard .art{border-radius:4px}
   .mcard .art svg{width:38px;height:38px;position:relative;z-index:1}
   .mcard .art .aimg{border-radius:7px;position:relative;z-index:1}
-  .theme-cat .mcard .art .aimg{object-fit:contain;object-position:50% 50%;border-radius:0;transform:scale(1.24)}
   .theme-classic .mcard .art .aimg{object-fit:cover;object-position:50% 36%}
-  .mcard .pt-badge{position:absolute;right:5px;top:5px;z-index:2;height:15px;padding:0 5px;border-radius:7px;display:flex;align-items:center;gap:2px;font-size:9px;font-weight:900;line-height:1;color:#E0526E;background:rgba(255,253,249,.94);box-shadow:0 1px 0 rgba(155,110,90,.16);white-space:nowrap}
+  .mcard .pt-badge{position:static;margin-left:auto;z-index:2;height:14px;padding:0 5px;border-radius:7px;display:flex;align-items:center;gap:2px;font-size:8.5px;font-weight:900;line-height:1;color:#E0526E;background:rgba(255,253,249,.94);box-shadow:0 1px 0 rgba(155,110,90,.16);white-space:nowrap}
   .mcard .pt-badge small{font-size:7.5px;font-weight:800}
   .theme-classic .mcard .pt-badge{background:rgba(251,243,223,.95);color:#a93c2c;border:1px solid #c6a677;border-radius:4px;box-shadow:none;font-family:var(--font-d)}
-  .mcard .tag{position:absolute;left:4px;top:4px;z-index:3;font-size:8px;font-weight:800;color:#fff;background:var(--success);padding:1.5px 5px 1.5px 4px;border-radius:999px;letter-spacing:.2px;line-height:1.25}
+  .mcard .tag{position:static;z-index:3;font-size:7.5px;font-weight:800;color:#fff;background:var(--success);padding:1.5px 5px 1.5px 4px;border-radius:999px;letter-spacing:.2px;line-height:1.25;white-space:nowrap}
   .theme-classic .mcard .tag{background:#3f7d4f;border-radius:3px;font-family:var(--font-d);letter-spacing:.5px}
-  .mcard .mhab{width:100%;height:38px;flex:0 0 38px;margin-top:1px;display:grid;place-items:center}
-  .mcard .mhab svg{display:block;height:38px;width:auto;max-width:62px;overflow:visible}
+  .mcard .mhab{width:100%;height:31px;flex:0 0 31px;margin-top:2px;display:grid;place-items:center}
+  .mcard .mhab svg{display:block;height:31px;width:auto;max-width:62px;overflow:visible}
   .mcard .mpaws{display:flex;gap:1px;align-items:center;justify-content:center;height:10px;flex:0 0 10px}
   .mcard .mpaws .pdot{width:10px;height:10px}
   .mcard.can-take{border-color:var(--success);box-shadow:0 0 0 1.5px var(--success),0 2px 0 rgba(79,168,98,.35),0 6px 12px rgba(123,196,127,.28)}
@@ -135,7 +138,7 @@
     background:radial-gradient(circle at 30% 18%,rgba(255,255,255,.85),rgba(255,246,232,.62) 60%,rgba(255,236,224,.55));overflow:hidden}
   .theme-classic .board{border:1px solid #7a4d28;border-radius:7px;background:radial-gradient(circle at 30% 20%,#fbf3df 0%,#f3e7cd 55%,#e9d8b4 100%);box-shadow:inset 0 0 0 2px #fbf3df,inset 0 0 0 3.6px rgba(176,106,51,.5),inset 0 0 34px rgba(110,76,34,.28),0 2px 0 rgba(60,40,20,.25)}
   .board-deco{position:absolute;inset:0;pointer-events:none;z-index:0}
-  .cells{position:absolute;left:50%;top:50%;width:329px;height:304px;margin-left:-164.5px;margin-top:-155px;z-index:1;transform:scale(.96)}
+  .cells{position:absolute;left:50%;top:50%;width:329px;height:304px;margin-left:-164.5px;margin-top:-152px;z-index:1;transform:scale(.91)}
   .cell{position:absolute;width:76px;height:86px;margin-left:-38px;margin-top:-45px}
   .cell svg{display:block;width:76px;height:86px;overflow:visible}
   .cell .hbadge{position:absolute;top:10px;right:8px;min-width:19px;height:19px;padding:0 4px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:800;color:#6B4A12;background:linear-gradient(180deg,#FFF1CE,#FFD98A);border:1.5px solid #fff;box-shadow:0 1px 0 rgba(155,110,40,.4);z-index:3;font-variant-numeric:tabular-nums}
@@ -154,14 +157,14 @@
   .theme-classic .zoom button{border:1px solid #7a4d28;border-radius:50%;box-shadow:inset 0 0 0 1.3px #fbf3df,0 1px 0 rgba(60,40,20,.25)}
 
   /* ---------- hand ---------- */
-  .hand{flex:0 0 66px;display:flex;flex-direction:column;gap:3px}
-  .hand-row{display:flex;gap:7px;height:50px;align-items:center}
-  .hcard{width:52px;height:50px;border-radius:10px;position:relative;padding:2px;cursor:pointer;font:inherit;color:inherit;background:var(--surface);border:var(--card-border);box-shadow:var(--shadow);overflow:hidden;flex:0 0 52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+  .hand{flex:0 0 73px;display:flex;flex-direction:column;gap:3px}
+  .hand-row{display:flex;gap:8px;height:58px;align-items:center}
+  .hcard{height:58px;border-radius:12px;position:relative;padding:2px;cursor:pointer;font:inherit;color:inherit;background:var(--surface);border:var(--card-border);box-shadow:var(--shadow);overflow:hidden;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
   .theme-classic .hcard{border:1px solid #7a4d28;border-radius:4px;box-shadow:inset 0 0 0 1.2px #fbf3df,inset 0 0 0 2px rgba(176,106,51,.4),0 1.5px 0 rgba(60,40,20,.22)}
-  .hcard .hart{width:40px;height:35px;flex:0 0 35px;border-radius:7px;display:grid;place-items:center;overflow:hidden}
+  .hcard .hart{width:100%;height:40px;flex:0 0 40px;border-radius:8px;display:grid;place-items:center;overflow:hidden}
+  .hcard.done .hart{height:37px;flex:0 0 37px}
   .hcard .hart svg{width:34px;height:34px}
   .hcard .hart .aimg{border-radius:6px}
-  .theme-cat .hcard .hart .aimg{object-fit:contain;border-radius:0;transform:scale(1.18)}
   .theme-classic .hcard .hart .aimg{object-fit:cover;object-position:50% 36%}
   .hcard .hpaws{display:flex;gap:1px;align-items:center;justify-content:center;height:9px;flex:0 0 9px}
   .hcard .hpaws .pdot{width:8px;height:8px}
@@ -179,21 +182,20 @@
   .theme-classic .hcard.empty-slot{border:1px dashed rgba(143,122,94,.7);background:rgba(251,243,223,.3)}
 
   /* ---------- zones ---------- */
-  .zones{flex:0 0 78px;display:flex;gap:6px}
-  .zone{flex:1;position:relative;border-radius:14px;background:var(--surface);border:var(--card-border);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;padding:3px 0 4px;overflow:hidden}
+  .zones{flex:0 0 81px;display:flex;gap:6px}
+  .zone{flex:1;position:relative;border-radius:14px;background:var(--surface);border:var(--card-border);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;padding:3px 0 3px;overflow:hidden}
   .theme-classic .zone{border:1px solid #7a4d28;border-radius:5px;background:linear-gradient(180deg,#f6ead0,#ead8b2);box-shadow:inset 0 0 0 1.3px #fbf3df,inset 0 0 0 2.2px rgba(176,106,51,.42),0 1.5px 0 rgba(60,40,20,.22)}
-  .zone .zlab{font-size:8.5px;font-weight:800;color:var(--muted);line-height:11px;letter-spacing:.2px;font-family:var(--font-d)}
-  .zone .zstack{position:relative;width:52px;height:46px;margin-top:1px}
-  .zone .zstack svg{position:absolute;width:27px;height:30px}
-  .zone .zstack svg:nth-child(1){left:12px;top:0}
-  .zone .zstack svg:nth-child(2){left:0;top:17px}
-  .zone .zstack svg:nth-child(3){left:25px;top:17px}
+  .zone .zlab{display:flex;align-items:center;justify-content:center;gap:3px;height:12px;font-size:9px;font-weight:800;color:var(--muted);line-height:12px;letter-spacing:.2px;font-family:var(--font-d);white-space:nowrap}
+  .zone .zlab .zt{font-family:var(--font-b);font-size:7px;font-weight:800;color:#fff;background:var(--primary);padding:1px 5px 1.5px;border-radius:999px;letter-spacing:.2px;line-height:1}
+  .theme-classic .zone .zlab .zt{border-radius:2px;background:#a93c2c;border:1px solid #e9c08f}
+  .zone .zstack{position:relative;width:60px;height:57px;margin-top:2px}
+  .zone .zstack svg{position:absolute;width:34px;height:37px}
+  .zone .zstack svg:nth-child(1){left:13px;top:0}
+  .zone .zstack svg:nth-child(2){left:0;top:20px}
+  .zone .zstack svg:nth-child(3){left:26px;top:20px}
   .zone.active{border-color:var(--primary);box-shadow:0 0 0 1.8px var(--primary),0 3px 0 rgba(224,111,134,.3),0 6px 14px rgba(255,143,163,.35);transform:translateY(-2px)}
   .theme-classic .zone.active{border-color:#a93c2c;box-shadow:0 0 0 1.6px #a93c2c,inset 0 0 0 1.3px #fbf3df,0 5px 10px rgba(0,0,0,.25);transform:translateY(-2px)}
-  .zone .ztag{position:absolute;left:50%;top:-1px;transform:translateX(-50%);font-size:7.5px;font-weight:800;color:#fff;background:var(--primary);padding:1.5px 7px 2px;border-radius:0 0 8px 8px;letter-spacing:.3px;white-space:nowrap;z-index:2}
-  .theme-classic .zone .ztag{background:#a93c2c;border-radius:0 0 3px 3px;font-family:var(--font-d);letter-spacing:.5px}
-  .zone.active .zlab{margin-top:11px}
-  .zone.active .zstack{height:38px;margin-top:0}
+  .theme-classic .zone.active{border-color:#a93c2c;box-shadow:0 0 0 1.6px #a93c2c,inset 0 0 0 1.3px #fbf3df,0 5px 10px rgba(0,0,0,.25);transform:translateY(-2px)}
 
   /* ---------- action bar ---------- */
   .action{flex:0 0 46px;display:flex;align-items:center;gap:8px}
@@ -305,6 +307,37 @@
   .theme-classic .sheet .primary.wide{background:linear-gradient(180deg,#bb4a37,#9e3626);border:1px solid #5c1e15;border-radius:9px;color:#fff2d8;
     box-shadow:inset 0 0 0 1.2px #e9c08f,0 2px 0 rgba(0,0,0,.3);letter-spacing:1.4px;font-size:14.5px}
   .theme-classic .sheet .primary.wide.disabled{background:#e6d6b5;border:1px solid #b79a6c;color:#8f7a5e;box-shadow:none;letter-spacing:.4px;font-family:var(--font-b)}
+
+  /* ---------- chat sheet ---------- */
+  .chat-sheet{padding:14px 14px 16px}
+  .chat-sheet .sheet-head{margin-bottom:4px}
+  .chat-meta{font-size:8.5px;font-weight:600;color:var(--muted);text-align:center;margin:0 0 8px;letter-spacing:.2px}
+  .chat-list{display:flex;flex-direction:column;gap:9px;padding:2px 2px 2px;flex:0 0 auto}
+  .cmsg{display:flex;align-items:flex-end;gap:6px;max-width:100%}
+  .cmsg .cava{width:28px;height:28px;border-radius:50%;overflow:hidden;flex:0 0 28px;display:grid;place-items:center;border:1.5px solid #fff;background:linear-gradient(160deg,#FFE3EC,#FFD0C0);box-shadow:var(--shadow)}
+  .cmsg .cava .aimg{object-fit:contain;transform:scale(1.16)}
+  .cmsg .cbody{display:flex;flex-direction:column;gap:3px;min-width:0;align-items:flex-start}
+  .cmsg .cname{font-size:8px;font-weight:800;color:var(--muted);line-height:1;padding-left:2px}
+  .cmsg .cbub{max-width:236px;padding:7px 11px;border-radius:14px;border-top-left-radius:5px;background:#fff;border:1.5px solid #FFE3EA;box-shadow:0 1px 0 rgba(190,110,130,.2);font-size:11px;font-weight:700;line-height:1.45;color:var(--ink)}
+  .cmsg.self{flex-direction:row-reverse}
+  .cmsg.self .cbody{align-items:flex-end}
+  .cmsg.self .cbub{border-top-left-radius:14px;border-top-right-radius:5px;background:linear-gradient(180deg,#FFB6C3,#FF8FA3);border-color:#fff;color:#fff;box-shadow:0 2px 0 rgba(214,94,122,.45)}
+  .csys{align-self:center;font-size:8.5px;font-weight:700;color:#B39C8B;background:rgba(244,228,214,.78);padding:3px 11px;border-radius:999px;line-height:1.5}
+  .chat-quick{display:flex;gap:4px;margin:10px 0 9px;flex:0 0 auto;min-width:0}
+  .chat-quick span{flex:0 1 auto;min-width:0;font-size:9px;font-weight:700;line-height:1.25;color:#D2607A;background:#FFF4F6;border:1.2px solid #FFD3DC;border-radius:999px;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:0}
+  .theme-classic .chat-quick span{font-family:var(--font-d);color:#5c3a16;background:#f6ead0;border-color:#7a4d28;border-radius:3px;padding:4px 4px;font-size:9px}
+  .chat-input{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+  .chat-input .cfield{flex:1;height:38px;border-radius:999px;background:#FBF0E4;border:1.5px dashed #EBD2BC;display:flex;align-items:center;padding:0 13px;font-size:11px;color:var(--muted);font-weight:600}
+  .chat-input .csend{height:38px;padding:0 17px;border-radius:999px;background:linear-gradient(180deg,#FFB6C3,#FF8FA3);color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;box-shadow:0 2px 0 #E06F86,inset 0 1px 0 rgba(255,255,255,.5);border:2px solid #fff;font-family:var(--font-d);letter-spacing:.5px}
+  .theme-classic .chat-meta{color:#8f7a5e}
+  .theme-classic .chat-sheet::before{display:none}
+  .theme-classic .cmsg .cava{border:1px solid #7a4d28;border-radius:50%;box-shadow:none;background:linear-gradient(160deg,#f1e2c2,#e3cda4)}
+  .theme-classic .cmsg .cava .aimg{object-fit:cover;border-radius:50%;transform:scale(1.18)}
+  .theme-classic .cmsg .cbub{background:#fbf3df;border:1px solid #c6a677;border-radius:4px;box-shadow:none;font-weight:700}
+  .theme-classic .cmsg.self .cbub{background:linear-gradient(180deg,#bb4a37,#9e3626);border:1px solid #5c1e15;color:#fff2d8}
+  .theme-classic .csys{background:rgba(236,220,185,.6);border:1px solid #b18c58;color:#5c3a16;border-radius:3px}
+  .theme-classic .chat-input .cfield{border-radius:6px;background:rgba(236,220,185,.55);border:1px solid #a5804e;font-family:var(--font-d)}
+  .theme-classic .chat-input .csend{border-radius:8px;background:linear-gradient(180deg,#bb4a37,#9e3626);border:1px solid #5c1e15;box-shadow:inset 0 0 0 1.2px #e9c08f,0 2px 0 rgba(0,0,0,.3);font-family:var(--font-d);letter-spacing:1px}
 
   /* ---------- atlas ---------- */
   .atlas{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:7px;padding:0 10px 16px;min-height:0}
@@ -421,10 +454,15 @@
   /* ---------- cat theme · antigravity hand-drawn watercolor art ---------- */
   .aimg{display:block;width:100%;height:100%;object-fit:cover;position:relative;z-index:1}
   .theme-cat .avatar{padding:0}
-  .theme-cat .avatar .aimg,.theme-cat .oava .aimg,.theme-cat .rava .aimg{border-radius:50%;object-fit:contain;transform:scale(1.16)}
-  .theme-cat .mcard .art .aimg{object-fit:contain;object-position:50% 50%;border-radius:0;transform:scale(1.24)}
-  .theme-cat .hcard .hart .aimg{object-fit:contain;border-radius:0;transform:scale(1.18)}
-  .theme-cat .acard .aart .aimg{object-fit:contain;transform:scale(1.1)}
+  /* 透明贴纸：绝对定位铺满容器再用 contain，避免 grid 自动行高把方图撑大后裁切动物 */
+  .theme-cat .hcard .hart,.theme-cat .avatar,.theme-cat .oava,.theme-cat .rava,.theme-cat .cmsg .cava{position:relative}
+  .theme-cat .mcard .art .aimg,.theme-cat .hcard .hart .aimg,.theme-cat .acard .aart .aimg,.theme-cat .cmsg .cava .aimg,.theme-cat .avatar .aimg,.theme-cat .oava .aimg,.theme-cat .rava .aimg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 50%}
+  .theme-cat .mcard .art .aimg{border-radius:0;transform:scale(1.2)}
+  .theme-cat .hcard .hart .aimg{border-radius:0;transform:scale(1.2)}
+  .theme-cat .hcard.done .hart .aimg{transform:scale(1.06)}
+  .theme-cat .acard .aart .aimg{transform:scale(1.12)}
+  .theme-cat .avatar .aimg,.theme-cat .oava .aimg,.theme-cat .rava .aimg{border-radius:50%;transform:scale(1.16)}
+  .theme-cat .cmsg .cava .aimg{border-radius:50%;transform:scale(1.16)}
   .theme-cat .bag-pill img.pouch{height:17px;width:auto;margin:-2px 0;display:block}
   .theme-cat .r-title-wrap{position:relative;display:grid;place-items:center;padding:8px 36px 9px;margin-top:2px}
   .theme-cat .r-ribbon{position:absolute;inset:0;width:100%;height:100%;z-index:0}
@@ -532,7 +570,11 @@ const UI = {
     resultTitle:'打烊啦！', resultSub:'喵喵林间 · 3 人局 · 6 轮', resultUnit:'绒球',
     again:'再来一局', back:'返回大厅', sumLabel:'我的得分明细', sumSub:'绒球',
     players:[['芝麻汤圆','我',38,'cat'],['奶糖猫','',31,'cat'],['布丁犬','',24,'fox']],
-    breakdown:[['树',6],['山',5],['田',5],['屋',5],['水',8],['动物',9]]
+    breakdown:[['树',6],['山',5],['田',5],['屋',5],['水',8],['动物',9]],
+    chatTitle:'局内聊天', chatMeta:'仅同桌可见 · 一句最多 30 字 · 5 秒内只能发一条', chatPlaceholder:'说点什么…', chatSend:'发送', chatUnread:'2',
+    chatQuick:['好耶！','慢慢来～','借我一格嘛','轮到你啦','谢谢～','打烊见！'],
+    chatMsgs:[{name:'奶糖猫',sp:'cat',text:'焦糖猫我先留啦～'},{name:'布丁犬',sp:'fox',text:'等我摆个草莓小屋 🍓'},{self:true,text:'抹茶树冠归我，别抢！'}],
+    chatSys:'奶糖猫 领养了 星糖兔'
   },
   classic: {
     round:'第 2 轮', phase:'铺设地形 · 可撤回', yourTurn:'轮到你', remain:'还剩 1 枚 · 点绿格暂铺',
@@ -554,7 +596,11 @@ const UI = {
     resultTitle:'考察结束', resultSub:'林语秘境 · 3 人局 · 6 轮', resultUnit:'见闻',
     again:'再考一局', back:'返回大厅', sumLabel:'我的见闻明细', sumSub:'见闻',
     players:[['芝麻汤圆','我',38,'cat'],['奶糖猫','',31,'bear'],['布丁犬','',24,'rabbit']],
-    breakdown:[['树',6],['岩',5],['田',5],['屋',5],['水',8],['物种',9]]
+    breakdown:[['树',6],['岩',5],['田',5],['屋',5],['水',8],['物种',9]],
+    chatTitle:'局内聊天', chatMeta:'仅同桌可见 · 一句最多 30 字 · 5 秒内只能发一条', chatPlaceholder:'说点什么…', chatSend:'发送', chatUnread:'2',
+    chatQuick:['妙哉！','稍安勿躁','借一格可好','该你了','多谢','下回再考'],
+    chatMsgs:[{name:'奶糖猫',sp:'bear',text:'猞猁我先留作标本了'},{name:'布丁犬',sp:'rabbit',text:'屋舍由我来搭'},{self:true,text:'树冠归我，诸位莫争'}],
+    chatSys:'奶糖猫 收录了 雪兔'
   }
 };
 
@@ -720,7 +766,8 @@ const ICON = {
   sprout: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M12 21v-9"/><path d="M12 14c-4 0-6-2.5-6-5 3.5 0 6 2 6 5z"/><path d="M12 11c4 0 6-2.5 6-5-3.5 0-6 2-6 5z"/><path d="M6 21h12"/></svg>`,
   house: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg"><path d="M4 20V10L12 3l8 7v10z"/><path d="M10 20v-5h4v5"/></svg>`,
   wave: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg"><path d="M3 9c2-3 4-3 6 0s4 3 6 0 4-3 6 0"/><path d="M3 15c2-3 4-3 6 0s4 3 6 0 4-3 6 0"/></svg>`,
-  animal: `<svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><ellipse cx="12" cy="16" rx="5" ry="4"/><circle cx="5.5" cy="11.5" r="2.1"/><circle cx="9.5" cy="7" r="2.1"/><circle cx="14.5" cy="7" r="2.1"/><circle cx="18.5" cy="11.5" r="2.1"/></svg>`
+  animal: `<svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><ellipse cx="12" cy="16" rx="5" ry="4"/><circle cx="5.5" cy="11.5" r="2.1"/><circle cx="9.5" cy="7" r="2.1"/><circle cx="14.5" cy="7" r="2.1"/><circle cx="18.5" cy="11.5" r="2.1"/></svg>`,
+  chat: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M4 5.6h16a2 2 0 0 1 2 2v7.2a2 2 0 0 1-2 2h-6.9L8.2 20.4v-3.6H4a2 2 0 0 1-2-2V7.6a2 2 0 0 1 2-2z"/><circle cx="8.2" cy="11.2" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="11.2" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.8" cy="11.2" r="1.15" fill="currentColor" stroke="none"/></svg>`
 };
 const BREAK_ICONS = { '树':'tree','山':'mount','岩':'mount','田':'sprout','屋':'house','水':'wave','动物':'animal','物种':'animal' };
 
@@ -834,9 +881,11 @@ function renderTable(){
     const c = CARD_DEFS['card_' + String(id).padStart(2,'0')];
     const can = id === CAN_TAKE;
     return `<button type="button" class="mcard ${can?'can-take':''}" data-card="card_${c.no}" style="background:${cardBg(c)}">
-      ${can?`<span class="tag">${curTheme==='cat'?'可领':'可收录'}</span>`:''}
+      <span class="mtop">
+        ${can?`<span class="tag">${curTheme==='cat'?'可领':'可收录'}</span>`:''}
+        <span class="pt-badge">${c.points[0]}<small>${T.unit}</small></span>
+      </span>
       <span class="art">${cardImg(c)}</span>
-      <span class="pt-badge">${c.points[0]}<small>${T.unit}</small></span>
       <span class="mhab">${habitatGlyph(c, false)}</span>
       <span class="mpaws">${pawDots(c.cubes, c.cubes)}</span>
     </button>`;
@@ -857,10 +906,9 @@ function renderTable(){
   /* zones */
   const zones = ZONES.map((tokens,zi)=>{
     const active = zi === 0;
-    const stack = tokens.map(t=>tileSVG(t, 27)).join('');
+    const stack = tokens.map(t=>tileSVG(t, 37)).join('');
     return `<div class="zone ${active?'active':''}">
-      ${active?`<span class="ztag">${ui.zoneTake}</span>`:''}
-      <div class="zlab">${ui.zoneLabel(zi+1)}</div>
+      <div class="zlab">${active?`<span class="zt">${ui.zoneTake}</span>`:''}${ui.zoneLabel(zi+1)}</div>
       <div class="zstack">${stack}</div>
     </div>`;
   }).join('');
@@ -879,6 +927,7 @@ function renderTable(){
     </div>
     <div class="score-pill">${ICON.star}${curTheme==='cat'?'12':'12'}</div>
     <div class="bag-pill">${curTheme==='cat'?`<img class="pouch" src="${ART}brand/pouch.png" alt="">`:ICON.bag}${ui.bag}</div>
+    <div class="icon-btn chat-btn" data-chat="1">${ICON.chat}<span class="badge">${ui.chatUnread}</span></div>
     <div class="icon-btn">${ICON.dots}</div>
   </div>
 
@@ -1092,6 +1141,27 @@ function renderCardSheet(cardId){
   </div>`;
 }
 
+/* ================= screen: chat sheet ================= */
+function renderChatSheet(){
+  const ui = UI[curTheme];
+  const msgs = ui.chatMsgs.map(m=>{
+    const av = m.self
+      ? `<span class="cava">${brandAvatar()}</span>`
+      : `<span class="cava" style="background:${curTheme==='cat'?'linear-gradient(160deg,#FFE3EC,#FFD0C0)':'linear-gradient(160deg,#f1e2c2,#e3cda4)'}">${animalSVG(m.sp)}</span>`;
+    const body = `<span class="cbody">${m.self?'':`<span class="cname">${m.name}</span>`}<span class="cbub">${m.text}</span></span>`;
+    return `<div class="cmsg ${m.self?'self':''}">${av}${body}</div>`;
+  }).join('');
+  return `
+  <div class="scrim"></div>
+  <div class="sheet chat-sheet" role="dialog" aria-label="${ui.chatTitle}">
+    <div class="sheet-head"><b>${ui.chatTitle}</b><span class="sheet-x">${ICON.close}</span></div>
+    <div class="chat-meta">${ui.chatMeta}</div>
+    <div class="chat-list">${msgs}<div class="csys">${ui.chatSys}</div></div>
+    <div class="chat-quick">${ui.chatQuick.map(t=>`<span>${t}</span>`).join('')}</div>
+    <div class="chat-input"><div class="cfield">${ui.chatPlaceholder}</div><div class="csend">${ui.chatSend}</div></div>
+  </div>`;
+}
+
 /* ================= screen: atlas ================= */
 function renderAtlas(){
   const ui = UI[curTheme];
@@ -1214,6 +1284,7 @@ function render(){
   else html += bgDeco();
   if(screen==='table') html += `<div class="app">${renderTable()}</div>`;
   else if(screen==='card') html += `<div class="app">${renderTable()}</div>${renderCardSheet(curCard)}`;
+  else if(screen==='chat') html += `<div class="app">${renderTable()}</div>${renderChatSheet()}`;
   else if(screen==='atlas') html += `<div class="app">${renderAtlas()}</div>`;
   else if(screen==='result') html += `<div class="app" style="display:block">${renderResult()}</div>`;
   phone.innerHTML = html;
@@ -1243,17 +1314,19 @@ function bindPhoneClicks(){
   const phone = document.getElementById('phone');
   phone.addEventListener('click', e=>{
     const t = e.target;
+    const cur = new URLSearchParams(location.search).get('screen') || 'table';
     const card = t.closest ? t.closest('.mcard[data-card],.hcard[data-card]') : null;
-    if(card){ goScreen('card', card.dataset.card); return; }
-    if(t.closest && t.closest('.sheet-x')){ if(new URLSearchParams(location.search).get('screen')==='card') goScreen('table'); return; }
-    if(t.classList && t.classList.contains('scrim')){ if(new URLSearchParams(location.search).get('screen')==='card') goScreen('table'); }
+    if(card && cur==='table'){ goScreen('card', card.dataset.card); return; }
+    if(t.closest && t.closest('.chat-btn')){ goScreen('chat'); return; }
+    if(t.closest && t.closest('.sheet-x')){ if(cur==='card' || cur==='chat') goScreen('table'); return; }
+    if(t.classList && t.classList.contains('scrim')){ if(cur==='card' || cur==='chat') goScreen('table'); }
   });
 }
 function initChrome(){
   const chrome = document.getElementById('chrome');
   const sp = new URLSearchParams(location.search);
   if(sp.get('shot')==='1'){ document.body.classList.add('shot'); return; }
-  const screens = [['table','对局主屏'],['card','动物卡详情'],['atlas','区域图鉴'],['result','结算页']];
+  const screens = [['table','对局主屏'],['card','动物卡详情'],['chat','局内聊天'],['atlas','区域图鉴'],['result','结算页']];
   const curScreen = sp.get('screen') || 'table';
   chrome.innerHTML = `<div class="grp" id="g-screen">${screens.map(([id,n])=>`<button data-screen="${id}" class="${curScreen===id?'on':''}">${n}</button>`).join('')}</div>
     <div class="grp" id="g-card"${curScreen==='card'?'':' style="display:none"'}>${CARD_ORDER.map(id=>`<button data-card="${id}" class="${curCard===id?'on':''}">${CARD_DEFS[id].names[curTheme]}</button>`).join('')}</div>

@@ -1,16 +1,16 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Build the 8 final page images for specs/habitat-ui and the review showcase.
+"""Build the 20 final page images for specs/habitat-ui and the review showcase.
 
 Source of truth for the visuals is exports/mock/template.html
-(?screen=table|card|atlas|result & theme=cat|classic & shot=1).
+(?screen=table|card|chat|atlas|result & theme=cat|classic & shot=1).
 
 Each page is rendered in a headless Chromium (Edge/Chrome) at device scale 2
 inside a fixed 375x812 iframe, then cropped to 750x1624 px to match
 contracts/asset-manifest.yaml.
 
 Usage (from specs/habitat-ui):
-    python exports/build_screens.py                  # 4 base screens x 2 themes + 6 animal cards x 2 themes + showcase
+    python exports/build_screens.py                  # 5 screens (table/card/chat/atlas/result, card=6 samples) x 2 themes + showcase
     python exports/build_screens.py --theme cat      # only one theme
     python exports/build_screens.py --screen table   # only one screen type
     python exports/build_screens.py --screen card --card card_07  # one card variant (both themes or one)
@@ -38,6 +38,7 @@ SHOWCASE = EXPORTS / "habitat-ui-showcase.html"
 SCREENS = [
     ("table", "habitat-table"),
     ("card", "habitat-card-sheet"),
+    ("chat", "habitat-chat"),
     ("atlas", "habitat-atlas"),
     ("result", "habitat-result"),
 ]
@@ -141,9 +142,11 @@ TERRAIN_ROWS = [
 
 CAPTIONS = [
     ("table", "对局桌面",
-     "19 格 3-4-5-4-3 尖顶蜂窝棋盘：可落子格绿描边高亮，橙色虚线格为暂放区；上方 5 张可领养明卡、下方 5 区采集篮与待客栏，主按钮始终提示「还可做什么 + 还剩几枚」。明卡与待客栏手牌都不写动物名：只放插图 + 右上角分值（N 绒球/见闻）+ 栖息地图案（描边/爪印格标出居住位置、角标标出叠层）+ 爪印方块数（可完成几次）；点卡才弹出详情抽屉看完整动物信息。"),
+     "19 格 3-4-5-4-3 尖顶蜂窝棋盘：可落子格绿描边高亮，橙色虚线格为暂放区；上方 5 张可领养明卡、下方 5 区采集篮与待客栏，主按钮始终提示「还可做什么 + 还剩几枚」。明卡与待客栏手牌都不写动物名：顶端一行放「可领 + 分值」胶囊（不再压住插图），中间 48px 插图区完整展示动物贴纸，下接栖息地图案与爪印方块数；待客栏 4 张手牌等宽铺满、插图放大；采集篮的 3 枚地形徽章放大到 34×37（当前可拿篮在标题行显示「可拿」药丸）；顶栏新增带未读角标的聊天圆钮。"),
     ("card", "动物卡 · 居住条件",
      "版式照搬 antigravity_workspace 的 CardSheet：胶带 / 朱红栖印 + 标题 + 关闭钮 → 居中卡面（喵喵林间为水彩动物卡，林语秘境为 204px 博物图鉴插画图版）→ 名称签 → 栖息地面板（左六边形图案、右条件要点）→ 三行数据（住哪格 / 需要几只 / 分值）→ 单枚通栏主按钮。六张示例覆盖待领养 / 待客 / 已暂放三种按钮态。"),
+    ("chat", "局内聊天",
+     "主屏顶栏聊天圆钮（未读角标 2）打开底部抽屉：丝带标题「局内聊天」+ 关闭钮、提示「仅同桌可见 · 一句最多 30 字 · 5 秒内只能发一条」、气泡消息列表（对手左、自己右、领养/收录系统提示居中）、6 枚快捷语胶囊、底部输入框 + 发送钮。背景主屏压暗保留，不暂停对局。"),
     ("atlas", "区域图鉴",
      "一页看全：六种地形区（名称 + 简称 + 叠放规则）、五个采集篮的固定token构成、已解锁动物卡图版。"),
     ("result", "结算",
@@ -166,7 +169,7 @@ def build_showcase() -> None:
         )
         cards = []
         for s, title, desc in CAPTIONS:
-            fn = f"habitat-{ {'table':'table','card':'card-26','atlas':'atlas','result':'result'}[s] }-{key}.png"
+            fn = f"habitat-{ {'table':'table','card':'card-26','chat':'chat','atlas':'atlas','result':'result'}[s] }-{key}.png"
             cards.append(f"""
         <figure class="shot">
           <img src="../assets/pages/{fn}" width="750" height="1624" alt="{escape(name)} · {escape(title)}" loading="lazy">
@@ -206,7 +209,7 @@ def build_showcase() -> None:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>自然和弦 · 栖息地核心 UI 重设计（两主题 × 四屏）</title>
+<title>自然和弦 · 栖息地核心 UI 重设计（两主题 × 五屏）</title>
 <style>
   :root {{
     --ink:#3d2f26; --muted:#8a7666; --paper:#fdf8f0; --line:#e7d9c8;
@@ -244,7 +247,7 @@ def build_showcase() -> None:
   .sw {{ display:inline-flex; align-items:center; gap:5px; font-size:11px; font-family:ui-monospace,Consolas,monospace; color:#6f5c4c; background:rgba(255,255,255,.6); padding:3px 8px 3px 4px; border-radius:999px; border:1px solid rgba(120,90,60,.14); }}
   .sw i {{ width:14px; height:14px; border-radius:50%; border:1px solid rgba(0,0,0,.12); display:inline-block; }}
 
-  .shots {{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:20px; align-items:start; }}
+  .shots {{ display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:16px; align-items:start; }}
   .shot {{ margin:0; }}
   .shot img {{ width:100%; height:auto; display:block; border-radius:22px; background:#fff;
     box-shadow:0 0 0 1px rgba(60,40,20,.08), 0 22px 38px -20px rgba(60,30,20,.5), 0 2px 0 rgba(255,255,255,.7) inset; }}
@@ -300,13 +303,13 @@ def build_showcase() -> None:
     <section class="hero">
       <div>
         <div class="eyebrow">HABITAT CORE · UI REWORK · 2026-12</div>
-        <h1>自然和弦 · 栖息地核心<br>两套主题，四屏 + 六张动物卡</h1>
-        <p>依据 game-ui-design-workflow 链路重设计：先定风格契约（配色 / 字体 / 圆角 / 材质母题），再把「对局桌面 → 动物卡详情 → 区域图鉴 → 结算」四屏各出一套猫主题与经典主题的定稿图；动物卡详情直接参照 antigravity_workspace 的 CardSheet 排版（底部抽屉 / 居中卡面 / 栖息地面板 / 三行数据 / 单枚通栏主按钮），并逐张生成六张不同栖息条件的卡。主屏动物卡按 habitat-core AnimalCard 排版：不写名字，图下直接给栖息地图案（含爪印居住格）与爪印方块数，点击才看完整信息。所有画面来自同一个可交互模板，尺寸 750 × 1624（375 × 812 @2x）。</p>
+        <h1>自然和弦 · 栖息地核心<br>两套主题，五屏 + 六张动物卡</h1>
+        <p>依据 game-ui-design-workflow 链路重设计：先定风格契约（配色 / 字体 / 圆角 / 材质母题），再把「对局桌面 → 动物卡详情 → 局内聊天 → 区域图鉴 → 结算」五屏各出一套猫主题与经典主题的定稿图；动物卡详情直接参照 antigravity_workspace 的 CardSheet 排版（底部抽屉 / 居中卡面 / 栖息地面板 / 三行数据 / 单枚通栏主按钮），并逐张生成六张不同栖息条件的卡。主屏动物卡按 habitat-core AnimalCard 排版：不写名字，图下直接给栖息地图案（含爪印居住格）与爪印方块数，点击才看完整信息。所有画面来自同一个可交互模板，尺寸 750 × 1624（375 × 812 @2x）。</p>
       </div>
       <div class="meta">
         <span class="pill cat">喵喵林间 · cat_patisserie</span>
         <span class="pill cls">林语秘境 · classic_grid</span>
-        <span class="pill">3 屏 + 6 张动物卡 × 2 主题 = 18 张定稿</span>
+        <span class="pill">5 屏 × 2 主题 + 6 张动物卡示例 × 2 主题 = 20 张定稿</span>
       </div>
     </section>
 
@@ -328,7 +331,7 @@ def build_showcase() -> None:
     </section>
 
     <div class="foot">
-      逐屏可交互原型：<a href="mock/template.html?screen=table&amp;theme=cat" target="_blank">mock/template.html</a>（改 <code>screen=table|card|atlas|result</code>、<code>theme=cat|classic</code>，卡详情再加 <code>card=card_07</code> 等六张示例）。<br>
+      逐屏可交互原型：<a href="mock/template.html?screen=table&amp;theme=cat" target="_blank">mock/template.html</a>（改 <code>screen=table|card|chat|atlas|result</code>、<code>theme=cat|classic</code>，卡详情再加 <code>card=card_07</code> 等六张示例）。<br>
       重建图片：<code>python exports/build_screens.py</code>；契约与提示词位于 <code>contracts/</code> 与 <code>prompts/pages/</code>。
     </div>
   </div>

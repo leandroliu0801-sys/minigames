@@ -23,7 +23,7 @@ components:
     reusable: true
     transparent_background: true
     text_policy: dynamic
-    target_size: [355, 40]
+    target_size: [355, 38]
     states: [default, your-turn, opponent-turn]
     material: "贴纸卡 / 羊皮纸标签"
     atlas_group: topbar
@@ -37,9 +37,9 @@ components:
     reusable: true
     transparent_background: true
     text_policy: digits
-    target_size: [74, 24]
+    target_size: [46, 28]
     states: [default]
-    material: "蜂蜜黄亮面胶囊 / 黄铜币牌"
+    material: "蜂蜜黄亮面胶囊 / 黄铜币牌；flex:0 0 auto 不压缩"
     atlas_group: currency
     slice: {type: 9-slice, margins: [12, 12, 8, 8]}
     style_dependencies: [colors.accent, colors.text]
@@ -51,9 +51,9 @@ components:
     reusable: true
     transparent_background: true
     text_policy: digits
-    target_size: [60, 24]
+    target_size: [76, 26]
     states: [default, low]
-    material: "奶油胶囊 / 牛皮标签"
+    material: "奶油胶囊 / 牛皮标签；单行不换行不压缩（猫为小布袋 PNG，林语为线条图标）"
     atlas_group: badge
     slice: {type: 9-slice, margins: [12, 12, 8, 8]}
     style_dependencies: [colors.surface_alt, colors.text_muted]
@@ -65,11 +65,11 @@ components:
     reusable: true
     transparent_background: true
     text_policy: dynamic
-    target_size: [355, 26]
+    target_size: [355, 24]
     states: [take, place, confirm, turn-end, opponent, game-over]
     material: "粉色亮面胶囊 / 砖红墨印条"
     atlas_group: ribbon
-    slice: {type: 9-slice, margins: [14, 14, 12, 12]}
+    slice: {type: 9-slice, margins: [14, 14, 6, 6]}
     style_dependencies: [colors.primary, colors.on_primary]
     prompt: ""
     output: ""
@@ -79,9 +79,9 @@ components:
     reusable: true
     transparent_background: true
     text_policy: dynamic
-    target_size: [112, 34]
+    target_size: [174, 30]
     states: [default, active]
-    material: "白贴纸小卡 / 小邮票"
+    material: "白贴纸小卡 / 小邮票（2 人并排各宽约 174）"
     atlas_group: opponent
     slice: {type: 9-slice, margins: [16, 16, 12, 12]}
     style_dependencies: [colors.surface, colors.border_card]
@@ -93,9 +93,9 @@ components:
     reusable: true
     transparent_background: false
     text_policy: dynamic
-    target_size: [66, 93]
+    target_size: [67, 113]
     states: [default, can-take, selected, empty, completed]
-    material: "奶白贴纸卡 / 羊皮纸物种图版；卡面色调随首个栖息地地形；卡面=插图（上）+ 右上角分值「N 绒球/见闻」+ 小号栖息地图案（含爪印居住格与叠层角标）+ 底部爪印方块数，不显示卡名（版式同 habitat-core AnimalCard）"
+    material: "奶白贴纸卡 / 羊皮纸物种图版；卡面色调随首个栖息地地形；卡面四层自上而下：① 顶端一行 14px 高，左「可领/可收录」角章、右分值胶囊「N 绒球/见闻」（不再压在插图上）② 57×48 插图区（透明贴纸 object-fit:contain 完整展示动物，林语为 cover 裁切图版）③ 小号栖息地图案（含爪印居住格与叠层角标）④ 底部爪印方块数；不显示卡名（版式同 habitat-core AnimalCard）"
     atlas_group: cards
     slice: {type: full, margins: [0, 0, 0, 0]}
     style_dependencies: [colors.surface, colors.border_card, typography]
@@ -149,9 +149,9 @@ components:
     reusable: true
     transparent_background: false
     text_policy: dynamic
-    target_size: [52, 50]
+    target_size: [83, 58]
     states: [default, can-place, completed]
-    material: "贴纸小卡 / 羊皮纸小图版；插图 + 底部爪印（剩余方块，done 时显示分值角标），不显示卡名（版式同 habitat-core HandCard）"
+    material: "贴纸小卡 / 羊皮纸小图版；4 张等宽（flex:1 1 0）等分整行；上部 75×40 插图区（猫为透明贴纸 contain 居中，林语 cover）→ 底部爪印（剩余方块，done 时显示分值角标），不显示卡名（版式同 habitat-core HandCard）"
     atlas_group: cards
     slice: {type: full, margins: [0, 0, 0, 0]}
     style_dependencies: [colors.surface, colors.success]
@@ -163,9 +163,9 @@ components:
     reusable: true
     transparent_background: true
     text_policy: dynamic
-    target_size: [65, 76]
+    target_size: [66, 81]
     states: [default, active-take, empty]
-    material: "奶油藤篮小卡 / 木质标本托盘"
+    material: "奶油藤篮小卡 / 木质标本托盘；内边距 3，标签行 12 高（居中小字 + 当前可拿时并排「可拿」药丸），下方 60×57 品字区放 3 枚 34×37 地形徽章（上 1 下 2），摆满不浪费空白"
     atlas_group: zones
     slice: {type: 9-slice, margins: [14, 14, 12, 12]}
     style_dependencies: [colors.surface_alt, colors.primary]
@@ -177,9 +177,9 @@ components:
     reusable: true
     transparent_background: true
     text_policy: digits
-    target_size: [26, 30]
+    target_size: [34, 37]
     states: [default, selected, staged, disabled]
-    material: "马卡龙点心徽章 / 墨线邮票徽章"
+    material: "马卡龙点心徽章 / 墨线邮票徽章（采集篮主屏放大到 34×37；卡面/图鉴缩略另按容器缩放）"
     atlas_group: zones
     slice: {type: full, margins: [0, 0, 0, 0]}
     style_dependencies: [terrains]
@@ -200,14 +200,14 @@ components:
     prompt: ""
     output: ""
   - id: icon-button
-    name: 圆形图标钮（图鉴 / 记录 / 关闭 / 缩放）
+    name: 圆形图标钮（聊天 / 菜单 / 图鉴 / 记录 / 关闭 / 缩放）
     category: button
     reusable: true
     transparent_background: true
     text_policy: none
-    target_size: [38, 38]
+    target_size: [30, 30]
     states: [default, pressed, disabled]
-    material: "贴纸圆钮 / 黄铜圆钮"
+    material: "贴纸圆钮 / 黄铜圆钮（顶栏 30×30；行动条 34×42 胶囊内圆钮）"
     atlas_group: buttons
     slice: {type: full, margins: [0, 0, 0, 0]}
     style_dependencies: [colors.surface, colors.text]
@@ -269,6 +269,34 @@ components:
     style_dependencies: [colors.surface, geometry.radius.modal]
     prompt: ""
     output: ""
+  - id: chat-button
+    name: 聊天圆钮（带未读角标）
+    category: button
+    reusable: true
+    transparent_background: true
+    text_policy: digits
+    target_size: [30, 30]
+    states: [default, unread, pressed]
+    material: "白描边贴纸圆钮 + 内嵌 15px 对话气泡线条图标 + 右上角粉红未读圆角标（#FF5C7C 白字白边 15px）/ 林语=黄铜圆钮 + 砖红方章未读角标（内金线）"
+    atlas_group: buttons
+    slice: {type: full, margins: [0, 0, 0, 0]}
+    style_dependencies: [colors.surface, colors.primary, colors.text]
+    prompt: ""
+    output: ""
+  - id: chat-sheet
+    name: 局内聊天底部抽屉
+    category: popup
+    reusable: true
+    transparent_background: false
+    text_policy: dynamic
+    target_size: [375, 336]
+    states: [open, empty, cooldown, closed]
+    material: "复用 bottom-sheet 材质（猫奶油抽屉 + 粉格胶带 + 丝带标题 / 林语羊皮纸 + 签条标题，林语不压「栖」印）；消息气泡：他人白底粉边左对齐 / 自己粉色果冻右对齐（林语：羊皮纸墨线 / 砖红纸封）；系统提示居中胶囊；快捷语 6 枚单行胶囊（9px，允许收缩省略）；输入行 38 高（输入框 + 发送钮）"
+    atlas_group: panels
+    slice: {type: 9-slice, margins: [24, 24, 24, 24]}
+    style_dependencies: [colors.surface, colors.primary, geometry.radius.modal]
+    prompt: "prompts/pages/habitat-chat.md"
+    output: "assets/pages/habitat-chat-cat.png"
   - id: result-row
     name: 结算名次行
     category: panel

@@ -11,14 +11,14 @@ screens:
     primary_actions: ["拿取一篮（点采集区）", "暂放/确认放置地形", "结束回合"]
     dependencies: [theme-tokens, habitat-core PlayerView/Hints, card-data]
     layout:
-      top: ["safeTop 44", "顶栏：头像+昵称+绒球/见闻分+布袋余量+菜单圆钮", "阶段条：第 N 轮 · 阶段文案 · 轮到你 + 还剩 N 枚"]
-      center: ["对手条：最多 3 个对手小卡", "明卡行：5 张动物卡（不写卡名：插图 + 右上角分值「N 绒球/见闻」+ 小号栖息地图案（描边/爪印格=居住位置、角标=叠层）+ 底部爪印方块数=可完成几次），可领角章；点任意卡开卡详情抽屉", "19 格蜂窝花园（3-4-5-4-3 尖顶六边形，叠层/高度角标/落子/合法高亮/暂放虚线+撤回徽章/右下缩放）", "待客栏：≤4 张手牌小卡（插图 + 剩余爪印；已完成显示分值角标，不写卡名）+ 可放脉冲角章；点卡开卡详情", "采集区：5 张篮/托盘卡（各 3 枚地形徽章品字摆放），当前可拿高亮"]
+      top: ["safeTop 44", "顶栏：头像+昵称（弹性胶囊）+绒球/见闻分胶囊+布袋余量胶囊+聊天圆钮（带未读角标）+菜单圆钮", "阶段条：第 N 轮 · 阶段文案 · 轮到你 + 还剩 N 枚"]
+      center: ["对手条：最多 3 个对手小卡", "明卡行（128 高，卡 67×113）：5 张动物卡（不写卡名）：顶端一行左侧「可领/可收录」角章、右侧分值胶囊「N 绒球/见闻」（两者不再压在插图上）→ 57×48 插图区（透明贴纸 object-fit:contain 完整展示动物）→ 小号栖息地图案（描边/爪印格=居住位置、角标=叠层）→ 底部爪印方块数；点任意卡开卡详情抽屉", "19 格蜂窝花园（3-4-5-4-3 尖顶六边形，弹性高度 279，叠层/高度角标/落子/合法高亮/暂放虚线+撤回徽章/右下缩放）", "待客栏（73 高）：4 张等宽手牌等分整行（83×58，插图 75×40；剩余爪印；已完成显示分值角标，不写卡名）+ 可放脉冲角章；点卡开卡详情", "采集区（81 高）：5 张篮/托盘卡（各 3 枚地形徽章放大至 34×37 品字居中摆满），第 1 篮标签行并排「可拿」药丸 + 高亮描边"]
       bottom: ["行动条：左图鉴圆钮 · 中主按钮（确认放置）· 右记录圆钮", "safeBottom 34"]
       floating: ["花园右下角 − / ＋ / 复位"]
-    components: [screen-background, topbar-player, score-pill, bag-pill, phase-ribbon, opponent-chip, market-card, hex-tile, hex-stack-badge, animal-cube, hand-card, zone-basket, terrain-token, primary-button, icon-button]
+    components: [screen-background, topbar-player, score-pill, bag-pill, phase-ribbon, opponent-chip, market-card, chat-button, hex-tile, hex-stack-badge, animal-cube, hand-card, zone-basket, terrain-token, primary-button, icon-button]
     states: [token-take, token-place, token-place-all-staged, turn-end, opponent-turn, auto-play]
-    edge_cases: ["暂放 2/3 时主按钮显示确认放置且提示还剩 1 枚", "长昵称截断", "3 名对手时对手条 3 枚", "花园 2 层屋舍 + 已落子同格展示"]
-    data_needs: [round, phase, activePlayerId, players, bagCount, zones, market, hand, board, staged, hints]
+    edge_cases: ["暂放 2/3 时主按钮显示确认放置且提示还剩 1 枚", "长昵称截断（顶栏昵称胶囊弹性收缩省略）", "3 名对手时对手条 3 枚", "花园 2 层屋舍 + 已落子同格展示", "明卡角章与分值置顶一行不遮挡动物插图"]
+    data_needs: [round, phase, activePlayerId, players, bagCount, chatUnread, zones, market, hand, board, staged, hints]
     output:
       brief: "基准页：八段单屏；喵喵林间=奶油粉渐变底+贴纸卡片+马卡龙六边形点心+爪印；林语秘境=深青书壳+羊皮纸+双线墨框+铜版画地形块+标本针"
       prompt: "prompts/pages/habitat-table.md"
@@ -54,6 +54,29 @@ screens:
       brief: "喵喵林间=奶油抽屉+粉格胶带+丝带标题+水彩动物卡+六边形水彩图案+粉色果冻通栏按钮；林语秘境=羊皮纸抽屉+朱红「栖」印+铜版画图版+墨线地形块+砖红纸封通栏按钮。六张示例覆盖 1/2/3/4 格与红顶屋舍。"
       prompt: "prompts/pages/habitat-card-sheet.md"
       image: "assets/pages/habitat-card-{01,07,10,16,26,32}-{cat,classic}.png"
+
+  - id: habitat-chat
+    name: 局内聊天（底部抽屉）
+    category: core
+    priority: must-have
+    status: approved
+    purpose: "同桌玩家在对局中互发短消息（≤30 字、5 秒一条），不离开对局；主屏压暗保留，不暂停对局"
+    entry_points: [habitat-table.chat-button]
+    primary_actions: ["发送消息", "点快捷语填入", "关闭返回主屏"]
+    dependencies: [theme-tokens, room.chat 最近 30 条, vocabulary game.chat.*]
+    layout:
+      top: ["全屏遮罩压暗主屏（保留下方主屏的顶栏/阶段条/明卡行/花园上半）", "底部抽屉（375×812 时 top≈476，高约 336）：猫=24 圆角 + 顶部虚线 + 右上 70×48 粉色格胶带；林语=羊皮纸 10 圆角 + 内双线（此抽屉不压朱红「栖」印，避免遮住关闭钮）", "标题行：丝带标题「局内聊天」（林语为左朱红边签条）+ 右端 28×28 关闭钮"]
+      center: ["提示行（居中 8.5px）：仅同桌可见 · 一句最多 30 字 · 5 秒内只能发一条", "消息列表：他人=28px 动物头像 + 昵称 + 左对齐气泡（≤236px，圆角 14/左上 5）；自己=右对齐 + 品牌头像 + 粉底/砖红底白字气泡；系统提示=居中胶囊（奶糖猫 领养了 星糖兔 / 收录了 雪兔）"]
+      bottom: ["快捷语一行 6 枚（猫：好耶！/ 慢慢来～ / 借我一格嘛 / 轮到你啦 / 谢谢～ / 打烊见！；林语：妙哉！/ 稍安勿躁 / 借一格可好 / 该你了 / 多谢 / 下回再考）", "输入行（38 高）：输入框占位「说点什么…」+ 发送钮"]
+      floating: ["遮罩层；右上胶带（猫）"]
+    components: [bottom-sheet, chat-sheet, chat-button, primary-button, icon-button]
+    states: [unread, open, empty, cooldown, closed]
+    edge_cases: ["30 字上限与 5 秒冷却（样板内以提示行说明；发送钮冷却时置灰为样板外补充）", "换行长消息气泡在 236px 内换行不溢出", "长昵称截断", "空态：还没有人说话，先打个招呼吧～"]
+    data_needs: ["chatMessages（name/avatar/self/text）", chatUnread, chatSys, chatQuick, chatPlaceholder, cooldownMs]
+    output:
+      brief: "喵喵林间=奶油抽屉+粉格胶带+丝带标题+白底粉边/粉色果冻气泡+浅粉快捷语胶囊；林语秘境=羊皮纸抽屉+签条标题+羊皮纸墨线/砖红纸封气泡+米黄方角快捷语签。背景主屏压暗保留"
+      prompt: "prompts/pages/habitat-chat.md"
+      image: "assets/pages/habitat-chat-cat.png（喵喵林间）/ assets/pages/habitat-chat-classic.png（林语秘境）"
 
   - id: habitat-atlas
     name: 区域与动物卡图鉴

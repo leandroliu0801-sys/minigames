@@ -108,6 +108,11 @@ themes:
       rows: "三行 #FBF0E4 虚线圆角 10；右值 900 字重；爪印点 14px（未满 opacity .26 + 去饱和）"
       primary_button: "通栏 14px 圆角；linear-gradient(180deg,#FFB3C1,#FF8FA3) + 0 3px 0 rgba(214,94,122,.55)；禁用态 #F4E4D6 / #A08A76"
       accent_text: "#E0526E（数量、爪印格）"
+    chat_sheet:
+      surface: "#FFF9F2 抽屉（24px 顶部圆角 + 2px 虚线 #F3D3C2 + 右上 70×48 粉格胶带 + 丝带标题），压暗遮罩 rgba(60,40,30,.42)"
+      bubbles: "他人 #fff + 1.5px #FFE3EA 左对齐（圆角 14/左上 5）；自己 linear-gradient(180deg,#FFB6C3,#FF8FA3) 白字右对齐；系统提示 rgba(244,228,214,.78) 居中胶囊"
+      quick: "浅粉胶囊 #FFF4F6 + 1.2px #FFD3DC，9px 粗 700，单行可收缩省略"
+      input: "输入框 #FBF0E4 + 1.5px 虚线 #EBD2BC 胶囊；发送钮粉色果冻渐变；未读角标 #FF5C7C 白字白边圆"
   classic_grid:
     name: 林语秘境
     shell: book
@@ -132,6 +137,12 @@ themes:
       rows: "三行 rgba(236,220,185,.5) 虚线圆角 5；爪印点 13px 朱红（未满 opacity .26）"
       primary_button: "通栏 9px 圆角；linear-gradient(180deg,#bb4a37,#9e3626) + 内金线 #e9c08f + 0 2px 0 黑；禁用态 #e6d6b5 / #8f7a5e"
       accent_text: "#a93c2c（数量、爪印格）"
+    chat_sheet:
+      surface: "羊皮纸抽屉（10px 顶部圆角 + 1.5px #7a4d28 外框与内双线 + 左朱红边签条标题，不压「栖」印），压暗遮罩 rgba(8,18,20,.55)"
+      bubbles: "他人 #fbf3df + 1px #c6a677 方角；自己 linear-gradient(180deg,#bb4a37,#9e3626) #fff2d8；系统提示 rgba(236,220,185,.6) 小签条 #b18c58"
+      quick: "米黄方角签 #f6ead0 + #7a4d28，楷体 9px，单行可收缩省略"
+      input: "输入框 rgba(236,220,185,.55) + 1px #a5804e 方角墨框；发送钮砖红纸封块；未读角标 #a93c2c 方章内金线 #e9c08f"
+    chat_sheet_note: "局内聊天抽屉与动物卡详情共用 bottom-sheet 材质，区别仅在林语不压朱红「栖」印（避免遮住关闭钮）"
 
 terrains:
   cat_patisserie:

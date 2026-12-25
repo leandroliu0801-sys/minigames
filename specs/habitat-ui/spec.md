@@ -5,7 +5,7 @@
 - 依赖内核：`packages/games/habitat-core`（19 格蜂窝、6 种地形、32 张动物卡、5 个采集区、每回合 3 枚地形片）
 - 目标平台：微信小游戏 Canvas（基准 375×812 竖屏，逻辑坐标与 `apps/minigame` 一致）
 - 文案语言：简体中文
-- 交付形态：本目录为唯一事实库；`exports/mock/template.html` 为可交互设计稿，`exports/habitat-ui-showcase.html` 为两主题八屏总览，`assets/pages/*.png` 为 750×1624 定稿截图
+- 交付形态：本目录为唯一事实库；`exports/mock/template.html` 为可交互设计稿，`exports/habitat-ui-showcase.html` 为两主题五屏总览（含 6 张动物卡示例），`assets/pages/*.png` 为 750×1624 定稿截图
 
 ## 项目定位
 
@@ -65,12 +65,22 @@
 1. Given GAME_OVER When 进入结算 Then 第一名有皇冠/蜡封标记，我方一行高亮
 2. Given 结算页 When 点「再来一局 / 返回大厅」 Then 主次按钮层级清晰，可点
 
+### US-05 和同桌打个招呼（局内聊天）
+
+作为对局中的玩家，我希望点顶栏聊天钮就能给同桌发一句短消息或快捷语，又不用离开牌桌。
+
+验收场景：
+
+1. Given 对局中 When 点顶栏聊天圆钮 Then 底部弹出聊天抽屉，主屏压暗保留，可看到未读角标清空后的抽屉
+2. Given 抽屉打开 When 看消息区 Then 他人消息在左（头像 + 昵称 + 气泡）、自己消息在右、领养/收录提示居中
+3. Given 输入行 When 看快捷语 Then 6 枚快捷语单行不换行不溢出，点×或遮罩回主屏
+
 ## 范围
 
 ### 包含
 
-- 4 个屏幕 × 2 套主题，共 8 张定稿视觉稿（`assets/pages/`）
-- 对局主屏 `habitat-table`、动物卡详情 `habitat-card-sheet`、区域与动物图鉴 `habitat-atlas`、结算 `habitat-result`
+- 5 个屏幕 × 2 套主题，共 20 张定稿视觉稿（`assets/pages/`：table / chat / atlas / result 各 2 张 + card-sheet 6 张示例 × 2）
+- 对局主屏 `habitat-table`、动物卡详情 `habitat-card-sheet`、局内聊天 `habitat-chat`、区域与动物图鉴 `habitat-atlas`、结算 `habitat-result`
 - 可复用组件契约 `contracts/component-contract.yaml`
 - 可交互 HTML 设计稿 + 两主题总览页（`exports/`）
 
@@ -83,7 +93,7 @@
 
 ## 验收标准
 
-- 视觉：两主题 8 张图均 750×1624，文字全部可读无乱码、无截断、无溢出
-- 一致：同一组件在两主题下位置一致；同一主题四屏材质、光向、圆角、描边一致
+- 视觉：两主题 20 张图均 750×1624，文字全部可读无乱码、无截断、无溢出
+- 一致：同一组件在两主题下位置一致；同一主题五屏材质、光向、圆角、描边一致
 - 信息：主屏 8 个区域齐全且互不遮挡；卡面图案、分值、爪印数量与 `data.ts` 一致
 - 工程：`validate_project.py specs/habitat-ui` 通过（0 error、0 warning）
