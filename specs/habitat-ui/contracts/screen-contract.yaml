@@ -36,7 +36,7 @@ screens:
     layout_reference: "antigravity_workspace/projects/boardgame-hub/apps/web/src/games/habitat-core/ui/dialogs.tsx#CardSheet (Sheet + CardSheet) 与 habitat.css(.sheet / .hab-box / .sr / .primary.wide)"
     layout:
       top: ["全屏遮罩压暗主屏（保留下方主屏的顶栏/阶段条/对手/明卡行上半）", "底部抽屉自底向上撑开（375×812 时 top≈150~220，随提示行数变化）：左上 24 圆角 + 顶部虚线；猫=右上 70×48 粉色格胶带，林语=30×30 朱红「栖」印", "标题行：丝带标题「动物卡 · 居住条件」/「物种卡 · 栖息条件」+ 右端 28×28 关闭钮"]
-      center: ["居中卡面：猫=水彩动物卡（155×168 原图，max-h 204，圆角 14）；林语=204×204 铜版画图版（PLATE·No + 矢量动物 + 蜡封分值）", "名称签：居中胶囊「No.07 · 焦糖猫」（林语为楷体签条）", "栖息地面板：左 104px 六边形图案（按真实 px/anchor/habitat 还原，叠层>1 带角标，爪印格描主色）；右为 需要拼出 N 格相邻图案 / 地形条件 chips / 「动物住在爪印格：…（图中带爪印的那格）」/ 红顶屋舍说明 + 旋转与叠层提示", "三行数据：动物住在哪格（地形章+层数+（爪印格））/ 需要动物方块（爪印点 + 还差 N 只）/ 分值（未放 → 全满）"]
+      center: ["居中卡面：猫=透明模切动物贴纸（512×512 透明底，主体居中带白边+轻投影，max-h 204，object-fit:contain）；林语=204×204 铜版画图版（PLATE·No + 矢量动物 + 蜡封分值）", "名称签：居中胶囊「No.07 · 焦糖猫」（林语为楷体签条）", "栖息地面板：左 104px 六边形图案（按真实 px/anchor/habitat 还原，叠层>1 带角标，爪印格描主色）；右为 需要拼出 N 格相邻图案 / 地形条件 chips / 「动物住在爪印格：…（图中带爪印的那格）」/ 红顶屋舍说明 + 旋转与叠层提示", "三行数据：动物住在哪格（地形章+层数+（爪印格））/ 需要动物方块（爪印点 + 还差 N 只）/ 分值（未放 → 全满）"]
       bottom: ["单枚通栏主按钮（唯一主操作）：领取这张卡 / 尝试放动物（找栖息地）/ 先确认放置地形，再放动物（禁用态）"]
       floating: ["遮罩层；右上胶带（猫）或朱红角标（林语）"]
     components: [bottom-sheet, card-art-frame, pattern-diagram, paw-dots, terrain-token, primary-button, icon-button]

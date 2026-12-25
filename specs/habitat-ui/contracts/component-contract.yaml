@@ -249,7 +249,7 @@ components:
     text_policy: digits
     target_size: [296, 204]
     states: [cat, classic]
-    material: "居中水彩动物卡 155×168（max-h 204，圆角 14）/ 204×204 铜版画图版（双线墨框 + 排线 + PLATE 编号 + 蜡封分值）"
+    material: "居中透明模切动物贴纸 512×512（max-h 204，object-fit:contain，白边+轻投影）/ 204×204 铜版画图版（双线墨框 + 排线 + PLATE 编号 + 蜡封分值）"
     atlas_group: cards
     slice: {type: full, margins: [0, 0, 0, 0]}
     style_dependencies: [colors.surface_alt, themes]

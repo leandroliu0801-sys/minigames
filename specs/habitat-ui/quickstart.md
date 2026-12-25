@@ -3,7 +3,7 @@
 ## 项目
 
 - 项目 ID：`habitat-ui`
-- 当前可交付版本：v2（2026-12-25，两主题 ×（对局主屏 / 动物卡详情 6 张示例 / 图鉴 / 结算）= 18 张定稿稿）
+- 当前可交付版本：v3（2026-12-25，猫主题动物素材改为 512×512 透明模切贴纸并重出猫主题 9 张稿；林语秘境 9 张不变；合计仍 18 张定稿稿）
 - 动物卡详情版式来源：`antigravity_workspace/projects/boardgame-hub/apps/web/src/games/habitat-core/ui/dialogs.tsx` 的 `CardSheet` 与 `habitat.css` 的 `.sheet / .hab-box / .sr / .primary.wide`
 
 ## 输入
@@ -15,7 +15,7 @@
 - 屏幕契约：`contracts/screen-contract.yaml`
 - 组件契约：`contracts/component-contract.yaml`
 - 资源清单：`contracts/asset-manifest.yaml`
-- 喵喵林间插画素材：`exports/mock/art/`（复制自 `antigravity_workspace/projects/boardgame-hub/themes/cat_patisserie/assets/habitat_core/bitmaps`：animals / terrain / badges / paws / decor / brand）
+- 喵喵林间插画素材：`exports/mock/art/`（复制自 `antigravity_workspace/projects/boardgame-hub/themes/cat_patisserie/assets/habitat_core/bitmaps`：animals / terrain / badges / paws / decor / brand）；其中 `art/animals/*.png` 8 张已加工为 512×512 透明底模切贴纸（角色居中、白色模切边 + 轻投影，取代旧版 155×168 圆角方框水彩图），模板用 `object-fit:contain` 呈现
 - 林语秘境插画素材：`exports/mock/art/classic/animals/*.jpg`（图像生成的博物图鉴风动物插画，12 个物种；卡面图版 / 明卡 / 图鉴 / 头像共用）与 `exports/mock/art/classic/terrain/terr_*.jpg`（同风格 6 张地形插画：岩峰 / 河流 / 树干 / 树冠 / 草甸 / 屋舍；棋盘 / 采集篮 / 卡面图案 / 图鉴共用）
 
 ## 一次性交付说明
@@ -28,7 +28,12 @@
 # 1. 校验工程（在 D:/minigames 下，需要 PyYAML）
 python tools/game-ui-design-workflow/scripts/validate_project.py specs/habitat-ui --strict
 
+# 1.5 重做猫主题动物贴纸（可选；仅 macOS，旧 155×168 方框图 → 512×512 透明贴纸）
+swiftc -O exports/match_cutout.swift -o /tmp/match_cutout   # 编译 Vision 抠图工具
+MATCH_CUTOUT=/tmp/match_cutout python exports/stickerize_animals.py --in <旧动物图目录> --out exports/mock/art/animals
+
 # 2. 用可交互设计稿重出定稿图与总览（在 specs/habitat-ui 下；需要 Pillow + 本机 Edge/Chrome）
+#    若本机 Chrome 无头启动即崩（SIGTRAP），可包一层脚本追加 --no-sandbox，并用 HABITAT_BROWSER 指向它
 python exports/build_screens.py                   # 无头渲染 template.html：3 屏×2 主题 + 6 张动物卡×2 主题 → assets/pages/*.png，并重建总览
 python exports/build_screens.py --screen card --theme cat --preview   # 只出 6 张卡的单主题预览到 exports/build/
 python exports/build_screens.py --screen card --card card_07 --theme classic --preview  # 只出单张卡单主题预览
@@ -49,4 +54,5 @@ python exports/build_screens.py --clean           # 清空 exports/build/ 下的
 - [x] 主屏 8 段、卡面图案/分值/爪印数取真实 `data.ts`
 - [x] 卡详情版式与 antigravity `CardSheet` 一致：底部抽屉 / 居中卡面 / 名称签 / 栖息地面板（左图案右要点）/ 三行数据 / 单枚通栏主按钮
 - [x] 6 张卡的 `px`/`anchor`/`habitat`/`points`/`cubes` 与 `data.ts` 逐项一致
+- [x] 猫主题动物为 512×512 透明底模切贴纸（白边 + 轻投影、主体居中，无方框底板）
 - [x] `validate_project.py --strict` 0 error 0 warning

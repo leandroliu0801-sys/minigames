@@ -116,7 +116,7 @@
   .theme-classic .mcard .art{border-radius:4px}
   .mcard .art svg{width:38px;height:38px;position:relative;z-index:1}
   .mcard .art .aimg{border-radius:7px;position:relative;z-index:1}
-  .theme-cat .mcard .art .aimg{object-fit:cover;object-position:50% 36%}
+  .theme-cat .mcard .art .aimg{object-fit:contain;object-position:50% 50%;border-radius:0;transform:scale(1.24)}
   .theme-classic .mcard .art .aimg{object-fit:cover;object-position:50% 36%}
   .mcard .pt-badge{position:absolute;right:5px;top:5px;z-index:2;height:15px;padding:0 5px;border-radius:7px;display:flex;align-items:center;gap:2px;font-size:9px;font-weight:900;line-height:1;color:#E0526E;background:rgba(255,253,249,.94);box-shadow:0 1px 0 rgba(155,110,90,.16);white-space:nowrap}
   .mcard .pt-badge small{font-size:7.5px;font-weight:800}
@@ -161,7 +161,7 @@
   .hcard .hart{width:40px;height:35px;flex:0 0 35px;border-radius:7px;display:grid;place-items:center;overflow:hidden}
   .hcard .hart svg{width:34px;height:34px}
   .hcard .hart .aimg{border-radius:6px}
-  .theme-cat .hcard .hart .aimg{object-fit:cover;object-position:50% 36%}
+  .theme-cat .hcard .hart .aimg{object-fit:contain;border-radius:0;transform:scale(1.18)}
   .theme-classic .hcard .hart .aimg{object-fit:cover;object-position:50% 36%}
   .hcard .hpaws{display:flex;gap:1px;align-items:center;justify-content:center;height:9px;flex:0 0 9px}
   .hcard .hpaws .pdot{width:8px;height:8px}
@@ -421,10 +421,10 @@
   /* ---------- cat theme · antigravity hand-drawn watercolor art ---------- */
   .aimg{display:block;width:100%;height:100%;object-fit:cover;position:relative;z-index:1}
   .theme-cat .avatar{padding:0}
-  .theme-cat .avatar .aimg,.theme-cat .oava .aimg,.theme-cat .rava .aimg{border-radius:50%}
-  .theme-cat .mcard .art .aimg{object-fit:cover;object-position:50% 36%;border-radius:7px}
-  .theme-cat .hcard .hart .aimg{object-fit:cover;object-position:50% 36%}
-  .theme-cat .acard .aart .aimg{object-fit:contain}
+  .theme-cat .avatar .aimg,.theme-cat .oava .aimg,.theme-cat .rava .aimg{border-radius:50%;object-fit:contain;transform:scale(1.16)}
+  .theme-cat .mcard .art .aimg{object-fit:contain;object-position:50% 50%;border-radius:0;transform:scale(1.24)}
+  .theme-cat .hcard .hart .aimg{object-fit:contain;border-radius:0;transform:scale(1.18)}
+  .theme-cat .acard .aart .aimg{object-fit:contain;transform:scale(1.1)}
   .theme-cat .bag-pill img.pouch{height:17px;width:auto;margin:-2px 0;display:block}
   .theme-cat .r-title-wrap{position:relative;display:grid;place-items:center;padding:8px 36px 9px;margin-top:2px}
   .theme-cat .r-ribbon{position:absolute;inset:0;width:100%;height:100%;z-index:0}

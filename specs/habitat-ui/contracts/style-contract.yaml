@@ -89,7 +89,7 @@ themes:
     shell: sticker
     art_style: "水彩手绘绘本：柔边水彩上色 + 彩铅勾线 + 纸纹留白，全部复用项目已有位图"
     art_source: "antigravity_workspace/projects/boardgame-hub/themes/cat_patisserie/assets/habitat_core/bitmaps -> exports/mock/art/"
-    art_assets: ["animals/*.png(8)", "terrain/*.png(6)", "badges/*.png(6)", "paws/*.png(6)", "decor/*.png(6)", "brand/*.png(2)"]
+    art_assets: ["animals/*.png(8，512×512 透明贴纸)", "terrain/*.png(6)", "badges/*.png(6)", "paws/*.png(6)", "decor/*.png(6)", "brand/*.png(2)"]
     display_font: '"YouYuan","Yuanti SC","PingFang SC","Microsoft YaHei",sans-serif'
     body_font: '"PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif'
     radius: {sm: 12, md: 18, lg: 26, pill: 999}
@@ -102,7 +102,7 @@ themes:
       sheet_radius: "24px 24px 0 0"
       sheet_top_rule: "2px dashed #F3D3C2 + 右上 70×48 粉色格胶带（8°）"
       title_ribbon: "art/decor/ribbon.png 丝带 + 14px 圆体粗字"
-      art: "居中水彩动物卡（155×168 原图，max-height 204，圆角 14）"
+      art: "居中透明模切动物贴纸（512×512 透明底，白边+轻投影，max-height 204，object-fit:contain）"
       name_tag: "白底粉边胶囊 No.XX · 卡名"
       panel: "背景 #FBF0E4 / 1.5px 虚线 #EBD2BC / 圆角 14 / 左 104px 图案右要点"
       rows: "三行 #FBF0E4 虚线圆角 10；右值 900 字重；爪印点 14px（未满 opacity .26 + 去饱和）"
