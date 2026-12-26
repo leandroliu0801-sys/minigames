@@ -230,21 +230,21 @@ describe('服务端 REST', () => {
     expect(themes.data.themes[0].gameTitles.gizmos_core).toBe('爆珠糖屋');
     expect([...themes.data.themes[1].games].sort()).toEqual(['gems_core', 'gizmos_core', 'grid_core', 'habitat_core', 'island_core']);
     expect(themes.data.themes[1].gameTitles.gems_core).toBeTruthy();
-    expect(themes.data.themes[1].gameTitles.habitat_core).toBe('林语秘境');
-    expect(themes.data.themes[1].gameTitles.island_core).toBe('新大陆总督');
-    expect(themes.data.themes[1].gameTitles.gizmos_core).toBe('爆珠工坊');
+    expect(themes.data.themes[1].gameTitles.habitat_core).toBe('自然和弦');
+    expect(themes.data.themes[1].gameTitles.island_core).toBe('波多黎各');
+    expect(themes.data.themes[1].gameTitles.gizmos_core).toBe('爆珠发明');
     // pack.brand：经典主题为 habitat_core 单独提供标语与封面，其它玩法回退主题级品牌
     expect(themes.data.themes[1].gameTaglines?.habitat_core).toBe('采集地形、拼出栖息地、记录物种见闻');
     expect(themes.data.themes[1].gameTaglines?.grid_core).toBe('竞拍电厂、囤积燃料、点亮整张版图');
-    expect(themes.data.themes[1].gameCovers?.habitat_core).toBe('/themes/classic_grid/preview/habitat-cover.svg');
-    expect(themes.data.themes[1].gameCovers?.grid_core).toBe('/themes/classic_grid/preview/cover.svg');
+    expect(themes.data.themes[1].gameCovers?.habitat_core).toBe('/themes/classic_grid/preview/habitat-cover.jpg');
+    expect(themes.data.themes[1].gameCovers?.grid_core).toBe('/themes/classic_grid/preview/grid-cover.jpg');
     const habCover = await fetch(baseUrl + themes.data.themes[1].gameCovers!.habitat_core);
     expect(habCover.status).toBe(200);
-    expect(habCover.headers.get('content-type')).toContain('svg');
+    expect(habCover.headers.get('content-type')).toContain('jpeg');
     // 主题静态资源可访问
     const cover = await fetch(baseUrl + themes.data.themes[0].preview.cover);
     expect(cover.status).toBe(200);
-    expect(cover.headers.get('content-type')).toContain('svg');
+    expect(cover.headers.get('content-type')).toContain('jpeg');
     // habitat_core 位图水彩分件与预览 PNG 走静态 URL（bundle 只内联 SVG）
     const hex = await fetch(baseUrl + '/themes/classic_grid/assets/habitat_core/bitmaps/terrain/hexes/terr_blue.png');
     expect(hex.status).toBe(200);
@@ -281,8 +281,8 @@ describe('服务端 REST', () => {
     expect(hab.data.skinId).toBe('classic_grid');
     expect(hab.data.gameId).toBe('habitat_core');
     expect(hab.data.tagline).toBe('采集地形、拼出栖息地、记录物种见闻');
-    expect(hab.data.preview.cover).toBe('preview/habitat-cover.svg');
-    expect(hab.data.vocabulary.gameTitle).toBe('林语秘境');
+    expect(hab.data.preview.cover).toBe('preview/habitat-cover.jpg');
+    expect(hab.data.vocabulary.gameTitle).toBe('自然和弦');
     expect(hab.data.vocabulary.scoreUnit).toBe('见闻');
     expect(hab.data.tokens.color.terrain?.terr_red?.main).toBeTruthy();
     expect(hab.data.assets.habitat?.boardHex).toBeTruthy();

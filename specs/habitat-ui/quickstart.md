@@ -16,7 +16,7 @@
 - 组件契约：`contracts/component-contract.yaml`
 - 资源清单：`contracts/asset-manifest.yaml`
 - 喵喵林间插画素材：`exports/mock/art/`（复制自 `antigravity_workspace/projects/boardgame-hub/themes/cat_patisserie/assets/habitat_core/bitmaps`：animals / terrain / badges / paws / decor / brand）；其中 `art/animals/*.png` 8 张已加工为 512×512 透明底模切贴纸（角色居中、白色模切边 + 轻投影，取代旧版 155×168 圆角方框水彩图），模板用 `object-fit:contain` 呈现
-- 林语秘境插画素材：`exports/mock/art/classic/animals/*.jpg`（图像生成的博物图鉴风动物插画，12 个物种；卡面图版 / 明卡 / 图鉴 / 头像共用）与 `exports/mock/art/classic/terrain/terr_*.jpg`（同风格 6 张地形插画：岩峰 / 河流 / 树干 / 树冠 / 草甸 / 屋舍；棋盘 / 采集篮 / 卡面图案 / 图鉴共用）
+- 自然和弦插画素材：`exports/mock/art/classic/animals/*.jpg`（图像生成的博物图鉴风动物插画，12 个物种；卡面图版 / 明卡 / 图鉴 / 头像共用）与 `exports/mock/art/classic/terrain/terr_*.jpg`（同风格 6 张地形插画：岩峰 / 河流 / 树干 / 树冠 / 草甸 / 屋舍；棋盘 / 采集篮 / 卡面图案 / 图鉴共用）
 
 ## 一次性交付说明
 

@@ -1,7 +1,7 @@
 /**
  * S7 房间联机内核测试（src/online/room-core.ts）
  * 覆盖：建房 / 加入 / 准备 / 配置 / 添加机器人 / 开始 / 操作 / 同步 / 离开 / 再来一局 / 我的房间；
- *       回合归属校验、非法操作不改状态、playerView 隐藏信息隔离、离线 15 秒与超时托管、乐观锁重试、并发重复提交。
+ *       回合归属校验、非法操作不改状态、playerView 隐藏信息隔离、掉线宽限（= 房间每回合时间）与超时托管、乐观锁重试、并发重复提交。
  */
 import { describe, expect, it } from 'vitest';
 import { gemsCorePlugin, type GemsAction, type GemsState } from '@boardgame/gems-core';
@@ -299,7 +299,7 @@ describe('S7 房间联机内核', () => {
     expect((await env.doc(code)).seed).not.toBe(d.seed);
   });
 
-  it('断线恢复（15 秒宽限）与超时托管：离线/超时的玩家回合由服务端自动代打，在线玩家照常操作', async () => {
+  it('断线恢复与离线/超时托管：掉线短于房间「每回合时间」不托管，等回合倒计时结束（或掉线超过回合时间）才由服务端代打', async () => {
     const env = makeEnv();
     const { room } = await env.call('openidA', 'createRoom', { gameId: 'gems_core', config: { turnTimeoutSeconds: 60 } });
     const code = room.code;
@@ -308,9 +308,10 @@ describe('S7 房间联机内核', () => {
     await env.call('openidA', 'startRoom', { code });
     const whoOfPid: Record<string, string> = { p1: 'openidA', p2: 'openidB' };
     const otherOf = (openid: string) => (openid === 'openidA' ? 'openidB' : 'openidA');
+    const pidOf = (openid: string) => (openid === 'openidA' ? 'p1' : 'p2');
     const curPid = async () => gemsCorePlugin.getTurnInfo((await env.doc(code)).state as GemsState).activePlayerIds[0];
 
-    // 15 秒内「重进」：B 断线 10 秒后 joinRoom 同一房号 → 恢复为对局中的自己
+    // 一个回合时间内「重进」：B 断线 10 秒后 joinRoom 同一房号 → 恢复为对局中的自己
     env.advance(10000);
     const back = await env.call('openidB', 'joinRoom', { code });
     expect(back.ok).toBe(true);
@@ -328,13 +329,21 @@ describe('S7 房间联机内核', () => {
     const vAfterMove = (await env.doc(code)).stateVersion;
     expect(whoOfPid[await curPid()]).toBe(q);
 
-    // P 立刻 sync（Q 还在 15 秒宽限内）→ 不应替 Q 代打
+    // P 立刻 sync（Q 刚在线）→ 不应替 Q 代打
     const pSoon = await env.call(p0, 'sync', { code });
     expect(whoOfPid[await curPid()]).toBe(q);
     expect(pSoon.room.stateVersion).toBe(vAfterMove);
 
-    // 超过 15 秒 Q 仍未出现 → P 再 sync，服务端把 Q 的回合代打掉，重新轮到 P
+    // Q 掉线 16 秒：已超过旧版 15 秒宽限，但短于房间「每回合时间」60 秒、回合倒计时也没到 → 不托管，仍显示在线
     env.advance(16000);
+    const pMid = await env.call(p0, 'sync', { code });
+    expect(pMid.ok).toBe(true);
+    expect((await env.doc(code)).stateVersion).toBe(vAfterMove);
+    expect(whoOfPid[await curPid()]).toBe(q);
+    expect(pMid.room.members.find((m: any) => m.pid === pidOf(q)).online).toBe(true);
+
+    // 掉线满 61 秒（> 房间每回合时间 60 秒）且回合倒计时已走完 → P 再 sync，服务端把 Q 的回合代打掉，重新轮到 P
+    env.advance(45000);
     const pLater = await env.call(p0, 'sync', { code });
     expect(pLater.ok).toBe(true);
     const d2 = await env.doc(code);
@@ -346,13 +355,52 @@ describe('S7 房间联机内核', () => {
     expect(backQ.room.stateVersion).toBe(d2.stateVersion);
     expect(backQ.room.members.find((m: any) => m.isSelf).online).toBe(true);
 
-    // 超时托管：P 在线但超过每回合 60 秒不动 → P 的 sync 触发服务端把 P 的回合代打（状态推进，不再卡住）
-    env.advance(61000);
+    // 超时托管：P 在线（每 2.5 秒正常轮询，lastSeenAt 一直被刷新）但超过每回合 60 秒不动 → 服务端按回合倒计时超时代打
     const vBefore = (await env.doc(code)).stateVersion;
-    const afterTimeout = await env.call(p0, 'sync', { code });
-    expect(afterTimeout.ok).toBe(true);
-    const dAfter = await env.doc(code);
-    expect(dAfter.stateVersion).toBeGreaterThan(vBefore);
+    for (let i = 0; i < 26; i++) {
+      env.advance(2500);
+      await env.call(q, 'sync', { code });
+      await env.call(p0, 'sync', { code });
+    }
+    expect((await env.doc(code)).stateVersion).toBeGreaterThan(vBefore);
+  });
+
+  it('房主把每回合时间设为 5 分钟：掉线 2 分钟不托管且仍显示在线，等 5 分钟回合倒计时走完才由服务端代打', async () => {
+    const env = makeEnv();
+    const { room } = await env.call('openidA', 'createRoom', { gameId: 'gems_core', config: { targetPoints: 12, turnTimeoutSeconds: 300 } });
+    const code = room.code;
+    await env.call('openidB', 'joinRoom', { code });
+    await env.call('openidB', 'readyRoom', { code });
+    await env.call('openidA', 'startRoom', { code });
+    const curPid = async () => gemsCorePlugin.getTurnInfo((await env.doc(code)).state as GemsState).activePlayerIds[0];
+
+    // 先手方正常走一步 → 轮到另一方（下称 secondary）
+    const whoOf: Record<string, string> = { p1: 'openidA', p2: 'openidB' };
+    const firstPid = await curPid();
+    const secondPid = firstPid === 'p1' ? 'p2' : 'p1';
+    const firstWho = whoOf[firstPid];
+    const d0 = await env.doc(code);
+    const aMove = await env.call(firstWho, 'move', { code, action: gemsCorePlugin.pickBotAction(d0.state as GemsState, firstPid) as GemsAction });
+    expect(aMove.ok).toBe(true);
+    const v0 = (await env.doc(code)).stateVersion;
+    expect(await curPid()).toBe(secondPid);
+
+    // 轮到 secondary 时他掉线 2 分钟（120 秒 < 300 秒）：不托管、仍算在线
+    env.advance(120000);
+    const mid = await env.call(firstWho, 'sync', { code });
+    expect(mid.ok).toBe(true);
+    expect((await env.doc(code)).stateVersion).toBe(v0);
+    expect(await curPid()).toBe(secondPid);
+    expect(mid.room.members.find((m: any) => m.pid === secondPid).online).toBe(true);
+
+    // 5 分钟倒计时走完（掉线累计 301 秒 > 一个回合时间）→ 先手方再 sync 触发托管，回合回到先手方，secondary 标记离线
+    env.advance(181000);
+    const later = await env.call(firstWho, 'sync', { code });
+    expect(later.ok).toBe(true);
+    const d1 = await env.doc(code);
+    expect(d1.stateVersion).toBeGreaterThan(v0);
+    expect(await curPid()).toBe(firstPid);
+    expect(later.room.members.find((m: any) => m.pid === secondPid).online).toBe(false);
   });
 
   it('对局中离开/掉线可恢复；掉线玩家回合由服务端持续托管，对局能被打完并结算', async () => {
@@ -376,7 +424,7 @@ describe('S7 房间联机内核', () => {
     expect(re.room.selfPid).toBe('p2');
     expect(re.room.members.find((m: any) => m.isSelf).left).toBe(false);
 
-    // 此后 B 不再出现（杀进程）：A 每走一步后等 16 秒，服务端托管掉 B 的回合，再轮到 A；直到整局打完
+    // 此后 B 不再出现（杀进程）：A 每走一步后等 61 秒（超过房间每回合时间 60 秒），服务端托管掉 B 的回合，再轮到 A；直到整局打完
     let guard = 0;
     while ((await env.doc(code)).status === 'playing' && guard < 200) {
       guard += 1;
@@ -387,7 +435,7 @@ describe('S7 房间联机内核', () => {
         const r = await env.call('openidA', 'move', { code, action: act });
         expect(r.ok, JSON.stringify(r)).toBe(true);
       } else {
-        env.advance(16000);
+        env.advance(61000);
         const r = await env.call('openidA', 'sync', { code });
         expect(r.ok).toBe(true);
       }
@@ -598,9 +646,9 @@ describe('S7 联机文案与错误码映射', () => {
       expect(cls.t(k), `cls ${k}`).not.toBe(k);
     }
     expect(remoteErrKeys.length).toBeGreaterThanOrEqual(6);
-    // 两主题口吻不同（店长 / 阁主）
+    // 两主题口吻不同（店长 / 房主）
     expect(cat.t('game.remote.statusHost')).toBe('你是店长');
-    expect(cls.t('game.remote.statusHost')).toBe('你是阁主');
+    expect(cls.t('game.remote.statusHost')).toBe('你是房主');
     expect(cat.t('game.remote.title')).not.toBe(cls.t('game.remote.title'));
     expect(cat.t('game.remote.ready')).not.toBe(cls.t('game.remote.readyCancel'));
     // 插值
@@ -992,5 +1040,34 @@ describe('S7 联机同步优化（轻量签名 / 事件增量 / 心跳节流 / �
     await flush();
     expect(errors).toEqual(['NETWORK']);
     expect(s.busy).toBe(false);
+  });
+});
+
+describe('S7 房间成员资料跟随全局「我的」资料（昵称/头像不再显示默认名）', () => {
+  it('建房/加入用调用方资料；改名后 sync 与重新 joinRoom 都会刷新昵称头像（不新增座位）', async () => {
+    const env = makeEnv();
+    const c = await env.call('openidA', 'createRoom', { gameId: 'gems_core' });
+    const code = c.room.code;
+    expect(c.room.members[0]).toMatchObject({ nickname: '小刘', avatar: 'cat' });
+    const j = await env.call('openidB', 'joinRoom', { code });
+    expect(j.room.members[1]).toMatchObject({ nickname: '阿珍', avatar: 'fox' });
+
+    // A 在「我的」里改成「小狮子」+ 狮子头像 → 下一次 sync 自动刷新房间里自己的昵称头像
+    const s = await env.engine.handle('sync', 'openidA', { code }, { nickname: '小狮子', avatar: 'lion' });
+    expect(s.ok).toBe(true);
+    expect(s.room.members[0]).toMatchObject({ nickname: '小狮子', avatar: 'lion' });
+    // B 同步时也能看到 A 的新昵称
+    const b = await env.call('openidB', 'sync', { code });
+    expect(b.room.members[0]).toMatchObject({ nickname: '小狮子', avatar: 'lion' });
+
+    // B 改名后重新 joinRoom 同一房号 → 昵称头像也刷新，且不新增座位
+    const b2 = await env.engine.handle('joinRoom', 'openidB', { code }, { nickname: '阿虎', avatar: 'tiger' });
+    expect(b2.ok).toBe(true);
+    expect(b2.room.members).toHaveLength(2);
+    expect(b2.room.members[1]).toMatchObject({ nickname: '阿虎', avatar: 'tiger' });
+
+    // 头像选回「昵称首字」（空串）也生效
+    const s2 = await env.engine.handle('sync', 'openidA', { code }, { nickname: '小狮子', avatar: '' });
+    expect(s2.room.members[0].avatar).toBe('');
   });
 });

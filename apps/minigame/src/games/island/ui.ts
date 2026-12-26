@@ -45,6 +45,10 @@ export type Pal = {
   tabOnLip: string;
   tabText: string;
   pickedBg: string;
+  /** 常规卡片底（半透明，透出页签主题底图） */
+  cardBg: string;
+  /** 虚线提示/占位卡底（半透明，透出页签主题底图） */
+  softBg: string;
   pickedLine: string;
   coinSoft: string;
   coinInk: string;
@@ -104,7 +108,9 @@ export function palOf(th: IslandTheme): Pal {
     tabOnText: classic ? '#F7ECD2' : '#FFFFFF',
     tabOnLip: classic ? '#122426' : '#E46D86',
     tabText: classic ? '#7D674B' : '#9A8474',
-    pickedBg: classic ? '#F7E8C8' : '#FFEFF3',
+    pickedBg: classic ? rgba('#F7E8C8', 0.9) : rgba('#FFEFF3', 0.9),
+    cardBg: rgba(surface, classic ? 0.8 : 0.84),
+    softBg: rgba(surface2, classic ? 0.64 : 0.7),
     pickedLine: primary,
     coinSoft: mixHex(accent, 24, surface),
     coinInk: mixHex(accentD, 55, '#3A2408'),
@@ -112,7 +118,7 @@ export function palOf(th: IslandTheme): Pal {
     sea1: classic ? '#DFE6DC' : '#E6F5FF',
     sea2: classic ? '#F1E6C9' : '#FFF3E4',
     sea3: classic ? '#E9D7B0' : '#FFE4EC',
-    cellBg: rgba(surface, 0.9),
+    cellBg: rgba(surface, classic ? 0.8 : 0.84),
     shadow: classic ? 'rgba(60,40,20,0.20)' : 'rgba(155,110,80,0.16)',
     cProd: th.c('green', classic ? '#4D7639' : '#7BC47F'),
     cSmall: primary,

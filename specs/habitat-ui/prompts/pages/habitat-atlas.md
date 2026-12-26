@@ -8,13 +8,13 @@
 ## 视觉约束
 
 - 喵喵林间插画素材：直接复用 antigravity_workspace/projects/boardgame-hub/themes/cat_patisserie/assets/habitat_core/bitmaps 的水彩手绘位图（复制在 `exports/mock/art/`：animals 8、terrain 6、badges 6、paws 6、decor 6、brand 2），模板里以 `<img>` / SVG `<image>` 引用；不再画矢量动物脸或用生成式插画。
-- 林语秘境插画素材：使用图像生成的复古博物图鉴插画 `exports/mock/art/classic/animals/{cat,rabbit,fox,squirrel,otter,mole,deer,bird,dove,goose,bear,sheep}.jpg`（铜版画排线 + 水彩淡彩 + 羊皮纸底，1024×1024），模板里 `animalSVG()` 在经典主题下以 `<img class="aimg cimg">` 引用；不再使用手写矢量动物脸。地形六边形同样使用同风格生成的 `exports/mock/art/classic/terrain/{terr_grey,terr_blue,terr_brown,terr_green,terr_yellow,terr_red}.jpg`（岩峰/河流/树干/树冠/草甸/屋舍），`terrainTile()` 以六边形 clip 裁切 + 墨线边 + 主色淡罩。
+- 自然和弦插画素材：使用图像生成的复古博物图鉴插画 `exports/mock/art/classic/animals/{cat,rabbit,fox,squirrel,otter,mole,deer,bird,dove,goose,bear,sheep}.jpg`（铜版画排线 + 水彩淡彩 + 羊皮纸底，1024×1024），模板里 `animalSVG()` 在经典主题下以 `<img class="aimg cimg">` 引用；不再使用手写矢量动物脸。地形六边形同样使用同风格生成的 `exports/mock/art/classic/terrain/{terr_grey,terr_blue,terr_brown,terr_green,terr_yellow,terr_red}.jpg`（岩峰/河流/树干/树冠/草甸/屋舍），`terrainTile()` 以六边形 clip 裁切 + 墨线边 + 主色淡罩。
 - 继承 `style-contract.yaml`；地形块与主屏同源；动物卡与主屏明卡同构（放大到 78×104）
 - 六种地形按「山 / 溪 / 干 / 冠 / 田 / 屋」固定顺序 3×2 网格
 
 ## 布局与组件
 
-- 标题区：返回钮 + 「区域图鉴 · 喵喵林间」/「荒野图谱 · 林语秘境」+ 副标题「六种地形 · 五个采集区 · 物种图版」
+- 标题区：返回钮 + 「区域图鉴 · 喵喵林间」/「荒野图谱 · 自然和弦」+ 副标题「六种地形 · 五个采集区 · 物种图版」
 - 六地形区（3×2）：六边形地形块 + 名称 + 短名章 + 叠放提示（山可叠 3 层 / 树叠在树干 1–2 层 / 屋舍 2 层红顶 / 溪·田 不可叠）
 - 五采集区：横排 5 张篮/托盘（第 1 篮 … 第 5 篮，各 3 枚徽章）
 - 动物卡图版（4×2）：曲奇鼹/鼹鼠、焦糖猫/猞猁、慕斯鹿/梅花鹿、芝士狐/赤狐、栗子松鼠/松鼠、蜂蜜獭/水獭、星糖兔/雪兔、彩糖雉/虹雉
@@ -26,7 +26,7 @@
 ## 图像生成提示词
 
 ```
-竖屏移动端桌游的图鉴页，375×812，标题「区域图鉴 · 喵喵林间」/「荒野图谱 · 林语秘境」：
+竖屏移动端桌游的图鉴页，375×812，标题「区域图鉴 · 喵喵林间」/「荒野图谱 · 自然和弦」：
 上部 3×2 网格展示六种六边形地形（蛋白霜奶油山丘、蓝莓溪流、饼干树干、抹茶树冠、蛋糕田野、草莓小屋；林语版为同风格生成的博物图鉴地形插画：岩峰、河流、树干、树冠、草甸、屋舍，六边形 clip + 墨线框），每格带名称与短名角标；
 中部横排五个采集篮/标本托盘，各盛三枚地形徽章；
 下部 4×2 共八张动物卡小图版（原创动物脸插画、名称、分值星徽/蜡封、爪印点、图案缩略）；

@@ -16,7 +16,7 @@ export const THEME_META = {
       "isDefault": true,
       "rarity": "standard",
       "coverKey": "cover_cat_patisserie",
-      "cover": "images/cover_cat_patisserie.png",
+      "cover": "images/cover_cat_patisserie.jpg",
       "tokens": {
         "bgGradient": {
           "raw": "linear-gradient(160deg, #FFF7EC 0%, #FFE6EE 55%, #FFE9D6 100%)",
@@ -118,14 +118,14 @@ export const THEME_META = {
         "gems_core": {
           "gameId": "gems_core",
           "gameTitle": "喵喵甜品屋",
-          "tagline": "和猫猫一起烘焙美味星！",
+          "tagline": "收集甜点、烘焙甜品卡、赢得美食家青睐",
           "meta": "2-4 位甜点师 · 约 25 分钟 · 软萌轻策略",
           "section": "今天想开哪一局？",
           "coverKey": "cover_cat_patisserie",
-          "cover": "images/cover_cat_patisserie.png",
+          "cover": "images/cover_cat_patisserie.jpg",
           "vocab": {
             "gameTitle": "喵喵甜品屋",
-            "tagline": "和猫猫一起烘焙美味星！",
+            "tagline": "收集甜点、烘焙甜品卡、赢得美食家青睐",
             "lobby.meta": "2-4 位甜点师 · 约 25 分钟 · 软萌轻策略",
             "lobby.section": "今天想开哪一局？"
           }
@@ -133,14 +133,14 @@ export const THEME_META = {
         "grid_core": {
           "gameId": "grid_core",
           "gameTitle": "糖果工坊",
-          "tagline": "和猫猫一起烘焙美味星！",
+          "tagline": "竞拍烤炉、囤积糖料、点亮甜品镇",
           "meta": "2-4 人 · 约 60 分钟 · 甜蜜经营策略",
           "section": "今天想开哪一局？",
           "coverKey": "cover_cat_patisserie",
-          "cover": "images/cover_cat_patisserie.png",
+          "cover": "images/cover_cat_patisserie.jpg",
           "vocab": {
             "gameTitle": "糖果工坊",
-            "tagline": "和猫猫一起烘焙美味星！",
+            "tagline": "竞拍烤炉、囤积糖料、点亮甜品镇",
             "lobby.meta": "2-4 人 · 约 60 分钟 · 甜蜜经营策略",
             "lobby.section": "今天想开哪一局？"
           }
@@ -148,14 +148,14 @@ export const THEME_META = {
         "habitat_core": {
           "gameId": "habitat_core",
           "gameTitle": "喵喵林间",
-          "tagline": "和猫猫一起烘焙美味星！",
+          "tagline": "收集地形点心、拼出小窝、记录动物见闻",
           "meta": "{n} 人 · 约 30～45 分钟",
           "section": "今日花园",
           "coverKey": "cover_cat_patisserie",
-          "cover": "images/cover_cat_patisserie.png",
+          "cover": "images/cover_cat_patisserie.jpg",
           "vocab": {
             "gameTitle": "喵喵林间",
-            "tagline": "和猫猫一起烘焙美味星！",
+            "tagline": "收集地形点心、拼出小窝、记录动物见闻",
             "lobby.meta": "{n} 人 · 约 30～45 分钟",
             "lobby.section": "今日花园"
           }
@@ -163,14 +163,14 @@ export const THEME_META = {
         "island_core": {
           "gameId": "island_core",
           "gameTitle": "喵喵庄园",
-          "tagline": "和猫猫一起烘焙美味星！",
+          "tagline": "种甜品田、开小镇店铺、装船赚奶油星",
           "meta": "2-4 人 · 约 60～90 分钟",
           "section": "今天想开哪一局？",
           "coverKey": "cover_cat_patisserie",
-          "cover": "images/cover_cat_patisserie.png",
+          "cover": "images/cover_cat_patisserie.jpg",
           "vocab": {
             "gameTitle": "喵喵庄园",
-            "tagline": "和猫猫一起烘焙美味星！",
+            "tagline": "种甜品田、开小镇店铺、装船赚奶油星",
             "lobby.meta": "2-4 人 · 约 60～90 分钟",
             "lobby.section": "今天想开哪一局？"
           }
@@ -182,7 +182,7 @@ export const THEME_META = {
           "meta": "2-4 人 · 约 45 分钟 · 连锁构筑",
           "section": "今天想开哪一局？",
           "coverKey": "cover_cat_patisserie",
-          "cover": "images/cover_cat_patisserie.png",
+          "cover": "images/cover_cat_patisserie.jpg",
           "vocab": {
             "gameTitle": "爆珠糖屋",
             "tagline": "连锁爆珠，甜蜜加倍",
@@ -202,7 +202,7 @@ export const THEME_META = {
       "isDefault": false,
       "rarity": "standard",
       "coverKey": "cover_classic_grid",
-      "cover": "images/cover_classic_grid.png",
+      "cover": "images/cover_classic_grid.jpg",
       "tokens": {
         "bgGradient": {
           "raw": "linear-gradient(172deg, #f6ead0 0%, #f0e1c0 48%, #e7d4ad 100%)",
@@ -321,14 +321,14 @@ export const THEME_META = {
       "packs": {
         "gems_core": {
           "gameId": "gems_core",
-          "gameTitle": "珍宝阁",
+          "gameTitle": "璀璨宝石",
           "tagline": "收集宝石、购买宝石卡、赢得贵族青睐",
           "meta": "2-4 位珍宝商 · 约 25 分钟 · 经典轻策略",
           "section": "今天想开哪一局？",
           "coverKey": "cover_classic_grid_gems_core",
-          "cover": "images/cover_classic_grid_gems_core.png",
+          "cover": "images/cover_classic_grid_gems_core.jpg",
           "vocab": {
-            "gameTitle": "珍宝阁",
+            "gameTitle": "璀璨宝石",
             "tagline": "收集宝石、购买宝石卡、赢得贵族青睐",
             "lobby.meta": "2-4 位珍宝商 · 约 25 分钟 · 经典轻策略",
             "lobby.section": "今天想开哪一局？"
@@ -340,8 +340,8 @@ export const THEME_META = {
           "tagline": "竞拍电厂、囤积燃料、点亮整张版图",
           "meta": "2-4 人 · 约 60 分钟 · 经典经营策略",
           "section": "今天想开哪一局？",
-          "coverKey": "cover_classic_grid",
-          "cover": "images/cover_classic_grid.png",
+          "coverKey": "cover_classic_grid_grid_core",
+          "cover": "images/cover_classic_grid_grid_core.jpg",
           "vocab": {
             "gameTitle": "电力公司",
             "tagline": "竞拍电厂、囤积燃料、点亮整张版图",
@@ -351,14 +351,14 @@ export const THEME_META = {
         },
         "habitat_core": {
           "gameId": "habitat_core",
-          "gameTitle": "林语秘境",
+          "gameTitle": "自然和弦",
           "tagline": "采集地形、拼出栖息地、记录物种见闻",
           "meta": "{n} 人 · 约 30～45 分钟",
           "section": "荒野图谱",
           "coverKey": "cover_classic_grid_habitat_core",
-          "cover": "images/cover_classic_grid_habitat_core.png",
+          "cover": "images/cover_classic_grid_habitat_core.jpg",
           "vocab": {
-            "gameTitle": "林语秘境",
+            "gameTitle": "自然和弦",
             "tagline": "采集地形、拼出栖息地、记录物种见闻",
             "lobby.meta": "{n} 人 · 约 30～45 分钟",
             "lobby.section": "荒野图谱"
@@ -366,14 +366,14 @@ export const THEME_META = {
         },
         "island_core": {
           "gameId": "island_core",
-          "gameTitle": "新大陆总督",
+          "gameTitle": "波多黎各",
           "tagline": "经营庄园、装船贸易、比拼声望",
           "meta": "2-4 人 · 约 60～90 分钟 · 经典经营策略",
           "section": "今日总督府",
           "coverKey": "cover_classic_grid_island_core",
-          "cover": "images/cover_classic_grid_island_core.png",
+          "cover": "images/cover_classic_grid_island_core.jpg",
           "vocab": {
-            "gameTitle": "新大陆总督",
+            "gameTitle": "波多黎各",
             "tagline": "经营庄园、装船贸易、比拼声望",
             "lobby.meta": "2-4 人 · 约 60～90 分钟 · 经典经营策略",
             "lobby.section": "今日总督府"
@@ -381,14 +381,14 @@ export const THEME_META = {
         },
         "gizmos_core": {
           "gameId": "gizmos_core",
-          "gameTitle": "爆珠工坊",
+          "gameTitle": "爆珠发明",
           "tagline": "连锁爆珠，点亮工坊",
           "meta": "2-4 人 · 约 45 分钟 · 连锁构筑",
           "section": "今天想开哪一局？",
           "coverKey": "cover_classic_grid_gizmos_core",
-          "cover": "images/cover_classic_grid_gizmos_core.png",
+          "cover": "images/cover_classic_grid_gizmos_core.jpg",
           "vocab": {
-            "gameTitle": "爆珠工坊",
+            "gameTitle": "爆珠发明",
             "tagline": "连锁爆珠，点亮工坊",
             "lobby.meta": "2-4 人 · 约 45 分钟 · 连锁构筑",
             "lobby.section": "今天想开哪一局？"

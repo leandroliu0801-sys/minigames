@@ -71,7 +71,7 @@ describe('S5 gems 主题适配层', () => {
 
   it('两套主题词表互不相同（标题 / 计分单位 / 食材 / 顾客称谓 / 层名）', () => {
     expect(cat.data.gameTitle).toBe('喵喵甜品屋');
-    expect(classic.data.gameTitle).toBe('珍宝阁');
+    expect(classic.data.gameTitle).toBe('璀璨宝石');
     expect(cat.scoreUnit).toBe('美味星');
     expect(classic.scoreUnit).toBe('声望');
     expect(cat.t('game.strip.patron')).toBe('美食家');

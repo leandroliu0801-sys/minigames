@@ -239,7 +239,7 @@ export interface ThemePackManifest {
 /**
  * 游戏内容包对主题品牌的局部覆盖（ThemePack v3.2 可选增量）。
  * 主题级品牌（name / tagline / preview）描述整套主题；当某款游戏在同一主题下需要
- * 自己的封面与标语时（例如《经典主题》下的《林语秘境》），在该游戏的 pack 里填 brand，
+ * 自己的封面与标语时（例如《经典主题》下的《自然和弦》），在该游戏的 pack 里填 brand，
  * 由 composeThemeManifest() 合并到合成清单，旧 pack 不填时行为完全不变。
  */
 export interface ThemeGameBrand {

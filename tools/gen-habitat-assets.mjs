@@ -12,7 +12,7 @@
  *   themes/<themeId>/preview/habitat-cover.svg（可选：pack.brand 指定的游戏专属封面）
  *
  * 游戏专属品牌（pack.brand）：当某主题下该玩法需要独立于主题级品牌的封面与标语时
- * （如 classic_grid 的《林语秘境》），在 SPECS 里填 brand.tagline / brand.cover，
+ * （如 classic_grid 的《自然和弦》），在 SPECS 里填 brand.tagline / brand.cover，
  * 脚本会把封面写进 preview/ 并在 pack 里写 brand（运行时由 composeThemeManifest 合并）。
  *
  * 布局几何取自原型 docs/design/habitat-grove/prototype/data.js，
@@ -194,9 +194,11 @@ const SPECS = [
       '彩糖雉', '月桂狐'],
   },
   {
-    themeId: 'classic_grid', isDefault: false, mode: 'sepia', title: '林语秘境', scoreUnit: '见闻',
+    themeId: 'classic_grid', isDefault: false, mode: 'sepia', title: '自然和弦', scoreUnit: '见闻',
+    // 写实铜版画素材（specs/habitat-ui/exports/mock/art/classic）：12 种动物图版 + 6 张地形插画
+    plates: true,
     // 该主题下 habitat_core 的品牌覆盖：大厅封面与标语不再沿用主题级《电力公司》素材
-    brand: { tagline: '采集地形、拼出栖息地、记录物种见闻', cover: 'preview/habitat-cover.svg' },
+    brand: { tagline: '采集地形、拼出栖息地、记录物种见闻', cover: 'preview/habitat-cover.jpg' },
     ink: '#33261a', paper: '#fbf3df', cream: '#f1e3c4', line: '#c9b48c',
     pink: '#a93c2c', pinkDeep: '#8c2f22', accent: '#c9983a', green: '#4d8a4f',
     font: '"KaiTi", "STKaiti", "Songti SC", serif',
@@ -229,15 +231,17 @@ const SPECS = [
       'game.confirm': '确认铺设', 'game.endTurn': '结束考察',
       'game.sideRiver': '河流', 'game.sideIsland': '岛屿', 'game.takeCard': '收录此物种卡',
       'game.tryCube': '放置标本针', 'game.waitConfirm': '先确认铺设地形，再放置标本针',
-      'game.rules.title': '考察速览 · 林语秘境', 'game.rules.body': '采集 → 铺设 → 确认 → 记录物种',
+      'game.rules.title': '考察速览 · 自然和弦', 'game.rules.body': '采集 → 铺设 → 确认 → 记录物种',
       'game.log.title': '考察记录', 'game.exit.title': '离开图谱？', 'game.exit.body': '进度会保留',
-      'market.title': '版图上方 · 待收录', 'market.canTake': '可收录', 'hand.title': '记录栏',
+      'market.title': '版图上方 · 待收录', 'market.sub': '{n} 张图版', 'market.canTake': '可收录', 'hand.title': '记录栏',
       'hand.empty': '收录的物种卡会放在这里', 'hand.done': '已完成',
+      'game.log.btn': '记录', 'top.roleRound': '领队 · 第 {round} 轮',
       'opp.title': '{player} 的观察版图', 'opp.back': '返回我的版图', 'opp.stats': '已置标本 / 当前见闻',
       'sheet.habitat': '需拼出 {n} 格相邻图案', 'sheet.home': '物种落在爪印格',
       'sheet.points': '见闻（未放 → 全满）', 'sheet.paws': '需要标本针',
       'result.title': '考察结束', 'result.sub': '{title} · {n} 人局 · {round} 轮',
       'result.again': '再考一局', 'result.back': '返回大厅', 'result.score': '{n} {unit}',
+      'result.handbook': '博物考察手账', 'result.roundShort': '{n} 轮',
       'score.tree': '树', 'score.mountain': '岩', 'score.field': '田', 'score.building': '屋',
       'score.water': '水', 'score.animal': '物种',
       'err.STAGED_PENDING': '先确认铺设地形', 'err.NO_HABITAT': '栖息地尚未成形',
@@ -301,6 +305,22 @@ function emptySlotSvg(S) {
   return svgDoc(64, 64, `<circle cx="32" cy="32" r="26" fill="none" stroke="${S.line}" stroke-width="2" stroke-dasharray="5 4"/>`);
 }
 function tableSvg(S) {
+  if (S.plates) {
+    // 经典主题：深青书壳 + 羊皮纸书页（双线墨框 + 帘纹 + 晕影），对应 specs/habitat-ui 的 .paper 背景
+    return svgDoc(375, 812, `<defs>
+      <pattern id="grain" width="46" height="46" patternUnits="userSpaceOnUse"><path d="M0 46C14 30 30 22 46 46" fill="none" stroke="#2c5658" stroke-width="1" opacity=".35"/><circle cx="12" cy="12" r="1" fill="#12292b" opacity=".6"/></pattern>
+      <linearGradient id="paper" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="#f8ecd4"/><stop offset="0.48" stop-color="#f1e3c4"/><stop offset="1" stop-color="#e8d6b0"/></linearGradient>
+      <radialGradient id="glow" cx="0.2" cy="0" r="0.75"><stop offset="0" stop-color="#fffAeb" stop-opacity=".55"/><stop offset="0.6" stop-color="#fffAeb" stop-opacity="0"/></radialGradient>
+      <radialGradient id="vignette" cx="0.5" cy="0.5" r="0.75"><stop offset="0.62" stop-color="#784c26" stop-opacity="0"/><stop offset="1" stop-color="#784c26" stop-opacity=".22"/></radialGradient>
+      <pattern id="laid" width="4" height="3" patternUnits="userSpaceOnUse"><rect x="0" y="0" width="4" height="1" fill="#785426" opacity=".05"/></pattern>
+    </defs>
+    <rect width="375" height="812" fill="#1d383a"/><rect width="375" height="812" fill="url(#grain)"/>
+    <rect x="7" y="40" width="361" height="765" rx="10" fill="url(#paper)"/><rect x="7" y="40" width="361" height="765" rx="10" fill="url(#laid)"/>
+    <rect x="7" y="40" width="361" height="765" rx="10" fill="url(#glow)"/><rect x="7" y="40" width="361" height="765" rx="10" fill="url(#vignette)"/>
+    <rect x="7" y="40" width="361" height="765" rx="10" fill="none" stroke="#6d4a2a" stroke-width="2"/>
+    <rect x="11" y="44" width="353" height="757" rx="7" fill="none" stroke="#fbf3df" stroke-width="2"/>
+    <rect x="13" y="46" width="349" height="753" rx="6" fill="none" stroke="#b06a33" stroke-opacity=".4" stroke-width="2"/>`);
+  }
   let inner = `<rect width="375" height="812" fill="${S.cream}"/>`;
   for (let x = 24; x < 375; x += 18) for (let y = 24; y < 812; y += 18) inner += `<circle cx="${x}" cy="${y}" r="1" fill="${S.line}" opacity=".45"/>`;
   return svgDoc(375, 812, inner);
@@ -356,6 +376,22 @@ function habitatCoverSvg(S, dir) {
 /* ------------------------------------------------------------ 位图槽位清单
    与原型 art.js 的分件一一对应：hexArt / terrIcon / cardArt / pawIcon / lace / tape / avatar / pouch */
 const CARD_ART_NAMES = ['bear', 'bunny', 'cat', 'duck', 'fox', 'hedgehog', 'rabbit', 'squirrel'];
+// 经典主题写实铜版画：12 种动物图版（按卡号映射）+ 6 张地形插画（来源 specs/habitat-ui/exports/mock/art/classic）
+const PLATE_ANIMALS = ['bear', 'bird', 'cat', 'deer', 'dove', 'fox', 'goose', 'mole', 'otter', 'rabbit', 'sheep', 'squirrel'];
+const PLATE_CARD_SPECIES = ['sheep', 'bird', 'bird', 'otter', 'mole', 'fox', 'cat', 'bear', 'deer', 'dove', 'bear', 'fox', 'sheep', 'goose', 'squirrel', 'squirrel', 'mole', 'bird', 'otter', 'otter', 'deer', 'bird', 'fox', 'deer', 'bear', 'rabbit', 'bird', 'cat', 'mole', 'fox', 'bird', 'fox'];
+const PLATE_SRC = path.join(ROOT, 'specs/habitat-ui/exports/mock/art/classic');
+const PLATE_PY = `
+import os, sys
+from PIL import Image
+src, dst = sys.argv[1], sys.argv[2]
+for sub, size in (('animals', (512, 512)), ('terrain', (384, 384))):
+    os.makedirs(os.path.join(dst, sub), exist_ok=True)
+    for f in sorted(os.listdir(os.path.join(src, sub))):
+        if not f.endswith('.jpg'):
+            continue
+        im = Image.open(os.path.join(src, sub, f)).convert('RGB').resize(size, Image.LANCZOS)
+        im.save(os.path.join(dst, sub, f), 'JPEG', quality=82, optimize=True)
+`;
 const PAW_COLORS = ['blue', 'cream', 'green', 'pink', 'purple', 'yellow'];
 const CARD_HINT_POOL = {
   terr_grey: 'cat', terr_blue: 'duck', terr_brown: 'squirrel',
@@ -380,6 +416,10 @@ function build(S) {
   const r = spawnSync(PY, [PREPARE, '--proto', PROTO_DIR, '--theme', themeDir, '--mode', S.mode], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`位图槽位化失败(${S.themeId}): ${r.stderr || r.stdout}`);
   process.stdout.write(r.stdout);
+  if (S.plates) {
+    const pr = spawnSync(PY, ['-c', PLATE_PY, PLATE_SRC, path.join(dir, 'bitmaps', 'plates')], { encoding: 'utf8' });
+    if (pr.status !== 0) throw new Error(`经典铜版画素材复制失败(${S.themeId}): ${pr.stderr || pr.stdout}`);
+  }
 
   // 结构骨架 SVG
   write(path.join(dir, 'board/boardHex.svg'), boardHexSvg(S));
@@ -404,7 +444,8 @@ function build(S) {
   }
   // 可选：游戏专属封面（pack.brand.preview.cover），从该主题 habitat 位图分件合成
   if (S.brand?.cover) {
-    write(path.join(themeDir, S.brand.cover), habitatCoverSvg(S, dir));
+    // .svg：用 habitat 位图分件合成；.jpg/.png/.webp：预烘焙插画封面（prepare_classic_covers.mjs），只校验存在不重写
+    if (/\.svg$/i.test(S.brand.cover)) write(path.join(themeDir, S.brand.cover), habitatCoverSvg(S, dir));
     if (!fs.existsSync(path.join(themeDir, S.brand.cover))) throw new Error(`${S.themeId} 缺少专属封面 ${S.brand.cover}`);
   }
 
@@ -414,9 +455,23 @@ function build(S) {
     terrainIcons[t] = B(`terrain/badges/${t}.png`);
     cardArtByHint[t] = B(`cards/art/${CARD_HINT_POOL[t]}.png`);
   }
-  const cardArtPool = Object.fromEntries(CARD_ART_NAMES.map((n) => [n, B(`cards/art/${n}.png`)]));
+  const cardArtPool = S.plates
+    ? Object.fromEntries(PLATE_ANIMALS.map((n) => [n, B(`plates/animals/${n}.jpg`)]))
+    : Object.fromEntries(CARD_ART_NAMES.map((n) => [n, B(`cards/art/${n}.png`)]));
+  if (S.plates) {
+    for (const t of TERR_IDS) {
+      terrainHexes[t] = B(`plates/terrain/${t}.jpg`);
+      terrainIcons[t] = B(`terrain/badges/${t}.png`);
+    }
+    // 与默认主题池同键（别名指向最接近的写实图版），满足 theme:check 的跨主题键一致性
+    cardArtPool.bunny = cardArtPool.rabbit;
+    cardArtPool.duck = cardArtPool.goose;
+    cardArtPool.hedgehog = cardArtPool.mole;
+  }
+  const cardSpecies = S.plates ? Object.fromEntries(protoCardIds.map((id, i) => [id, PLATE_CARD_SPECIES[i]])) : null;
   const pawIcons = Object.fromEntries(PAW_COLORS.map((c) => [c, B(`paws/paw_${c}.png`)]));
   const paper = Object.fromEntries(Object.entries(PAPER_FILES).map(([k, rel]) => [k, B(rel)]));
+  if (S.plates) paper.avatar = B('plates/animals/cat.jpg');
 
   const cardNames = Object.fromEntries(protoCardIds.map((id, i) => [id, S.cardNames[i]]));
   const pack = {
@@ -437,8 +492,8 @@ function build(S) {
       background: P('bg/table.svg'),
       decor: { emptySlot: P('decor/empty-slot.svg') },
       habitat: {
-        terrainHexes, terrainIcons, terrainChips: terrainIcons,
-        cardArtPool, cardArtByHint, pawIcons, paper,
+        terrainHexes, terrainIcons, terrainChips: S.plates ? terrainHexes : terrainIcons,
+        cardArtPool, ...(cardSpecies ? { cardSpecies } : {}), cardArtByHint, pawIcons, paper,
         boardHex: P('board/boardHex.svg'),
         cardFrame: P('cards/frame.svg'),
         cardBack: P('cards/back.svg'),

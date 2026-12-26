@@ -28,7 +28,9 @@ import {
   strokeRRon,
 } from '../../platform/style.ts';
 import { rkBigBtn, rkCells, rkChips, rkConfetti, rkDash, rkFit, rkFoot, rkGhostBtn, rkMedallion, rkOf, rkPanel, rkPanelHeader, rkRankRow, rkRibbon, rkStar, rkStatDraw, rkStatW, rkWrapStats, type RkChip, type RkStat } from '../../platform/result-kit.ts';
-import type { ThemeRuntime } from '../../theme/index.ts';
+import { t as uiText, type ThemeRuntime } from '../../theme/index.ts';
+import { drawRulesBook, type RulesCtx } from '../../platform/rules-book.ts';
+import { fullRulesFor, rulesModeOf } from '../../platform/rules-data.ts';
 import { mergeIncomingRoom, roomSig } from '../../online/room-sync.ts';
 import { drawOnlineRoomScene, type RoomCfgRow } from '../../online/room-scene.ts';
 import type {
@@ -41,7 +43,7 @@ import type {
   GameSlotApi,
   ShellTickerPart,
 } from '../../platform/game-shell.ts';
-import { shellTickerButtonRect } from '../../platform/game-shell.ts';
+import { shellTickerButtonRect, shellTickerButtonRects } from '../../platform/game-shell.ts';
 import { ALL_RES, BONUS_RES, GemsTheme, TIER_NO, TIER_ORDER, totalRes } from './theme.ts';
 import { createGemsSession, type GemsSessionLike } from './session.ts';
 import { OnlineGemsSession, ROOM_ERROR_KEYS, isEngineErrorCode } from './online.ts';
@@ -1027,6 +1029,13 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
   let logScroll = 0;
   let logMaxScroll = 0;
   let logDrag: { y: number; scroll: number } | null = null;
+  let rulesOpen = false;
+  let rulesPage = 0;
+  let rulesScroll = 0;
+  let rulesMaxScroll = 0;
+  let rulesDrag: { y: number; scroll: number } | null = null;
+  let rulesViewTop = 0;
+  let rulesViewBottom = 0;
   let exitOpen = false;
   let detail: { type: 'opponent' | 'patron'; id: string } | null = null;
   let discardSel: Partial<Record<ResourceId, number>> = {};
@@ -1255,6 +1264,8 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
     blindTier = null;
     logOpen = false;
     logDrag = null;
+    rulesOpen = false;
+    rulesDrag = null;
     exitOpen = false;
     detail = null;
     discardSel = {};
@@ -1513,6 +1524,11 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
     logOpen = false;
     logScroll = 0;
     logMaxScroll = 0;
+    rulesOpen = false;
+    rulesPage = 0;
+    rulesScroll = 0;
+    rulesMaxScroll = 0;
+    rulesDrag = null;
     exitOpen = false;
     autoPilot = false;
     myTurnActive = false;
@@ -1843,12 +1859,29 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
   }
 
   function onPointerDown(lx: number, ly: number): void {
+    if (rulesOpen) {
+      const d = toDesign(lx, ly);
+      if (d.y >= rulesViewTop - 8 && d.y <= rulesViewBottom + 8) rulesDrag = { y: d.y, scroll: rulesScroll };
+      return;
+    }
     if (!logOpen) return;
     const d = toDesign(lx, ly);
     logDrag = { y: d.y, scroll: logScroll };
   }
 
   function onPointerMove(lx: number, ly: number): void {
+    if (rulesOpen) {
+      if (!rulesDrag) return;
+      const d = toDesign(lx, ly);
+      const dy = d.y - rulesDrag.y;
+      if (Math.abs(dy) < 2) return;
+      const next = Math.max(0, Math.min(rulesMaxScroll, rulesDrag.scroll - dy));
+      if (Math.abs(next - rulesScroll) >= 0.5) {
+        rulesScroll = next;
+        host.requestRender();
+      }
+      return;
+    }
     if (!logOpen || !logDrag) return;
     const d = toDesign(lx, ly);
     const dy = d.y - logDrag.y;
@@ -1862,6 +1895,7 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
 
   function onPointerUp(): void {
     logDrag = null;
+    rulesDrag = null;
   }
 
   /* ---------- 热区登记（调试模式下同时记录语义 id 供自动验收点击） ---------- */
@@ -1970,6 +2004,17 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
       players,
       ticker: { tag: gtheme.t('game.log.title'), parts, fallback: gtheme.t('game.ruleHint') },
       tickerButton: session.ended || autoPilot ? null : { icon: 'chat', label: gtheme.t('game.chat.entry'), onClick: () => toggleChat() },
+      tickerButton2: session.ended || autoPilot ? null : {
+        icon: 'layers',
+        label: uiText('rules.btn'),
+        onClick: () => {
+          rulesOpen = true;
+          rulesPage = 0;
+          rulesScroll = 0;
+          rulesDrag = null;
+          host.requestRender();
+        },
+      },
       bottomHeight,
       resIconImg: images[res1] || null,
       // 与 H5 gems 屏一致：整屏底用主题背景渐变（由主包绘制）
@@ -2871,6 +2916,87 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
     }
     logCache = { version: session.stateVersion, themeId: gtheme.themeId, maxW, rows, totalH };
     return { rows, totalH };
+  }
+
+  function drawRulesSheet(c: any, th: GemsTheme, k: Tok, api: GameSlotApi): void {
+    const layout = api.layout;
+    const bottomY = DESIGN_H - (layout.bottomInset + 4);
+    const x = 8;
+    const w = DESIGN_W - 16;
+    const h = Math.min(620, Math.max(360, DESIGN_H - layout.topInset - 36));
+    const y = bottomY - h;
+    const book = fullRulesFor('gems', rulesModeOf(th.themeId));
+    drawPanel(c, k, x, y, w, h, 26, 0);
+    hit(api, 'rules:panel', x, y, w, h, noop);
+    fillRRon(c, DESIGN_W / 2 - 18, y + 7, 36, 4, 2, rgba(k.MUTED, 0.32));
+    const closeCx = x + w - 18;
+    const closeCy = y + 22;
+    drawCheckBtn(c, k, closeCx, closeCy, 11, 'close');
+    hit(api, 'rules:close', closeCx - 14, closeCy - 14, 28, 28, () => {
+      rulesOpen = false;
+      rulesDrag = null;
+      host.requestRender();
+    });
+    body(c, 14, 900);
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillStyle = k.TEXT;
+    c.fillText(`${uiText('rules.btn')} · ${book.title}`, x + 20, y + 24);
+    const lx = x + 14;
+    const lw = w - 28;
+    const tabsY = y + 44;
+    const btnY = y + h - 12 - 40;
+    const viewTop = tabsY + 8;
+    const viewH = Math.max(80, btnY - 8 - viewTop);
+    rulesViewTop = viewTop;
+    rulesViewBottom = btnY - 8;
+    const rc: RulesCtx = {
+      c,
+      w: DESIGN_W,
+      k: 1,
+      skin: {
+        isCute: th.themeId !== 'classic_grid',
+        text: k.TEXT,
+        muted: k.MUTED,
+        primary: k.PRIMARY,
+        primaryDeep: accentDark(k),
+        onPrimary: k.ON,
+        surface: k.S,
+        surfaceAlt: k.ALT,
+        border: mixHex(k.MUTED, 22, k.S),
+        accent: k.ACCENT,
+        success: k.SUCCESS,
+        danger: k.DANGER,
+      },
+      setFont: (size, weight) => body(c, size, weight),
+      addHit: (id, hx, hy, hw, hh, fn) => hit(api, id, hx, hy, hw, hh, fn),
+      pressedId: null,
+    };
+    const res = drawRulesBook(rc, {
+      book,
+      page: rulesPage,
+      x: lx,
+      w: lw - 14,
+      tabY: tabsY,
+      tabH: 30,
+      viewTop,
+      viewH,
+      scroll: rulesScroll,
+      showTabs: false,
+      showPageTitle: true,
+      prefix: 'gems-rb',
+      scrollbar: true,
+    });
+    rulesMaxScroll = res.maxScroll;
+    if (rulesScroll > rulesMaxScroll) rulesScroll = rulesMaxScroll;
+    if (rulesScroll < 0) rulesScroll = 0;
+    const ok = (): void => {
+      rulesOpen = false;
+      rulesDrag = null;
+      host.requestRender();
+    };
+    drawBtn(c, k, lx, btnY, lw, 40, uiText('rules.close'), 'primary', true, 13);
+    hit(api, 'rules:ok', lx, btnY, lw, 40, ok);
   }
 
   function drawLogSheet(c: any, th: GemsTheme, k: Tok, api: GameSlotApi): void {
@@ -4075,7 +4201,7 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
     const showDiscardNow = myTurn && v.phase === 'DISCARD_RESOURCES' && !!me && (v.mustDiscard > 0 || totalRes(me.resources) > HAND_LIMIT);
     const showPatronNow = myTurn && v.phase === 'CHOOSE_PATRON' && (v.eligiblePatronIds || []).length > 0;
     const autoBarNow = autoPilot;
-    const anyModal = autoBarNow || showDiscardNow || showPatronNow || !!sheet || blindTier !== null || logOpen || exitOpen || chatOpen || !!detail;
+    const anyModal = autoBarNow || showDiscardNow || showPatronNow || !!sheet || blindTier !== null || logOpen || rulesOpen || exitOpen || chatOpen || !!detail;
 
     if (!anyModal) {
       // 浮动确认条（选食材时顶替播报条）或 播报条点开对局记录
@@ -4095,6 +4221,15 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
           api.setBody(10.5, 900);
           const cr = shellTickerButtonRect(c, gtheme.t('game.chat.entry'), api.layout);
           hit(api, 'chat:open', cr.x - 2, cr.y - 3, cr.w + 4, cr.h + 6, () => toggleChat());
+          api.setBody(10.5, 900);
+          const rr = shellTickerButtonRects(c, [gtheme.t('game.chat.entry'), uiText('rules.btn')], api.layout)[1];
+          hit(api, 'rules:open', rr.x - 2, rr.y - 3, rr.w + 4, rr.h + 6, () => {
+            rulesOpen = true;
+            rulesPage = 0;
+            rulesScroll = 0;
+            rulesDrag = null;
+            host.requestRender();
+          });
         }
       }
       // 对手条：点开对手详情
@@ -4166,6 +4301,14 @@ export function createGemsRenderer(host: GameMountHost): GameRendererInstance {
         host.requestRender();
       });
       drawLogSheet(c, th, k, api);
+    } else if (rulesOpen) {
+      drawScrim(c, k, vx, vy, vw, vh);
+      hit(api, 'scrim', vx, vy, vw, vh, () => {
+        rulesOpen = false;
+        rulesDrag = null;
+        host.requestRender();
+      });
+      drawRulesSheet(c, th, k, api);
     } else if (exitOpen) {
       drawScrim(c, k, vx, vy, vw, vh);
       hit(api, 'scrim', vx, vy, vw, vh, () => {

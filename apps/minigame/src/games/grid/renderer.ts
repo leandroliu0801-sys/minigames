@@ -41,6 +41,8 @@ import {
 } from '@boardgame/grid-core';
 import { drawIconOn } from '../../platform/icons.ts';
 import { clampN, drawCoverOn, fillRRon, mixHex, rgba, rrPathOn, strokeRRon } from '../../platform/style.ts';
+import { drawRulesBook, type RulesCtx } from '../../platform/rules-book.ts';
+import { fullRulesFor, rulesModeOf } from '../../platform/rules-data.ts';
 import { rkBigBtn, rkCells, rkChips, rkConfetti, rkDash, rkFit, rkFoot, rkGhostBtn, rkMedallion, rkOf, rkPanel, rkPanelHeader, rkRankRow, rkRibbon, rkStar, type RkChip } from '../../platform/result-kit.ts';
 import type { ThemeRuntime } from '../../theme/index.ts';
 import { mergeIncomingRoom, roomSig } from '../../online/room-sync.ts';
@@ -1065,6 +1067,13 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
   let logScroll = 0;
   let logMaxScroll = 0;
   let logDrag: { y: number; scroll: number } | null = null;
+  /* S24：规则手册（分页 + 拖动滚动） */
+  let rulesPage = 0;
+  let rulesScroll = 0;
+  let rulesMaxScroll = 0;
+  let rulesDrag: { y: number; scroll: number } | null = null;
+  let rulesViewTop = 0;
+  let rulesViewBottom = 0;
   let logCache: { version: number; seq: number; themeId: string; maxW: number; rows: Array<{ seq: number; lines: string[] }>; totalH: number } | null = null;
   let tabScroll: Record<TabId, number> = { plants: 0, fuel: 0, map: 0, company: 0 };
   let contentMaxScroll = 0;
@@ -1720,9 +1729,12 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
       const autoK = autoSheetFor(v, session.selfId);
       const iAmActive = v.activePlayerId === session.selfId;
       const ownDecision = iAmActive || lastActiveId === session.selfId;
-      const manualKeep =
-        !autoK && !!overlay && ['rules', 'log', 'opponent', 'exit', 'city'].indexOf(overlay.kind) >= 0;
-      if (autoK) {
+      const manualKeep = !!overlay && ['rules', 'log', 'opponent', 'exit', 'city'].indexOf(overlay.kind) >= 0;
+      if (manualKeep) {
+        // 玩家手动打开的规则/记录/对手/离开/城市抽屉：状态推进时不打断（规则读完关闭时再回到待决策抽屉）
+        if (overlay && overlay.kind !== 'city') selectedCity = null;
+        powerPick = (v.hints.autoPowerPlan || []).map((p) => p.plantNumber);
+      } else if (autoK) {
         // 轮到自己需要决策：弹出对应决策抽屉并回到默认页签
         overlay = { kind: autoK };
         tab = defaultTabFor(v);
@@ -1734,10 +1746,6 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
         selectedCity = null;
         tabScroll = { plants: 0, fuel: 0, map: 0, company: 0 };
         mapCentered = false;
-      } else if (manualKeep) {
-        // 玩家手动打开的记录/规则/对手/离开/城市抽屉：状态推进时不打断
-        if (overlay && overlay.kind !== 'city') selectedCity = null;
-        powerPick = (v.hints.autoPowerPlan || []).map((p) => p.plantNumber);
       } else if (ownDecision) {
         // 自己刚完成操作 → 轮到别人 / 进入自己的无抽屉阶段：回到该阶段默认页签
         overlay = null;
@@ -1923,6 +1931,10 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
       logDrag = { y: p.y, scroll: logScroll };
       return;
     }
+    if (overlay?.kind === 'rules') {
+      if (p.y >= rulesViewTop - 8 && p.y <= rulesViewBottom + 8) rulesDrag = { y: p.y, scroll: rulesScroll };
+      return;
+    }
     if (mode === 'game' && !chatOpen) {
       if (!overlay) {
         if (tab === 'map') {
@@ -1945,6 +1957,11 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
     }
     if (logDrag && overlay?.kind === 'log') {
       logScroll = Math.max(0, Math.min(logMaxScroll, logDrag.scroll + (p.y - logDrag.y) * 1.2));
+      host.requestRender();
+      return;
+    }
+    if (rulesDrag && overlay?.kind === 'rules') {
+      rulesScroll = Math.max(0, Math.min(rulesMaxScroll, rulesDrag.scroll - (p.y - rulesDrag.y) * 1.2));
       host.requestRender();
       return;
     }
@@ -1973,6 +1990,7 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
     const ts = touchState;
     const moved = ts ? ts.moved : false;
     logDrag = null;
+    rulesDrag = null;
     mapDrag = null;
     tabScrollDrag = null;
     roomDragStart = null;
@@ -2979,6 +2997,9 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
     c.fillText(ellipsize(c, rulesTxt, rulesW - 8), rulesX + rulesW / 2, tb.y + 22.4);
     hit(api, 'sheet:rules', rulesX, rulesY, rulesW, rulesH, () => {
       overlay = { kind: 'rules' };
+      rulesPage = 0;
+      rulesScroll = 0;
+      rulesDrag = null;
       host.requestRender();
     });
     // 记录
@@ -4680,7 +4701,17 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
    * ====================================================================== */
 
   function sheetClose(): void {
+    const prev = overlay && overlay.kind;
     overlay = null;
+    // 规则手册关闭后：若此时正轮到自己做决策，自动回到对应决策抽屉
+    if (prev === 'rules') {
+      const v = session.view;
+      const autoK = v ? autoSheetFor(v, session.selfId) : null;
+      if (autoK) {
+        overlay = { kind: autoK };
+        tab = defaultTabFor(v);
+      }
+    }
     host.requestRender();
   }
 
@@ -5837,99 +5868,65 @@ export function createGridRenderer(host: GameMountHost): GameRendererInstance {
   function drawRulesSheet(api: GameSlotApi, k: Tok, v: GridPlayerView, vx: number, vy: number, vw: number, vh: number): void {
     const c = api.ctx;
     const th = gtheme;
+    void v;
     const bottomY = api.layout.usableBottom;
     const topLimit = api.layout.topbar.y + 50;
+    const book = fullRulesFor('grid', rulesModeOf(api.theme && api.theme.themeId));
+    if (rulesPage < 0 || rulesPage >= book.pages.length) rulesPage = 0;
     drawSheetScrim(api, k, vx, vy, vw, vh, true);
-    const X = 20;
-    const W = DESIGN_W - 40;
-    const textW = W - 14;
-    const rawPhases = th.t('rules.phases');
-    const phases = rawPhases
-      .split(/\n|\s*\|\s*/)
-      .map((s) => s.replace(/^\d+[.、]\s*/, '').trim())
-      .filter((s) => !!s);
-    const stepsTxt = th.t('rules.steps', { step2: variantOfView(v).step2Cities });
-    const endTxt = th.t('rules.end');
-    body(c, 10.2, 700);
-    const phaseLines = phases.map((s) => wrapText(c, s, textW));
-    const stepLines = wrapText(c, stepsTxt, textW);
-    const endLines = wrapText(c, endTxt, textW);
-    const payRows = 3;
-    const blocksH =
-      18 + phaseLines.reduce((s, ls) => s + ls.length * 15 + 3, 0) +
-      10 + 18 + stepLines.length * 15 +
-      10 + 18 + payRows * 22 +
-      10 + 18 + endLines.length * 15;
-    const sheetH = 48 + blocksH + 12 + 42 + 14;
-    const fr = drawBottomSheetFrame(api, k, bottomY, topLimit, th.t('log.rulesTitle'), sheetH, sheetClose);
-    let y = fr.bodyTop;
-
-    const subHead = (text: string): void => {
-      body(c, 11.6, 900);
-      c.fillStyle = accentDark(k);
-      c.textAlign = 'left';
-      c.textBaseline = 'middle';
-      c.fillText(text, X, y + 9);
-      y += 18;
+    const sheetH = Math.max(300, bottomY - topLimit);
+    const fr = drawBottomSheetFrame(api, k, bottomY, topLimit, `${th.t('rules.btn')} · ${book.title}`, sheetH, sheetClose);
+    const btnY = fr.bodyBottom - 42 - 6;
+    const tabsY = fr.bodyTop + 6;
+    const viewTop = tabsY + 36;
+    const viewBottom = btnY - 8;
+    const viewH = Math.max(80, viewBottom - viewTop);
+    rulesViewTop = viewTop;
+    rulesViewBottom = viewBottom;
+    const rc: RulesCtx = {
+      c,
+      w: DESIGN_W,
+      k: api.layout.frame.s || 1,
+      skin: {
+        isCute: !k.CLASSIC,
+        text: k.TEXT,
+        muted: k.MUTED,
+        primary: k.PRIMARY,
+        primaryDeep: accentDark(k),
+        onPrimary: k.ON,
+        surface: k.S,
+        surfaceAlt: k.ALT,
+        border: mixHex(k.ACCENT, 26, k.S),
+        accent: k.ACCENT,
+        success: k.SUCCESS,
+        danger: k.DANGER,
+      },
+      setFont: (size, weight) => body(c, size, weight),
+      addHit: (id, x, y, w, h, fn) => hit(api, id, x, y, w, h, fn),
+      pressedId: null,
     };
-    subHead(th.t('rules.phasesTitle'));
-    for (const ls of phaseLines) {
-      circle(c, X + 4, y + 7.5, 2.4, goldColor());
-      body(c, 10.2, 700);
-      c.fillStyle = k.TEXT;
-      c.textAlign = 'left';
-      c.textBaseline = 'middle';
-      for (const ln of ls) {
-        c.fillText(ln, X + 14, y + 7.5);
-        y += 15;
-      }
-      y += 3;
-    }
-    y += 10;
-    subHead(th.t('rules.stepsTitle'));
-    body(c, 10.2, 700);
-    c.fillStyle = k.TEXT;
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    for (const ln of stepLines) {
-      c.fillText(ln, X, y + 7.5);
-      y += 15;
-    }
-    y += 10;
-    subHead(th.t('rules.payTitle'));
-    {
-      const cols = 7;
-      const cellW = W / cols;
-      const cellH = 22;
-      for (let r = 0; r < payRows; r++) {
-        for (let col = 0; col < cols; col++) {
-          const idx = r * cols + col;
-          if (idx >= PAYMENT_TABLE.length) break;
-          const cx0 = X + col * cellW;
-          const cy0 = y + r * cellH;
-          fillRRon(c, cx0 + 1.5, cy0 + 1.5, cellW - 3, cellH - 3, 6, idx === 0 ? rgba(k.ALT, 0.6) : idx % 2 === 0 ? rgba(k.ALT, 0.7) : rgba(k.ALT, 0.4));
-          body(c, 9.4, 800);
-          c.fillStyle = k.TEXT;
-          c.textAlign = 'center';
-          c.textBaseline = 'middle';
-          c.fillText(`${idx}→${PAYMENT_TABLE[idx]}`, cx0 + cellW / 2, cy0 + cellH / 2 + 0.4);
-        }
-      }
-      y += payRows * cellH;
-    }
-    y += 10;
-    subHead(th.t('rules.endTitle'));
-    body(c, 10.2, 700);
-    c.fillStyle = k.TEXT;
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    for (const ln of endLines) {
-      c.fillText(ln, X, y + 7.5);
-      y += 15;
-    }
-    y += 12;
-    drawBtn(c, k, X, y, W, 42, th.t('rules.close'), 'primary', true, 13.5);
-    hit(api, 'sheet:close2', X, y, W, 42, sheetClose);
+    const res = drawRulesBook(rc, {
+      book,
+      page: rulesPage,
+      x: 18,
+      w: DESIGN_W - 38,
+      tabY: tabsY,
+      tabH: 30,
+      viewTop,
+      viewH,
+      scroll: rulesScroll,
+      prefix: 'grid-rb',
+      onPage: (i) => {
+        rulesPage = i;
+        rulesScroll = 0;
+        host.requestRender();
+      },
+    });
+    rulesMaxScroll = res.maxScroll;
+    if (rulesScroll > rulesMaxScroll) rulesScroll = rulesMaxScroll;
+    if (rulesScroll < 0) rulesScroll = 0;
+    drawBtn(c, k, 20, btnY, DESIGN_W - 40, 42, th.t('rules.close'), 'primary', true, 13);
+    hit(api, 'sheet:close2', 20, btnY, DESIGN_W - 40, 42, sheetClose);
   }
 
   function drawExitSheet(api: GameSlotApi, k: Tok, vx: number, vy: number, vw: number, vh: number): void {

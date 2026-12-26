@@ -192,7 +192,7 @@ async function main(): Promise<void> {
     check('GET / 返回 200（web 已构建）', index.status === 200 && indexHtml.includes('<div id="root">'), index.status);
     const mf = await fetch(BASE + '/themes/cat_patisserie/manifest.json');
     check('GET /themes/<themeId>/manifest.json 可访问', mf.status === 200);
-    const cover = await fetch(BASE + '/themes/cat_patisserie/preview/cover.svg');
+    const cover = await fetch(BASE + '/themes/cat_patisserie/preview/cover.jpg');
     check('主题预览图可访问', cover.status === 200);
     const games = await api<Array<{ gameId: string; defaultThemeId: string; themes: Array<{ themeId: string }> }>>('GET', '/api/games');
     check(

@@ -30,7 +30,7 @@ platform:
     - 触控热区 ≥ 32×32 逻辑像素，主按钮高 ≥ 44
 
 visual:
-  theme: "喵喵林间（cat_patisserie，奶油草莓森林茶会）/ 林语秘境（classic_grid，博物学家考察手账）"
+  theme: "喵喵林间（cat_patisserie，奶油草莓森林茶会）/ 自然和弦（classic_grid，博物学家考察手账）"
   keywords:
     - 暖纸底 + 六色地形
     - 贴纸白描边 vs 羊皮纸双线墨框
@@ -38,11 +38,11 @@ visual:
     - 拱形插画窗的动物卡
     - 高对比实心主按钮
     - 单屏八段信息层级
-  mood: "喵喵林间温暖治愈、软萌轻盈；林语秘境复古雅致、博物考据感"
+  mood: "喵喵林间温暖治愈、软萌轻盈；自然和弦复古雅致、博物考据感"
   complexity: medium-high
   materials:
     - "喵喵林间：奶油纸面 #FFFDF9、糖果亮面按钮、白描边贴纸、马卡龙地形点心、爪印贴纸"
-    - "林语秘境：深青皮面书壳 #1d383a、羊皮纸 #fbf3df、黄铜包角、蜡封红章、铜版画排线"
+    - "自然和弦：深青皮面书壳 #1d383a、羊皮纸 #fbf3df、黄铜包角、蜡封红章、铜版画排线"
   lighting:
     direction: top-left
     softness: medium
@@ -114,7 +114,7 @@ themes:
       quick: "浅粉胶囊 #FFF4F6 + 1.2px #FFD3DC，9px 粗 700，单行可收缩省略"
       input: "输入框 #FBF0E4 + 1.5px 虚线 #EBD2BC 胶囊；发送钮粉色果冻渐变；未读角标 #FF5C7C 白字白边圆"
   classic_grid:
-    name: 林语秘境
+    name: 自然和弦
     shell: book
     art_style: "复古博物图鉴插画：19 世纪铜版画排线 + 水彩淡彩 + 泛黄羊皮纸底（生成式插画）"
     art_source: "ImageGen (buddy-multimodal-generation) -> exports/mock/art/classic/animals/"
@@ -232,6 +232,6 @@ consistency_rules:
   - 两主题八段坐标、尺寸、层级完全一致，只变 tokens / 材质 / 纹样 / 字体。
   - 主按钮每屏只有一个，位于行动条正中或抽屉底部，使用主色实心块。
   - 动物卡卡面结构固定：插画窗 → 名称 → 分值 → 爪印进度 → 图案缩略；详情与图鉴复用同一结构放大。
-  - 地形片一律用圆角六边形承载，颜色只取 terrains 表；林语秘境地形片=博物图鉴地形插画（六边形 clip + 墨线框 + 主色 17% multiply 罩色），喵喵林间=水彩六边形贴图；高度角标只在叠层 ≥2 时出现。
+  - 地形片一律用圆角六边形承载，颜色只取 terrains 表；自然和弦地形片=博物图鉴地形插画（六边形 clip + 墨线框 + 主色 17% multiply 罩色），喵喵林间=水彩六边形贴图；高度角标只在叠层 ≥2 时出现。
   - 合法位只用绿、暂放位只用橙色虚线、选中只用主色描边，不复用为装饰色。
   - 玩家可见文案仅引用 packs 词表；不出现硬编码新词或英文装饰乱码。

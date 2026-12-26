@@ -8,7 +8,7 @@ prepare-habitat-bitmaps.py — 把 habitat_core 高保真原型的水彩分件�
   python tools/prepare-habitat-bitmaps.py --proto <prototype 目录> --theme <themes/<themeId>> --mode original|sepia
 
 - original：喵喵甜品屋 /《喵喵林间》，直接沿用原型水彩分件
-- sepia：经典主题 /《林语秘境》，同版式做复古博物志羊皮纸+墨线调色
+- sepia：经典主题 /《自然和弦》，同版式做复古博物志羊皮纸+墨线调色
 输出：theme/assets/habitat_core/bitmaps/**.png、theme/preview/habitat-screen-{1,2}.png
 """
 import argparse

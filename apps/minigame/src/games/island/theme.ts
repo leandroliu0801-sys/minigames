@@ -1,5 +1,5 @@
 /**
- * S11 · island（喵喵庄园 / 新大陆总督，对应官方 Puerto Rico 规则）分包的主题适配层
+ * S11 · island（喵喵庄园 / 波多黎各，对应官方 Puerto Rico 规则）分包的主题适配层
  *
  * 数据来源：src/generated/island-theme-data.ts（由 tools/theme-pipeline.mjs 从两套主题的 packs/island_core.json 生成）。
  * 把词表（terms / ui / goods / islandTiles / buildings / roles）、甜品与田块配色、日志模板、资产路径
@@ -232,6 +232,11 @@ export class IslandTheme {
     return this.asset(this.art.avatars?.[k] || '');
   }
 
+  /** 按扮演角色取头像立绘（me/captain/merchant/artisan；波多黎各房间里玩家自选的角色） */
+  avatarArtByKey(key: 'me' | 'captain' | 'merchant' | 'artisan'): string {
+    return this.asset(this.art.avatars?.[key] || '');
+  }
+
   sceneArt(name: 'shopWindow' | 'ship'): string {
     return this.asset(this.art.scenes?.[name] || '');
   }
@@ -243,6 +248,11 @@ export class IslandTheme {
   /** 抽屉内衬纹样背景图（猫猫：奶油甜点印花 / 经典：羊皮纸航海图） */
   drawerBgPath(): string {
     return this.asset(this.art.drawerBg || '');
+  }
+
+  /** 四个页签内容区整屏底图（经典：羊皮纸航海图壁纸 / 猫猫：奶油甜点壁纸） */
+  bgArtPath(): string {
+    return this.asset(this.art.bg || '');
   }
 
   allAssetPaths(): string[] {

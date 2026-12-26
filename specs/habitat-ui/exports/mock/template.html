@@ -483,7 +483,7 @@
 /* ================= data ================= */
 const THEME_META = {
   cat: { cls:'theme-cat', label:'喵喵林间', unit:'绒球', tree:'树', mountain:'山', field:'田', building:'屋', water:'水', animal:'动物' },
-  classic: { cls:'theme-classic', label:'林语秘境', unit:'见闻', tree:'树', mountain:'岩', field:'田', building:'屋', water:'水', animal:'物种' }
+  classic: { cls:'theme-classic', label:'自然和弦', unit:'见闻', tree:'树', mountain:'岩', field:'田', building:'屋', water:'水', animal:'物种' }
 };
 
 const TERRAINS = {
@@ -580,7 +580,7 @@ const UI = {
     round:'第 2 轮', phase:'铺设地形 · 可撤回', yourTurn:'轮到你', remain:'还剩 1 枚 · 点绿格暂铺',
     scoreLabel:'见闻', bag:'采集袋余 38', menu:'', marketTitle:'版图上方 · 待收录', marketSub:'5 张图版',
     handTitle:'记录栏', handSub:'已完成 1', zoneLabel:n=>`第 ${n} 区`, zoneTake:'可采',
-    atlasTitle:'荒野图谱 · 林语秘境', atlasSub:'六种地形 · 五个采集区 · 物种图版', atlasFlag:'图 谱',
+    atlasTitle:'荒野图谱 · 自然和弦', atlasSub:'六种地形 · 五个采集区 · 物种图版', atlasFlag:'图 谱',
     sec1:'六种地形区', sec2:'五个采集区', sec3:'物种卡图版 · 8 张',
     legend:['绿框 = 可纳位','橙虚线 = 暂铺','爪印 = 栖息格'],
     sec1Count:'6 种', sec2Count:'5 区', sec3Count:'8 张',
@@ -593,7 +593,7 @@ const UI = {
     pawNeed:n=>`${n} 枚`, pawLeft:n=>`还差 ${n} 枚`,
     btnTake:'收录此物种卡', btnPlace:'放置标本针（寻找栖息地）', btnWait:'先确认铺设地形，再放置标本针',
     rulesBtn:'图谱', logBtn:'记录', primary:'撤回', primarySub:'',
-    resultTitle:'考察结束', resultSub:'林语秘境 · 3 人局 · 6 轮', resultUnit:'见闻',
+    resultTitle:'考察结束', resultSub:'自然和弦 · 3 人局 · 6 轮', resultUnit:'见闻',
     again:'再考一局', back:'返回大厅', sumLabel:'我的见闻明细', sumSub:'见闻',
     players:[['芝麻汤圆','我',38,'cat'],['奶糖猫','',31,'bear'],['布丁犬','',24,'rabbit']],
     breakdown:[['树',6],['岩',5],['田',5],['屋',5],['水',8],['物种',9]],
@@ -1330,7 +1330,7 @@ function initChrome(){
   const curScreen = sp.get('screen') || 'table';
   chrome.innerHTML = `<div class="grp" id="g-screen">${screens.map(([id,n])=>`<button data-screen="${id}" class="${curScreen===id?'on':''}">${n}</button>`).join('')}</div>
     <div class="grp" id="g-card"${curScreen==='card'?'':' style="display:none"'}>${CARD_ORDER.map(id=>`<button data-card="${id}" class="${curCard===id?'on':''}">${CARD_DEFS[id].names[curTheme]}</button>`).join('')}</div>
-    <div class="grp" id="g-theme"><button data-theme="cat" class="${curTheme==='cat'?'on':''}">喵喵林间</button><button data-theme="classic" class="${curTheme==='classic'?'on':''}">林语秘境</button></div>`;
+    <div class="grp" id="g-theme"><button data-theme="cat" class="${curTheme==='cat'?'on':''}">喵喵林间</button><button data-theme="classic" class="${curTheme==='classic'?'on':''}">自然和弦</button></div>`;
   chrome.querySelectorAll('#g-screen button').forEach(b=>b.onclick=()=>goScreen(b.dataset.screen));
   chrome.querySelectorAll('#g-card button').forEach(b=>b.onclick=()=>goScreen('card', b.dataset.card));
   chrome.querySelectorAll('#g-theme button').forEach(b=>b.onclick=()=>{

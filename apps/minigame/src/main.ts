@@ -31,6 +31,7 @@ import {
   getCurrentThemeId,
   getThemeRuntime,
   listThemes,
+  loadStoredThemeId,
   nextThemeId,
   setCurrentGame,
   setTheme,
@@ -59,6 +60,18 @@ import {
   initProfile,
   updateProfile,
 } from './user/profile.ts';
+import {
+  applyCheckin,
+  buyItem as walletBuyItem,
+  canCheckin,
+  currencyName,
+  decidePlayAward,
+  getShopItem,
+  LIMITED_AVATAR_IDS,
+  toggleEquip,
+  todayKey,
+} from './user/wallet.ts';
+import { drawAvatarFrame, drawCurrencyIcon, drawTablecloth } from './platform/decor.ts';
 import { getGameEntry, isGamePlayable } from './registry.ts';
 import {
   computeGameShellLayout,
@@ -447,6 +460,53 @@ function drawIcon(name: string, cx: number, cy: number, size: number, color: str
         ctx.arc(px, py, pr, 0, Math.PI * 2);
         ctx.fill();
       }
+      break;
+    }
+    case 'calendar': {
+      ctx.beginPath();
+      ctx.moveTo(8, 5.2);
+      ctx.lineTo(8, 3.4);
+      ctx.moveTo(16, 5.2);
+      ctx.lineTo(16, 3.4);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(5.4, 6.6);
+      ctx.lineTo(18.6, 6.6);
+      ctx.quadraticCurveTo(20, 6.6, 20, 8);
+      ctx.lineTo(20, 18.6);
+      ctx.quadraticCurveTo(20, 20, 18.6, 20);
+      ctx.lineTo(5.4, 20);
+      ctx.quadraticCurveTo(4, 20, 4, 18.6);
+      ctx.lineTo(4, 8);
+      ctx.quadraticCurveTo(4, 6.6, 5.4, 6.6);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(4.4, 10.4);
+      ctx.lineTo(19.6, 10.4);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(9, 14.6, 1.3, 0, Math.PI * 2);
+      ctx.arc(12.6, 14.6, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'shop': {
+      ctx.beginPath();
+      ctx.moveTo(5.4, 8.6);
+      ctx.lineTo(18.6, 8.6);
+      ctx.lineTo(17.7, 19.2);
+      ctx.quadraticCurveTo(17.5, 20.6, 16.1, 20.6);
+      ctx.lineTo(7.9, 20.6);
+      ctx.quadraticCurveTo(6.5, 20.6, 6.3, 19.2);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(8.8, 8.6);
+      ctx.lineTo(8.8, 7.4);
+      ctx.arc(12, 7.4, 3.2, Math.PI, 0, false);
+      ctx.lineTo(15.2, 8.6);
+      ctx.stroke();
       break;
     }
     default:
@@ -1007,6 +1067,10 @@ function drawLobbyBackground(L: LobbyFrame, P: CreamPalette): void {
     ctx.fillRect(gx, gy, gs, gs);
   }
 
+  // 3.5) S23 专属桌布（集市兑换）：铺在底纹之上、所有内容之下（两主题通用，经典主题也在这里之后才早退）
+  const tableId = currentProfile().wallet.table;
+  if (tableId) drawTablecloth(ctx, left, top, rw, rh, tableId, P, false);
+
   if (P.blobK < 0.8) return; // 经典主题：只保留底纹与颗粒，不撒糖粒
 
   // 4) 糖粒（胶囊短棒，旋转 ±30~65°）
@@ -1048,10 +1112,10 @@ function drawLobbyTopBar(L: LobbyFrame, P: CreamPalette): void {
   const pf = currentProfile();
   const cy = 84;
 
-  // 0) 先算右上「主题」胶囊位置：有微信胶囊时向左让位（不让胶囊压住）
+  // 0) 先算右上「签到」胶囊位置：有微信胶囊时向左让位（不让胶囊压住）
   setCute(12.5);
-  const themeTxt = t('lobby.themes');
-  const tw = ctx.measureText(themeTxt).width;
+  const pillTxt = t('lobby.checkin');
+  const tw = ctx.measureText(pillTxt).width;
   const pw = 5 + 24 + 6 + tw + 12;
   const ph = 36;
   const capD = capsuleRight > 0 ? capsuleRight / L.s : 0;
@@ -1086,6 +1150,8 @@ function drawLobbyTopBar(L: LobbyFrame, P: CreamPalette): void {
   ctx.strokeStyle = 'rgba(255,255,255,0.86)';
   ctx.lineWidth = 1.6;
   ctx.stroke();
+  // S23：已佩戴的头像框（集市兑换）
+  if (pf.wallet.frame) drawAvatarFrame(ctx, ax, cy, ar, pf.wallet.frame, P);
 
   // 2) 昵称（过长按主题胶囊左侧可用宽度省略）+ 改昵称小圆钮
   setCute(16.5);
@@ -1113,27 +1179,27 @@ function drawLobbyTopBar(L: LobbyFrame, P: CreamPalette): void {
   // 点头像 / 昵称 / 铅笔 → 打开「我的」资料面板
   addDesignHit(L, 14, 58, Math.max(110, ecx + er + 4 - 14), 52, () => openProfileSheet());
 
-  // 3) 积分胶囊（蜂蜜渐变 + 星标）
+  // 3) 货币胶囊（蜂蜜渐变 + 奶油星/银蛇币图标 + 余额；S23 返工：不再显示积分）
   setFont(10.5, 600, theme.fontBody);
-  const ptsTxt = t('lobby.points', { points: pf.points });
+  const ptsTxt = t('lobby.coins', { coins: pf.wallet.coins, currency: currencyName(theme.themeId) });
   const ptsW = ctx.measureText(ptsTxt).width;
   const pbx = 76;
   const pby = 88;
   const pbh = 20;
-  const pbw = 12 + 10 + 4 + ptsW + 9;
+  const pbw = 12 + 20 + 4 + ptsW + 9;
   const pg = ctx.createLinearGradient(0, pby, 0, pby + pbh);
   pg.addColorStop(0, P.accentPillTop);
   pg.addColorStop(1, P.accentPillBot);
   fillRR(pbx, pby, pbw, pbh, 10, pg);
   strokeRR(pbx + 0.6, pby + 0.6, pbw - 1.2, pbh - 1.2, 9.4, P.accentPillBorder, 1.2);
-  drawIcon('star', pbx + 11, 98, 12.5, P.gold);
+  drawCurrencyIcon(ctx, pbx + 12, 98, 9.6, theme.themeId);
   setFont(10.5, 600, theme.fontBody);
   ctx.fillStyle = P.accentTextDeep;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(ptsTxt, pbx + 19, 98.4);
+  ctx.fillText(ptsTxt, pbx + 25, 98.4);
 
-  // 4) 右上「主题」奶油立体胶囊（粉圆底衣架图标 + 站酷快乐体「主题」）
+  // 4) 右上「每日签到」奶油立体胶囊（主色圆底日历图标 + 站酷快乐体「签到」；今天还没签 → 右上小红点）
   creamPill(px, py, pw, ph, 18, { outerWhite: 2.2, borderW: 1.8, shadowBlur: 14, shadowDy: 5, glossAlpha: 100 });
   const hbx = px + 5 + 12;
   const hby = 84;
@@ -1143,14 +1209,25 @@ function drawLobbyTopBar(L: LobbyFrame, P: CreamPalette): void {
   ctx.strokeStyle = 'rgba(255,255,255,0.86)';
   ctx.lineWidth = 1.4;
   ctx.stroke();
-  drawIcon('hanger', hbx, hby + 0.5, 13, '#FFFFFF');
+  drawIcon('calendar', hbx, hby + 0.4, 14, '#FFFFFF');
   setCute(12.5);
   ctx.fillStyle = P.text;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(themeTxt, px + 5 + 24 + 6, 84.5);
-  // 点顶栏「主题」胶囊 → 打开主题面板（与左下角主题浮标同一个入口）
-  addDesignHit(L, px, py, pw, ph, () => openThemeSheet());
+  ctx.fillText(pillTxt, px + 5 + 24 + 6, 84.5);
+  if (canCheckin(pf.wallet, todayKey())) {
+    ctx.beginPath();
+    ctx.arc(px + pw - 4, py + 4, 5.4, 0, Math.PI * 2);
+    ctx.fillStyle = '#FF5A5F';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(px + pw - 4, py + 4, 5.4, 0, Math.PI * 2);
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+  }
+  // 点顶栏「签到」胶囊 → 打开每日签到 / 集市面板（主题入口保留在左下角主题浮标与「我的」面板）
+  addDesignHit(L, px, py, pw, ph, () => openCheckinSheet());
 }
 
 /** 房号输入条（内凹，可唤起键盘输入 6 位数字）+ 蜂蜜亮面「加入」按钮 */
@@ -1742,7 +1819,8 @@ function drawLobbyMainCard(L: LobbyFrame, P: CreamPalette): void {
   fillTextShadowed(t('lobby.rules'), ghX + ghW / 2, btnY + btnH / 2 - 0.4, P.text, 'rgba(255,255,255,0.67)', 0.7);
   // 开一局（S5：按注册表加载玩法分包进入对局屏；未开放玩法仍为轻提示）/ 玩法速览（S12 接入）
   addDesignHit(L, bodyX, btnY, prW, btnH, () => openLobbyCreate());
-  addDesignHit(L, ghX, btnY, ghW, btnH, () => showLobbyToast(t('lobby.rulesSoon'), 'info'));
+  // S24：玩法速览（五款桌游 30 秒看懂浮层）
+  addDesignHit(L, ghX, btnY, ghW, btnH, () => openRulesSheet());
 }
 
 /** 卡片外提示行：「更多玩法与主题正在准备中…」两侧各一颗蜂蜜黄闪星 */
@@ -1841,6 +1919,7 @@ function drawLobbyFabs(L: LobbyFrame, P: CreamPalette): void {
   ctx.strokeStyle = 'rgba(255,255,255,0.94)';
   ctx.lineWidth = 2.0;
   ctx.stroke();
+  if (currentProfile().wallet.frame) drawAvatarFrame(ctx, acx, acy, 13.4, currentProfile().wallet.frame, P);
   ctx.save();
   setCute(13);
   ctx.fillStyle = P.text;
@@ -1912,6 +1991,19 @@ function openThemeSheet(): void {
 function openProfileSheet(): void {
   if (boot.phase !== 'lobby' || !sheets) return;
   blurRoomInput();
+  // 「我的」面板里有外观主题两张缩略图：缺的主题封面先补载，加载完重绘
+  const missing = listThemes()
+    .map((rt) => rt.cover)
+    .filter((src) => src && !images[src]);
+  if (missing.length) {
+    preloadImages(
+      missing,
+      () => {
+        if (boot.phase === 'lobby') render();
+      },
+      1500,
+    );
+  }
   sheets.openProfile();
   scheduleOverlay();
   render();
@@ -1928,9 +2020,29 @@ function openDemoFromSheet(): void {
   openThemeDemo();
 }
 
-/** 预加载全部预设头像（打开资料面板前调用；加载完重绘一次） */
+/** S23：打开每日签到 / 集市面板（默认停当月日历） */
+function openCheckinSheet(): void {
+  if (boot.phase !== 'lobby' || !sheets) return;
+  blurRoomInput();
+  // 集市「限定头像」与「我的」头像池都可能用到头像图：补载一次（含 4 个限定头像）
+  ensureAvatarImages();
+  sheets.openCheckin();
+  scheduleOverlay();
+  render();
+}
+
+/** S24：打开大厅「玩法速览」（五款桌游 30 秒看懂浮层；默认停当前选中的玩法） */
+function openRulesSheet(): void {
+  if (boot.phase !== 'lobby' || !sheets) return;
+  blurRoomInput();
+  sheets.openRules(selectedGame ? selectedGame.gameId : undefined);
+  scheduleOverlay();
+  render();
+}
+
+/** 预加载全部预设头像（打开资料面板前调用；加载完重绘一次）——含集市兑换的限定头像 */
 function ensureAvatarImages(): void {
-  const srcs = AVATAR_IDS.map((id) => `images/avatars/${id}.png`);
+  const srcs = (AVATAR_IDS as readonly string[]).concat(LIMITED_AVATAR_IDS as readonly string[]).map((id) => `images/avatars/${id}.png`);
   preloadImages(
     srcs,
     () => {
@@ -2303,6 +2415,39 @@ function makeLobbySheetsHost(): LobbySheetsHost {
     getCoverImage: (src) => (src ? images[src] || null : null),
     switchTheme: (themeId) => {
       switchThemeTo(themeId);
+    },
+    // S23：每日签到 / 集市（钱包落在用户资料 wallet 字段 → 本机 + 云端同步）
+    getWallet: () => getProfile().wallet,
+    checkIn: () => {
+      const res = applyCheckin(getProfile().wallet, todayKey());
+      if (!res.ok) return { ok: false as const, error: res.reason };
+      updateProfile({ wallet: res.wallet });
+      render();
+      return { ok: true as const, reward: res.reward, streak: res.streak, day: res.day };
+    },
+    buyItem: (itemId) => {
+      const res = walletBuyItem(getProfile().wallet, itemId);
+      if (!res.ok) return { ok: false as const, error: res.error };
+      updateProfile({ wallet: res.wallet });
+      render();
+      return { ok: true as const, unlocked: res.unlocked };
+    },
+    equipItem: (itemId) => {
+      const pf = getProfile();
+      const item = getShopItem(itemId);
+      if (!item) return { ok: false as const, error: 'BAD_ITEM' as const };
+      if (item.cat === 'avatar' || item.cat === 'preset') {
+        if (pf.wallet.owned.indexOf(itemId) < 0) return { ok: false as const, error: 'NOT_OWNED' as const };
+        const r = updateProfile({ avatar: itemId });
+        if (!r.ok) return { ok: false as const, error: 'BAD_ITEM' as const };
+        render();
+        return { ok: true as const, equipped: true };
+      }
+      const res = toggleEquip(pf.wallet, itemId);
+      if (!res.ok) return { ok: false as const, error: res.error };
+      updateProfile({ wallet: res.wallet });
+      render();
+      return { ok: true as const, equipped: res.equipped };
     },
     saveProfile: (patch) => {
       const res = updateProfile(patch);
@@ -3092,7 +3237,9 @@ function themeAssetSources(): string[] {
  * 未知主题 / 缺 key 由运行时回退默认主题并告警，不会白屏或裂图。
  */
 function switchThemeTo(themeId: string): void {
-  setTheme(themeId);
+  const rt = setTheme(themeId);
+  // 主题偏好随账号同步云端（与昵称/头像同一份资料；换设备登录也能恢复上次选的主题）
+  updateProfile({ theme: rt.themeId });
   syncThemeBinding();
   const sources = themeAssetSources();
   preloadImages(sources, () => {
@@ -3113,6 +3260,22 @@ function switchThemeTo(themeId: string): void {
 
 function toggleThemeInDemo(): void {
   switchThemeTo(nextThemeId(theme.themeId));
+}
+
+/**
+ * 启动时按「账号里记住的主题」补齐主题偏好（initProfile 完成后调用一次）：
+ *  - 本机没存过主题（新设备 / 清过缓存），但账号云端记着主题 → 直接换成云端那个主题；
+ *  - 本机选过主题但账号资料里还是空/旧值（旧版本升级上来）→ 把本机选择推到账号云端。
+ * 本机已有主题时以本机为准（与昵称/头像「本机优先并回推云端」同一套策略）。
+ */
+function applyProfileTheme(): void {
+  const localTheme = loadStoredThemeId();
+  const savedTheme = getProfile().theme;
+  if (!localTheme && savedTheme && listThemes().some((x) => x.themeId === savedTheme)) {
+    switchThemeTo(savedTheme);
+  } else if (localTheme && savedTheme !== localTheme) {
+    updateProfile({ theme: localTheme });
+  }
 }
 
 /* ========================================================================== *
@@ -3336,6 +3499,48 @@ function scheduleGameRender(): void {
   else setTimeout(fire, 16);
 }
 
+/** S23 返工：联机对局奖励（和真人打完一局 +1 奶油星/银蛇币，每天最多 10 个） ---------------------------- */
+
+const PLAY_AWARD_KEY = 'bgh.playAwarded.v1';
+/** 已发过币的对局 key（`房号:开局时间戳`），防止同一局在多次 sync / 重进时重复领 */
+let playAwardedGames: string[] = (() => {
+  try {
+    const raw = typeof wx !== 'undefined' && typeof wx.getStorageSync === 'function' ? wx.getStorageSync(PLAY_AWARD_KEY) : '';
+    const arr = raw ? JSON.parse(String(raw)) : [];
+    return Array.isArray(arr) ? arr.filter((x: unknown) => typeof x === 'string').slice(-60) : [];
+  } catch (e) {
+    return [];
+  }
+})();
+/** 本局联机对局拿到的奖励提示：回到大厅时用 success toast 告诉玩家 */
+let pendingPlayCoinToast = '';
+
+function savePlayAwardedGames(): void {
+  try {
+    if (typeof wx !== 'undefined' && typeof wx.setStorageSync === 'function') {
+      wx.setStorageSync(PLAY_AWARD_KEY, JSON.stringify(playAwardedGames.slice(-60)));
+    }
+  } catch (e) {
+    // 忽略：本机存储失败不影响发奖
+  }
+}
+
+/**
+ * 看一次云函数返回：房间里已结束（ended）且这一局有 ≥2 位真人（自己必须是真人）→ 发 1 个币。
+ * 同一局（房号 + startedAt）只发一次；每天最多 10 个（applyPlayReward 内部按本地日期封顶）。
+ */
+function maybeAwardPlayCoin(res: any): void {
+  const decision = decidePlayAward(res, playAwardedGames, getProfile().wallet, todayKey());
+  if (!decision) return;
+  playAwardedGames.push(decision.key);
+  savePlayAwardedGames();
+  if ('capped' in decision) return; // 今天已经拿满 10 个
+  updateProfile({ wallet: decision.wallet });
+  const cur = currencyName(theme.themeId);
+  pendingPlayCoinToast = t('lobby.playCoinToast', { currency: cur });
+  console.log('[playCoin] 和真人打完一局，奖励 +1', cur, '今日', decision.todayCount);
+}
+
 function gameLoadErrorText(code: string): string {
   if (code === 'TIMEOUT') return '加载等得有点久，检查网络后再试一次吧';
   if (code === 'UNSUPPORTED') return '当前微信版本不支持分包加载，升级微信后再试';
@@ -3370,7 +3575,16 @@ function getGameHost(): GameMountHost {
       hideWxKeyboard();
     },
     // S7：云房间调用（createRoom/joinRoom/sync/move 等）；主包统一走 callGameCloud
-    callCloud: (action, payload, timeoutMs) => callGameCloud(action, payload || {}, timeoutMs || 6000),
+    // S23 返工：每次收到房间快照都检查「和真人打完一局」的奖励币
+    callCloud: (action, payload, timeoutMs) =>
+      callGameCloud(action, payload || {}, timeoutMs || 6000).then((res) => {
+        try {
+          maybeAwardPlayCoin(res);
+        } catch (e) {
+          console.warn('[playCoin] 发奖检查失败', e);
+        }
+        return res;
+      }),
     // S7：本次启动上下文（单机 or 云房间联机）
     getLaunchContext: () => gameLaunchCtx,
     // S7：复制文本到剪贴板（房间页复制房号）
@@ -3511,7 +3725,9 @@ function exitGameToLobby(toast?: string): void {
     boot.phase = 'lobby';
     render();
     if (toast) showLobbyToast(toast, 'error');
+    else if (pendingPlayCoinToast) showLobbyToast(pendingPlayCoinToast, 'success');
   }
+  pendingPlayCoinToast = '';
 }
 
 /** 对局屏：整屏主题底（分包桌面图 cover 或主题渐变）+ GameShell（含分包渲染器槽位）+ 只读演示条 */
@@ -3760,6 +3976,8 @@ function startBoot(): void {
     setBootTarget(0.2, '喵喵厨师正在挑选食谱…');
     // S4「初始化」阶段：静默读/建用户资料（云函数 getOrCreateProfile；云不可用/超时自动本机模式）
     initProfile(1400).then(() => {
+      // 主题偏好：账号里记住的主题 → 恢复（换设备/清缓存后登录仍是上次选的主题）
+      applyProfileTheme();
       // S7：静默探测是否有未完成云房间 / 启动参数带来的房号（不阻塞加载）
       probeResumeRoom();
       setBootTarget(0.3, '喵喵厨师正在烹饪美味…');

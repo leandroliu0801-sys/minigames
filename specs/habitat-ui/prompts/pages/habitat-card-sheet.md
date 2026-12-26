@@ -7,7 +7,7 @@
 - **版式直接参照 `antigravity_workspace`**：`projects/boardgame-hub/apps/web/src/games/habitat-core/ui/dialogs.tsx` 的 `Sheet` + `CardSheet`，以及 `habitat.css` 的 `.sheet / .sheet-head / .sheet-art / .hab-box / .hab-info / .sheet-rows / .sr / .primary.wide`
 - 六张示例（数据取自 `packages/games/habitat-core/src/data.ts` 的 `ANIMAL_CARDS`，名称取自两主题 `packs/habitat_core.json`）：
 
-| 卡 ID | 喵喵林间 / 林语秘境 | 方块 | 分值（未放 → 全满） | 栖息地图案（px / anchor 还原） | 状态 → 底部按钮 |
+| 卡 ID | 喵喵林间 / 自然和弦 | 方块 | 分值（未放 → 全满） | 栖息地图案（px / anchor 还原） | 状态 → 底部按钮 |
 | --- | --- | --- | --- | --- | --- |
 | `card_01` | 布丁鼠 / 岩羊 | 1 | 4 / 0 | 奶油山丘 2层 + 奶油山丘 1层（爪印在第 1 格） | `can-take` →「领取这张卡」 |
 | `card_07` | 焦糖猫 / 猞猁 | 1 | 5 / 0 | 草莓小屋（顶层）2层 + 抹茶树冠 1层（爪印在屋舍格） | `can-place` →「尝试放动物（找栖息地）」 |
@@ -19,10 +19,10 @@
 ## 视觉约束
 
 - 喵喵林间插画素材：直接复用 antigravity_workspace/projects/boardgame-hub/themes/cat_patisserie/assets/habitat_core/bitmaps 的水彩手绘位图（复制在 `exports/mock/art/`：animals 8、terrain 6、badges 6、paws 6、decor 6、brand 2），模板里以 `<img>` / SVG `<image>` 引用；不再画矢量动物脸或用生成式插画。
-- 林语秘境插画素材：使用图像生成的复古博物图鉴插画 `exports/mock/art/classic/animals/{cat,rabbit,fox,squirrel,otter,mole,deer,bird,dove,goose,bear,sheep}.jpg`（铜版画排线 + 水彩淡彩 + 羊皮纸底，1024×1024），模板里 `animalSVG()` 在经典主题下以 `<img class="aimg cimg">` 引用；不再使用手写矢量动物脸。地形六边形同样使用同风格生成的 `exports/mock/art/classic/terrain/{terr_grey,terr_blue,terr_brown,terr_green,terr_yellow,terr_red}.jpg`（岩峰/河流/树干/树冠/草甸/屋舍），`terrainTile()` 以六边形 clip 裁切 + 墨线边 + 主色淡罩。
+- 自然和弦插画素材：使用图像生成的复古博物图鉴插画 `exports/mock/art/classic/animals/{cat,rabbit,fox,squirrel,otter,mole,deer,bird,dove,goose,bear,sheep}.jpg`（铜版画排线 + 水彩淡彩 + 羊皮纸底，1024×1024），模板里 `animalSVG()` 在经典主题下以 `<img class="aimg cimg">` 引用；不再使用手写矢量动物脸。地形六边形同样使用同风格生成的 `exports/mock/art/classic/terrain/{terr_grey,terr_blue,terr_brown,terr_green,terr_yellow,terr_red}.jpg`（岩峰/河流/树干/树冠/草甸/屋舍），`terrainTile()` 以六边形 clip 裁切 + 墨线边 + 主色淡罩。
 - 继承 `style-contract.yaml` 两主题 tokens 与 `themes.*.card_sheet`：
   - 喵喵林间：抽屉 `#FFF9F2`、24px 顶部圆角、顶部 2px 虚线 `#F3D3C2`、右上 70×48 粉色格胶带（8°）；丝带标题；奶油面板 `#FBF0E4` + 1.5px 虚线 `#EBD2BC`；粉色果冻通栏按钮
-  - 林语秘境：羊皮纸抽屉（10px 圆角 + 1.5px 墨线 + 内双线）、右上 30×30 朱红「栖」印；签条标题（左 3px 朱红边 + 楷体）；面板 `rgba(236,220,185,.55)` + 1px 虚线 `#a5804e`；砖红纸封通栏按钮
+  - 自然和弦：羊皮纸抽屉（10px 圆角 + 1.5px 墨线 + 内双线）、右上 30×30 朱红「栖」印；签条标题（左 3px 朱红边 + 楷体）；面板 `rgba(236,220,185,.55)` + 1px 虚线 `#a5804e`；砖红纸封通栏按钮
 - 卡面：猫=透明模切动物贴纸（512×512 透明底 → max-h 204，object-fit:contain，白边+轻投影，无方框底板）；林语=204×204 博物图鉴图版（满铺生成的动物插画 `art/classic/animals/<species>.jpg` + 内双线墨框 + `PLATE · No` + 蜡封分值）
 - 图案六边形：猫=水彩地形贴图 + 地形同色描边；林语=博物图鉴地形插画六边形（六边形 clip + 墨线框 + 主色淡罩）；爪印格一律用主色描红并压一枚爪印圆章；叠层 >1 的格子右上角标数字（如「2」）
 - 名称签：居中胶囊「No.XX · 卡名」（猫为白底粉边，林语为楷体签条）

@@ -5,7 +5,7 @@
     <path d="M7 4.5 L17 4.5 L14.5 9.5 L9.5 9.5 Z" fill="#fff" opacity=".4"/>
     <path d="M3 9.5 L21 9.5 M9.5 9.5 L12 20 M14.5 9.5 L12 20" stroke="#33261a" stroke-width="1.6" opacity=".7"/>
   </g>
-  <text x="252" y="168" font-family="'KaiTi', 'STKaiti', 'Kaiti SC', 'Noto Serif SC', serif" font-size="84" font-weight="700" fill="#33261a">珍宝阁</text>
+  <text x="252" y="168" font-family="'KaiTi', 'STKaiti', 'Kaiti SC', 'Noto Serif SC', serif" font-size="84" font-weight="700" fill="#33261a">璀璨宝石</text>
   <text x="256" y="226" font-family="'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif" font-size="25" fill="#33261a" opacity=".72">收集珍宝、赢得行会大师的青睐</text>
   <path d="M256 252 H650" stroke="#b06a33" stroke-width="2.5" opacity=".55"/>
   <g fill="#c9983a" stroke="#33261a" stroke-width="1.4">

@@ -15,7 +15,7 @@
 
 ## 页面生成
 
-- [x] [page] `habitat-table` 喵喵林间 / 林语秘境 提示词 `prompts/pages/habitat-table.md`
+- [x] [page] `habitat-table` 喵喵林间 / 自然和弦 提示词 `prompts/pages/habitat-table.md`
 - [x] [page] `habitat-table` 两主题定稿 `assets/pages/habitat-table-{cat,classic}.png`
 - [x] [page] `habitat-card-sheet` 按 antigravity CardSheet 版式重写提示词，输出 6 张示例 × 2 主题 = 12 张定稿 `assets/pages/habitat-card-{01,07,10,16,26,32}-{cat,classic}.png`（覆盖 can-take / can-place / staged-pending-disabled）
 - [x] [page] `habitat-chat` 新增局内聊天抽屉提示词 `prompts/pages/habitat-chat.md` + 两主题定稿 `assets/pages/habitat-chat-{cat,classic}.png`

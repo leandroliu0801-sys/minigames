@@ -67,6 +67,8 @@ export type GameShellModel = {
   ticker: { tag: string; parts: ShellTickerPart[]; fallback: string };
   /** 播报条右端小按钮（可选；提供时 shell 预留右侧位置并绘制按钮，文本自动避让） */
   tickerButton?: ShellTickerButton | null;
+  /** 播报条右端第二个小按钮（S24：排在 tickerButton 左侧，如局内规则入口） */
+  tickerButton2?: ShellTickerButton | null;
   /** 底部操作面板容器高度（设计 px，由分包渲染器按自身内容申报） */
   bottomHeight: number;
   /** 对手条里资源总数前面的小图标（res_1 图标） */
@@ -525,28 +527,36 @@ export function drawGameShell(env: GameShellEnv, layout: GameShellLayout, model:
   ctx.textBaseline = 'middle';
   ctx.fillText(tagText, tk.x + 5 + tagW / 2, tk.y + tk.h / 2 + 0.3);
 
-  // 右端附加小按钮（S6 返工：局内聊天入口；播报文本右侧自动避让）
+  // 右端附加小按钮（S6：局内聊天入口；S24：规则入口排在聊天左侧；播报文本右侧自动避让）
   let tickerBtnW = 0;
-  if (model.tickerButton) {
-    const tb = model.tickerButton;
-    const hasLabel = !!tb.label;
+  const tickerBtns: ShellTickerButton[] = [];
+  if (model.tickerButton) tickerBtns.push(model.tickerButton);
+  if (model.tickerButton2) tickerBtns.push(model.tickerButton2);
+  if (tickerBtns.length) {
     env.setBody(10.5, 900);
-    const rect = shellTickerButtonRect(ctx, tb.label, layout);
-    tickerBtnW = rect.w;
-    const bx = rect.x;
-    const bh = rect.h;
-    const by = rect.y;
+    const rects = shellTickerButtonRects(ctx, tickerBtns.map((b) => b.label), layout);
     const bfg = mixHex(P.accent, 56, '#000000');
-    fillRRon(ctx, bx, by, tickerBtnW, bh, bh / 2, mixHex(P.accent, 26, S));
-    strokeRRon(ctx, bx + 0.75, by + 0.75, tickerBtnW - 1.5, bh - 1.5, bh / 2 - 0.75, mixHex(P.accent, 46, S), 1.5);
-    drawIconOn(ctx, tb.icon, hasLabel ? bx + 6 + 5.5 : bx + tickerBtnW / 2, tk.y + tk.h / 2, 11, bfg);
-    if (hasLabel) {
-      ctx.fillStyle = bfg;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(String(tb.label), bx + 6 + 11 + 2, tk.y + tk.h / 2 + 0.3);
+    for (let bi = 0; bi < tickerBtns.length; bi++) {
+      const tb = tickerBtns[bi];
+      const hasLabel = !!tb.label;
+      const rect = rects[bi];
+      const bx = rect.x;
+      const bw = rect.w;
+      const bh = rect.h;
+      const by = rect.y;
+      fillRRon(ctx, bx, by, bw, bh, bh / 2, mixHex(P.accent, 26, S));
+      strokeRRon(ctx, bx + 0.75, by + 0.75, bw - 1.5, bh - 1.5, bh / 2 - 0.75, mixHex(P.accent, 46, S), 1.5);
+      drawIconOn(ctx, tb.icon, hasLabel ? bx + 6 + 5.5 : bx + bw / 2, tk.y + tk.h / 2, 11, bfg);
+      if (hasLabel) {
+        ctx.fillStyle = bfg;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(tb.label), bx + 6 + 11 + 2, tk.y + tk.h / 2 + 0.3);
+      }
+      env.addHitDesign(bx - 2, by - 3, bw + 4, bh + 6, () => tb.onClick());
     }
-    env.addHitDesign(bx - 2, by - 3, tickerBtnW + 4, bh + 6, () => tb.onClick());
+    const leftMost = rects[rects.length - 1];
+    tickerBtnW = tk.x + tk.w - 4 - leftMost.x;
   }
 
   env.setBody(13, 700);
@@ -589,12 +599,23 @@ export function drawGameShell(env: GameShellEnv, layout: GameShellLayout, model:
 
 /** 播报条右端附加按钮（如局内聊天入口）的矩形（设计坐标）；调用前需先把字体设为 10.5 / 900 */
 export function shellTickerButtonRect(ctx: any, label: string | undefined, layout: GameShellLayout): GameRect {
+  return shellTickerButtonRects(ctx, [label], layout)[0];
+}
+
+/** 播报条右端多个附加按钮的矩形（按 labels 顺序从右到左排；调用前先把字体设为 10.5 / 900） */
+export function shellTickerButtonRects(ctx: any, labels: (string | undefined)[], layout: GameShellLayout): GameRect[] {
   const tk = layout.ticker;
-  const hasLabel = !!label;
-  const labelW = hasLabel ? ctx.measureText(String(label)).width : 0;
-  const w = hasLabel ? 6 + 11 + 2 + labelW + 8 : 24;
   const bh = 22;
-  return { x: tk.x + tk.w - 4 - w, y: tk.y + (tk.h - bh) / 2, w, h: bh };
+  const out: GameRect[] = [];
+  let right = tk.x + tk.w - 4;
+  for (const label of labels) {
+    const hasLabel = !!label;
+    const labelW = hasLabel ? ctx.measureText(String(label)).width : 0;
+    const w = hasLabel ? 6 + 11 + 2 + labelW + 8 : 24;
+    out.push({ x: right - w, y: tk.y + (tk.h - bh) / 2, w, h: bh });
+    right -= w + 4;
+  }
+  return out;
 }
 
 /** 构造分包槽位 API（main.ts 在对局屏绘制完 GameShell 后传给 renderer.renderOverlay，补画弹层与结算页） */

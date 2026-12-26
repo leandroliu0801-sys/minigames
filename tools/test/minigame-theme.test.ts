@@ -41,7 +41,7 @@ describe('S2 主题运行时', () => {
     expect(rt.radius).toEqual({ sm: 12, md: 18, lg: 26, pill: 999 });
     expect(rt.bgStops.map((s) => s.color)).toEqual(['#FFF7EC', '#FFE6EE', '#FFE9D6']);
     expect(rt.fontDisplay).toContain('YouYuan');
-    expect(rt.cover).toBe('images/cover_cat_patisserie.png');
+    expect(rt.cover).toBe('images/cover_cat_patisserie.jpg');
     expect(rt.shadow.card[0].inset).toBe(false);
     expect(rt.fallbacks).toEqual([]);
 
@@ -50,7 +50,7 @@ describe('S2 主题运行时', () => {
     expect(rt.games[2].meta).toEqual(['2-4 人', '约 30～45 分钟', '生态拼图']);
     // S8：gizmos_core 已有 pack（hasPack=true）；喵喵甜品屋未单独提供该玩法品牌封面，封面回退主题封面
     expect(rt.games[4].hasPack).toBe(true);
-    expect(rt.games[4].cover).toBe('images/cover_cat_patisserie.png');
+    expect(rt.games[4].cover).toBe('images/cover_cat_patisserie.jpg');
   });
 
   it('切换到 classic_grid：颜色 / 圆角 / 字体 / 阴影 / 封面 / 标题文案同时变', () => {
@@ -62,26 +62,49 @@ describe('S2 主题运行时', () => {
     expect(rt.onPrimary).toBe('#fff2d8');
     expect(rt.radius).toEqual({ sm: 8, md: 11, lg: 15, pill: 999 });
     expect(rt.fontBody).toContain('Noto Serif SC');
-    expect(rt.cover).toBe('images/cover_classic_grid.png');
+    expect(rt.cover).toBe('images/cover_classic_grid.jpg');
     expect(rt.bgStops.map((s) => s.color)).toEqual(['#f6ead0', '#f0e1c0', '#e7d4ad']);
     // classic 的 shadow.card 是 inset 双层描边 + 小投影
     expect(rt.shadow.card.some((l) => l.inset)).toBe(true);
     expect(rt.border.card).toEqual({ width: 2, style: 'solid', color: '#7a4d28' });
 
     // 标题随主题变
-    expect(t('game.title')).toBe('珍宝阁');
-    // 珍宝阁有专属品牌文案与品牌封面（不得借用经典主题封面/《电力公司》tagline）
+    expect(t('game.title')).toBe('璀璨宝石');
+    // 璀璨宝石有专属品牌文案与品牌封面（不得借用经典主题封面/《电力公司》tagline）
     expect(t('game.tagline')).toBe('收集宝石、购买宝石卡、赢得贵族青睐');
-    expect(asset('cover', { gameId: 'gems_core' })).toBe('images/cover_classic_grid_gems_core.png');
+    expect(asset('cover', { gameId: 'gems_core' })).toBe('images/cover_classic_grid_gems_core.jpg');
     setCurrentGame('habitat_core');
-    expect(currentTheme().games.find((g) => g.gameId === 'habitat_core')!.title).toBe('林语秘境');
-    expect(t('game.title')).toBe('林语秘境');
+    expect(currentTheme().games.find((g) => g.gameId === 'habitat_core')!.title).toBe('自然和弦');
+    expect(t('game.title')).toBe('自然和弦');
     expect(t('game.tagline')).toBe('采集地形、拼出栖息地、记录物种见闻');
-    expect(asset('cover', { gameId: 'habitat_core' })).toBe('images/cover_classic_grid_habitat_core.png');
-    expect(asset('cover', { gameId: 'grid_core' })).toBe('images/cover_classic_grid.png');
+    expect(asset('cover', { gameId: 'habitat_core' })).toBe('images/cover_classic_grid_habitat_core.jpg');
+    expect(asset('cover', { gameId: 'grid_core' })).toBe('images/cover_classic_grid_grid_core.jpg');
 
     setCurrentGame('gizmos_core');
-    expect(t('game.title')).toBe('爆珠工坊');
+    expect(t('game.title')).toBe('爆珠发明');
+    setCurrentGame('gems_core');
+  });
+
+  it('大厅玩法卡片副标题各不相同；经典主题 5 个玩法用原版名称（璀璨宝石 / 电力公司 / 自然和弦 / 波多黎各 / 爆珠发明）', () => {
+    // 猫主题：5 个玩法各有自己的 brand.tagline，不再都借用主题 tagline「和猫猫一起烘焙美味星！」
+    const cat = setTheme('cat_patisserie');
+    const catSubs = cat.games.map((g) => g.sub);
+    expect(catSubs).toEqual([
+      '收集甜点、烘焙甜品卡、赢得美食家青睐',
+      '竞拍烤炉、囤积糖料、点亮甜品镇',
+      '收集地形点心、拼出小窝、记录动物见闻',
+      '种甜品田、开小镇店铺、装船赚奶油星',
+      '连锁爆珠，甜蜜加倍',
+    ]);
+    expect(new Set(catSubs).size).toBe(5);
+    expect(catSubs.every((s) => s !== '和猫猫一起烘焙美味星！')).toBe(true);
+
+    // 经典主题：玩法名回到原版名称；副标题同样各不相同
+    const classic = setTheme('classic_grid');
+    expect(classic.games.map((g) => g.title)).toEqual(['璀璨宝石', '电力公司', '自然和弦', '波多黎各', '爆珠发明']);
+    expect(new Set(classic.games.map((g) => g.sub)).size).toBe(5);
+
+    setTheme('cat_patisserie');
     setCurrentGame('gems_core');
   });
 
@@ -105,11 +128,11 @@ describe('S2 主题运行时', () => {
     const rt = setTheme('theme_not_exist');
     expect(rt.themeId).toBe('cat_patisserie');
     expect(currentTheme().themeId).toBe('cat_patisserie');
-    expect(rt.cover).toBe('images/cover_cat_patisserie.png');
+    expect(rt.cover).toBe('images/cover_cat_patisserie.jpg');
     expect(themeWarnLog.some((m) => m.includes('theme_not_exist'))).toBe(true);
 
     const before = themeWarnLog.length;
-    expect(asset('missing_asset_key')).toBe('images/cover_cat_patisserie.png');
+    expect(asset('missing_asset_key')).toBe('images/cover_cat_patisserie.jpg');
     expect(themeWarnLog.length).toBeGreaterThan(before);
   });
 

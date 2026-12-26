@@ -130,6 +130,12 @@ export class GizmosTheme {
     return this.asset(this.assets.resourceChips?.[id] || this.assets.resourceIcons?.[id] || this.assets.resourceIcons?.red || '');
   }
 
+  /** 万能爆珠（any 通用费用）专属贴纸：只有单独提供 resourceIcons.any 的主题才返回（否则空串，回退四色小爆珠簇/圆点） */
+  resAnyIcon(): string {
+    const a = this.assets.resourceIcons;
+    return a && a.any ? this.asset(a.any) : '';
+  }
+
   cardFrame(level: number): string {
     const a = this.assets;
     const key = `tier_${level}`;
@@ -148,6 +154,14 @@ export class GizmosTheme {
 
   backgroundPath(): string {
     return this.asset(this.assets.background || '');
+  }
+
+  /**
+   * 对局屏整屏背景图（壳模型 background → 主包 drawCover 铺满整屏）。
+   * 目前只有经典主题换成插画羊皮纸底图（bg/table.jpg）；喵喵主题保持原渐变底（已验收视觉，不动）。
+   */
+  tableBackground(): string {
+    return this.themeId === 'classic_grid' ? this.backgroundPath() : '';
   }
 
   /** 联机房间等待页的背景场景图（整个主题一张：围坐桌边的插画场景） */

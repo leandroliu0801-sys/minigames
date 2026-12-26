@@ -69,7 +69,7 @@ export type ThemeMetaFile = {
 /** 大厅里的一个玩法（由当前主题的 pack 派生；无 pack 时用占位数据） */
 export type LobbyGame = {
   gameId: string;
-  /** 玩法标题（随主题变：喵喵甜品屋 ↔ 珍宝阁） */
+  /** 玩法标题（随主题变：喵喵甜品屋 ↔ 璀璨宝石） */
   title: string;
   /** 副标题 / 卡片 tagline 胶囊（pack.brand.tagline ?? 主题 tagline） */
   sub: string;

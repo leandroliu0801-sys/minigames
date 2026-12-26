@@ -432,8 +432,8 @@ async function main(): Promise<void> {
         check(
           '经典主题为 island_core 单独提供标语与封面（pack.brand 覆盖主题级品牌）',
           json?.tagline === '经营庄园、装船贸易、比拼声望' &&
-            json?.preview?.cover === 'preview/island-cover.svg' &&
-            json?.vocabulary?.gameTitle === '新大陆总督' &&
+            json?.preview?.cover === 'preview/island-cover.jpg' &&
+            json?.vocabulary?.gameTitle === '波多黎各' &&
             json?.vocabulary?.scoreUnit === '声望',
           { tagline: json?.tagline, cover: json?.preview?.cover, title: json?.vocabulary?.gameTitle },
         );
@@ -452,9 +452,9 @@ async function main(): Promise<void> {
     const catInfo = themeList.status === 200 ? themeList.data.themes.find((t) => t.themeId === 'cat_patisserie') : undefined;
     check(
       '主题目录 /api/themes：gameTitles / gameTaglines / gameCovers 按游戏下发 island_core',
-      classicInfo?.gameTitles?.island_core === '新大陆总督' &&
+      classicInfo?.gameTitles?.island_core === '波多黎各' &&
         classicInfo?.gameTaglines?.island_core === '经营庄园、装船贸易、比拼声望' &&
-        classicInfo?.gameCovers?.island_core === '/themes/classic_grid/preview/island-cover.svg' &&
+        classicInfo?.gameCovers?.island_core === '/themes/classic_grid/preview/island-cover.jpg' &&
         catInfo?.gameTitles?.island_core === '喵喵庄园',
       { classicTagline: classicInfo?.gameTaglines?.island_core, classicCover: classicInfo?.gameCovers?.island_core },
     );

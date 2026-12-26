@@ -7,7 +7,7 @@
  *
  * 当前主包只物化「主题封面」两类（S2）：
  *   1) themes/<themeId>/manifest.json 的 preview.cover（主题封面，大厅/演示页/主题浮标用）
- *   2) pack.brand.preview.cover（个别主题为某个玩法单独声明的封面，如经典主题的林语秘境/新大陆总督）
+ *   2) pack.brand.preview.cover（个别主题为某个玩法单独声明的封面，如经典主题的自然和弦/波多黎各）
  * 各游戏的盘面/卡牌等官方资产（pack.assets 声明的路径）由 S5 起在对应游戏分包内物化。
  */
 import { Resvg } from '@resvg/resvg-js';

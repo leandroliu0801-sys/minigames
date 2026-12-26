@@ -26,7 +26,7 @@ assets:
     prompt_path: prompts/pages/habitat-table.md
     path: assets/pages/habitat-table-classic.png
     approved: false
-    notes: "对局主屏 · 林语秘境（博物学家考察手账）：深青书壳+羊皮纸+铜版画地形块+标本针；与猫主题同构的明卡/待客栏/采集篮放大与顶栏聊天圆钮"
+    notes: "对局主屏 · 自然和弦（博物学家考察手账）：深青书壳+羊皮纸+铜版画地形块+标本针；与猫主题同构的明卡/待客栏/采集篮放大与顶栏聊天圆钮"
   - id: habitat-card-01-cat
     kind: page
     screen_id: habitat-card-sheet
@@ -50,7 +50,7 @@ assets:
     prompt_path: prompts/pages/habitat-card-sheet.md
     path: assets/pages/habitat-card-01-classic.png
     approved: false
-    notes: "动物卡详情 · 林语秘境 No.01 岩羊（antigravity CardSheet 版式）：2 格 奶油山丘 2层+1层 / 分值 4 / 1 只爪印 / 主按钮「领取这张卡」"
+    notes: "动物卡详情 · 自然和弦 No.01 岩羊（antigravity CardSheet 版式）：2 格 奶油山丘 2层+1层 / 分值 4 / 1 只爪印 / 主按钮「领取这张卡」"
   - id: habitat-card-07-cat
     kind: page
     screen_id: habitat-card-sheet
@@ -74,7 +74,7 @@ assets:
     prompt_path: prompts/pages/habitat-card-sheet.md
     path: assets/pages/habitat-card-07-classic.png
     approved: false
-    notes: "动物卡详情 · 林语秘境 No.07 猞猁（antigravity CardSheet 版式）：2 格 草莓小屋（顶层）2层+抹茶树冠 1层 / 分值 5 / 1 只爪印 / 主按钮「尝试放动物（找栖息地）」"
+    notes: "动物卡详情 · 自然和弦 No.07 猞猁（antigravity CardSheet 版式）：2 格 草莓小屋（顶层）2层+抹茶树冠 1层 / 分值 5 / 1 只爪印 / 主按钮「尝试放动物（找栖息地）」"
   - id: habitat-card-10-cat
     kind: page
     screen_id: habitat-card-sheet
@@ -98,7 +98,7 @@ assets:
     prompt_path: prompts/pages/habitat-card-sheet.md
     path: assets/pages/habitat-card-10-classic.png
     approved: false
-    notes: "动物卡详情 · 林语秘境 No.10 斑鸠（antigravity CardSheet 版式）：2 格 蛋糕田野 1层 ×2 / 分值 5 / 2 只爪印 / 主按钮「领取这张卡」"
+    notes: "动物卡详情 · 自然和弦 No.10 斑鸠（antigravity CardSheet 版式）：2 格 蛋糕田野 1层 ×2 / 分值 5 / 2 只爪印 / 主按钮「领取这张卡」"
   - id: habitat-card-16-cat
     kind: page
     screen_id: habitat-card-sheet
@@ -122,7 +122,7 @@ assets:
     prompt_path: prompts/pages/habitat-card-sheet.md
     path: assets/pages/habitat-card-16-classic.png
     approved: false
-    notes: "动物卡详情 · 林语秘境 No.16 松鼠（antigravity CardSheet 版式）：3 格 奶油山丘 1层 ×3 / 分值 9 / 3 只爪印、已放 1 只（还差 2 只） / 主按钮「先确认放置地形，再放动物（禁用）」"
+    notes: "动物卡详情 · 自然和弦 No.16 松鼠（antigravity CardSheet 版式）：3 格 奶油山丘 1层 ×3 / 分值 9 / 3 只爪印、已放 1 只（还差 2 只） / 主按钮「先确认放置地形，再放动物（禁用）」"
   - id: habitat-card-26-cat
     kind: page
     screen_id: habitat-card-sheet
@@ -146,7 +146,7 @@ assets:
     prompt_path: prompts/pages/habitat-card-sheet.md
     path: assets/pages/habitat-card-26-classic.png
     approved: false
-    notes: "动物卡详情 · 林语秘境 No.26 雪兔（antigravity CardSheet 版式）：4 格 抹茶树冠 1层 ×4 / 分值 12 / 4 只爪印 / 主按钮「尝试放动物（找栖息地）」"
+    notes: "动物卡详情 · 自然和弦 No.26 雪兔（antigravity CardSheet 版式）：4 格 抹茶树冠 1层 ×4 / 分值 12 / 4 只爪印 / 主按钮「尝试放动物（找栖息地）」"
   - id: habitat-card-32-cat
     kind: page
     screen_id: habitat-card-sheet
@@ -170,7 +170,7 @@ assets:
     prompt_path: prompts/pages/habitat-card-sheet.md
     path: assets/pages/habitat-card-32-classic.png
     approved: false
-    notes: "动物卡详情 · 林语秘境 No.32 沙狐（antigravity CardSheet 版式）：3 格 草莓小屋（顶层）2层+蛋糕田野 1层+蓝莓溪流 1层 / 分值 14 / 4 只爪印 / 主按钮「领取这张卡」"
+    notes: "动物卡详情 · 自然和弦 No.32 沙狐（antigravity CardSheet 版式）：3 格 草莓小屋（顶层）2层+蛋糕田野 1层+蓝莓溪流 1层 / 分值 14 / 4 只爪印 / 主按钮「领取这张卡」"
   - id: habitat-chat-cat
     kind: page
     screen_id: habitat-chat
@@ -194,7 +194,7 @@ assets:
     prompt_path: prompts/pages/habitat-chat.md
     path: assets/pages/habitat-chat-classic.png
     approved: false
-    notes: "局内聊天 · 林语秘境：羊皮纸抽屉 + 签条标题；他人羊皮纸墨线气泡 / 自己砖红纸封块气泡；快捷语米黄方角签；输入框方角墨框 + 砖红发送"
+    notes: "局内聊天 · 自然和弦：羊皮纸抽屉 + 签条标题；他人羊皮纸墨线气泡 / 自己砖红纸封块气泡；快捷语米黄方角签；输入框方角墨框 + 砖红发送"
   - id: habitat-atlas-cat
     kind: page
     screen_id: habitat-atlas
@@ -218,7 +218,7 @@ assets:
     prompt_path: prompts/pages/habitat-atlas.md
     path: assets/pages/habitat-atlas-classic.png
     approved: false
-    notes: "区域与动物卡图鉴 · 林语秘境：6 地形区 + 5 标本托盘 + 8 张物种卡"
+    notes: "区域与动物卡图鉴 · 自然和弦：6 地形区 + 5 标本托盘 + 8 张物种卡"
   - id: habitat-result-cat
     kind: page
     screen_id: habitat-result
@@ -242,4 +242,4 @@ assets:
     prompt_path: prompts/pages/habitat-result.md
     path: assets/pages/habitat-result-classic.png
     approved: false
-    notes: "结算 · 林语秘境：考察结束 + 羊皮纸证书 + 火漆印"
+    notes: "结算 · 自然和弦：考察结束 + 羊皮纸证书 + 火漆印"

@@ -1,5 +1,11 @@
 {
   "gameId": "grid_core",
+  "brand": {
+    "tagline": "竞拍电厂、囤积燃料、点亮整张版图",
+    "preview": {
+      "cover": "preview/grid-cover.jpg"
+    }
+  },
   "vocabulary": {
     "gameTitle": "电力公司",
     "scoreUnit": "城",
@@ -433,7 +439,7 @@
       "game.remote.copied": "房号 {code} 已复制，快发给小伙伴吧～",
       "game.remote.copyFail": "复制失败，手动记一下房号吧",
       "game.remote.turnWait": "等 {player} 行动中…",
-      "game.remote.turnOffline": "{player} 暂时离线，稍等片刻",
+      "game.remote.turnOffline": "{player} 离线中，由猫猫托管行动…",
       "game.remote.againWait": "等房主开始下一局…",
       "game.remote.err.notFound": "没找到这个房间，检查一下房号吧",
       "game.remote.err.full": "房间已经坐满啦",

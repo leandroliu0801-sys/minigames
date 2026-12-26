@@ -135,6 +135,10 @@ export type RoomSceneOpts = {
   onRemoveBot: (pid: string) => void;
   avatarPath: (m: any, seatIndex: number) => string;
   botStyle?: (m: any) => { soft: string; main: string } | null;
+  /** 点自己的名牌（如波多黎各：点名牌打开「选一位角色来扮演」；不传则名牌不可点） */
+  onSelfTap?: (m: any) => void;
+  /** 自己的名牌下方的小提示（配合 onSelfTap，例如「点名牌换扮演角色」） */
+  selfTapHint?: string;
   hit: (id: string, x: number, y: number, w: number, h: number, fn: () => void) => void;
   menu: RoomSceneMenu;
   leave: RoomLeaveSpec | null;
@@ -449,6 +453,20 @@ export function drawOnlineRoomScene(o: RoomSceneOpts): void {
           rsText(c, rsFit(c, tg.str, tw - 4, 8.2, 800, font), tx + tw / 2, chipY + 0.3, 8.2, 800, fg, font, 'center');
           tx += tw + 3;
         }
+      }
+      // 自己的名牌可点（如波多黎各：点名牌换一位扮演角色）
+      if (o.onSelfTap && m.isSelf && !isBot) {
+        if (o.selfTapHint) {
+          rsSetFont(c, 8.4, 800, font);
+          const hint = rsFit(c, o.selfTapHint, 132, 8.4, 800, font);
+          const hw = c.measureText(hint).width + 14;
+          const hx = rsClamp(pcx - hw / 2, 4, RS_DESIGN_W - 4 - hw);
+          const hy = ay + 29.5;
+          fillRRon(c, hx, hy, hw, 15.5, 7.75, P.accentSoft);
+          strokeRRon(c, hx + 0.75, hy + 0.75, hw - 1.5, 14, 7, mixHex(P.accentDark, 26, P.accentSoft), 1.2);
+          rsText(c, hint, hx + hw / 2, hy + 8.1, 8.4, 800, P.accentDark, font, 'center');
+        }
+        o.hit(`online:selfTap:${m.pid}`, px - 3, py - 3, pw + 6, ph + 6, () => o.onSelfTap!(m));
       }
       // 机器人移除按钮（名牌右上角小圆 ×）
       if (showRemove) {

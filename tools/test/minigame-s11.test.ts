@@ -1,5 +1,5 @@
 /**
- * S11 · 波多黎各（island_core：喵喵庄园 / 新大陆总督）回归测试（小游戏分包）
+ * S11 · 波多黎各（island_core：喵喵庄园 / 波多黎各）回归测试（小游戏分包）
  *
  * 覆盖：
  *  1) 两套主题 pack / 生成主题数据：312+ 条 UI 词表、23 间店铺、职业与田块、机器人昵称与闲聊、52 张设计稿美术（界面 11 + 图标 41）；
@@ -94,7 +94,7 @@ describe('S11 两主题 island pack 与生成主题数据', () => {
     const cat = ISLAND_THEME_DATA.cat_patisserie;
     const classic = ISLAND_THEME_DATA.classic_grid;
     expect(cat.gameTitle).toBe('喵喵庄园');
-    expect(classic.gameTitle).toBe('新大陆总督');
+    expect(classic.gameTitle).toBe('波多黎各');
     expect(cat.scoreUnit).not.toBe(classic.scoreUnit);
     expect(cat.ui['action.build']).not.toBe(classic.ui['action.build']);
     expect(cat.gameTitle).not.toBe(classic.gameTitle);
@@ -401,5 +401,37 @@ describe('S11 联机房间（island_core）', () => {
     // 非法动作被拒
     const bad = await engine.handle('move', 'openid1', { code: '777777', gameAction: { type: 'CAPTAIN_LOAD', good: 'good_corn', shipIndex: 9 } as any }, prof);
     expect(bad.ok === false || (bad.room && bad.room.view)).toBeTruthy();
+  });
+});
+
+describe('S11 波多黎各房间「扮演角色」头像（房间内自选，不跟全局头像）', () => {
+  it('建房/加入分配不重复的扮演位；chooseAvatar 换角色生效、重复选被拒；sync 只刷新昵称不冲掉扮演角色', async () => {
+    let codeSeq = 0;
+    const engine = createRoomEngine({ store: createMemoryStore(), genCode: () => String(880000 + codeSeq++), genSeed: () => 's11-av' });
+    const a = await engine.handle('createRoom', 'openidA', { gameId: 'island_core' }, { nickname: '小狮子', avatar: 'lion' });
+    expect(a.ok).toBe(true);
+    const code = a.room.code;
+    expect(a.room.members[0]).toMatchObject({ nickname: '小狮子', avatar: 'island_farmer' });
+    const b = await engine.handle('joinRoom', 'openidB', { code }, { nickname: '阿珍', avatar: 'fox' });
+    expect(b.room.members[1]).toMatchObject({ nickname: '阿珍', avatar: 'island_captain' });
+
+    // B 换成「工匠」；A 再想选同一个 → 已被占，拒绝
+    const pick = await engine.handle('chooseAvatar', 'openidB', { code, avatar: 'island_artisan' }, { nickname: '阿珍', avatar: 'fox' });
+    expect(pick.ok).toBe(true);
+    expect(pick.room.members[1].avatar).toBe('island_artisan');
+    const taken = await engine.handle('chooseAvatar', 'openidA', { code, avatar: 'island_artisan' }, { nickname: '小狮子', avatar: 'lion' });
+    expect(taken.ok).toBe(false);
+    expect(taken.error).toBe('AVATAR_TAKEN');
+    // 非法头像值被拒
+    expect((await engine.handle('chooseAvatar', 'openidA', { code, avatar: 'lion' }, {})).error).toBe('BAD_AVATAR');
+    // 自己的昵称/全局头像变了 → sync 刷新昵称，但扮演角色保持不变
+    const s = await engine.handle('sync', 'openidA', { code }, { nickname: '狮子王', avatar: 'whale' });
+    expect(s.ok).toBe(true);
+    expect(s.room.members[0]).toMatchObject({ nickname: '狮子王', avatar: 'island_farmer' });
+
+    // 普通玩法（璀璨宝石）不支持房内换扮演角色：profile 头像照常生效，chooseAvatar 拒绝
+    const gemsRoom = await engine.handle('createRoom', 'openidA', { gameId: 'gems_core' }, { nickname: '小狮子', avatar: 'lion' });
+    expect(gemsRoom.room.members[0]).toMatchObject({ nickname: '小狮子', avatar: 'lion' });
+    expect((await engine.handle('chooseAvatar', 'openidA', { code: gemsRoom.room.code, avatar: 'island_farmer' }, {})).error).toBe('BAD_AVATAR');
   });
 });

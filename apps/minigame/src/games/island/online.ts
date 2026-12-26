@@ -43,6 +43,8 @@ export const ROOM_ERROR_KEYS: Record<string, string> = {
   CODE_EXHAUSTED: 'game.remote.err.network',
   GAME_OVER: 'game.remote.err.ended',
   NOT_YOUR_TURN: 'game.remote.err.notYourTurn',
+  AVATAR_TAKEN: 'game.room.avatarTaken',
+  BAD_AVATAR: 'game.remote.err.network',
 };
 
 export function isEngineErrorCode(code: string): boolean {

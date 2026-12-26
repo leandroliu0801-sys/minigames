@@ -10,6 +10,6 @@
     <circle cx="78" cy="116" r="10" fill="#2378D4" stroke="#2f2a20" stroke-width="3"/>
     <circle cx="40" cy="78" r="10" fill="#383C44" stroke="#2f2a20" stroke-width="3"/>
   </g>
-  <text x="252" y="168" font-family="'KaiTi', 'STKaiti', 'Kaiti SC', 'Noto Serif SC', serif" font-size="84" font-weight="700" fill="#33261a">爆珠工坊</text>
+  <text x="252" y="168" font-family="'KaiTi', 'STKaiti', 'Kaiti SC', 'Noto Serif SC', serif" font-size="84" font-weight="700" fill="#33261a">爆珠发明</text>
   <text x="256" y="226" font-family="'Noto Serif SC', 'Songti SC', 'KaiTi', serif" font-size="26" fill="#6b5844" letter-spacing="3">连锁爆珠 · 点亮工坊</text>
 </svg>

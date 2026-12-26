@@ -256,7 +256,7 @@ async function main(): Promise<void> {
       if (themeId === 'classic_grid') {
         check(
           '经典主题为 habitat_core 单独提供标语与封面（pack.brand 覆盖主题级品牌）',
-          json?.tagline === '采集地形、拼出栖息地、记录物种见闻' && json?.preview?.cover === 'preview/habitat-cover.svg',
+          json?.tagline === '采集地形、拼出栖息地、记录物种见闻' && json?.preview?.cover === 'preview/habitat-cover.jpg',
           { tagline: json?.tagline, cover: json?.preview?.cover },
         );
       }
@@ -268,7 +268,7 @@ async function main(): Promise<void> {
     check(
       '主题目录 /api/themes：gameTaglines / gameCovers 按游戏下发（classic_grid 的 habitat_core 用专属品牌）',
       classicInfo?.gameTaglines?.habitat_core === '采集地形、拼出栖息地、记录物种见闻' &&
-        classicInfo?.gameCovers?.habitat_core === '/themes/classic_grid/preview/habitat-cover.svg' &&
+        classicInfo?.gameCovers?.habitat_core === '/themes/classic_grid/preview/habitat-cover.jpg' &&
         classicInfo?.gameTaglines?.grid_core === '竞拍电厂、囤积燃料、点亮整张版图',
       { tagline: classicInfo?.gameTaglines?.habitat_core, cover: classicInfo?.gameCovers?.habitat_core },
     );

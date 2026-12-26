@@ -2,7 +2,7 @@ schema_version: 1
 project_id: habitat-ui
 screens:
   - id: habitat-table
-    name: 对局主屏（《喵喵林间》/《林语秘境》）
+    name: 对局主屏（《喵喵林间》/《自然和弦》）
     category: core
     priority: must-have
     status: approved
@@ -20,9 +20,9 @@ screens:
     edge_cases: ["暂放 2/3 时主按钮显示确认放置且提示还剩 1 枚", "长昵称截断（顶栏昵称胶囊弹性收缩省略）", "3 名对手时对手条 3 枚", "花园 2 层屋舍 + 已落子同格展示", "明卡角章与分值置顶一行不遮挡动物插图"]
     data_needs: [round, phase, activePlayerId, players, bagCount, chatUnread, zones, market, hand, board, staged, hints]
     output:
-      brief: "基准页：八段单屏；喵喵林间=奶油粉渐变底+贴纸卡片+马卡龙六边形点心+爪印；林语秘境=深青书壳+羊皮纸+双线墨框+铜版画地形块+标本针"
+      brief: "基准页：八段单屏；喵喵林间=奶油粉渐变底+贴纸卡片+马卡龙六边形点心+爪印；自然和弦=深青书壳+羊皮纸+双线墨框+铜版画地形块+标本针"
       prompt: "prompts/pages/habitat-table.md"
-      image: "assets/pages/habitat-table-cat.png（喵喵林间）/ assets/pages/habitat-table-classic.png（林语秘境）"
+      image: "assets/pages/habitat-table-cat.png（喵喵林间）/ assets/pages/habitat-table-classic.png（自然和弦）"
 
   - id: habitat-card-sheet
     name: 动物卡详情（六张示例）
@@ -51,7 +51,7 @@ screens:
     edge_cases: ["红顶屋舍卡在面板内追加「红片叠在 1 枚红/棕/灰片上（恰好 2 层、红在顶）」说明", "同一地形同层合并为 ×N（如 抹茶树冠 1层 ×4）", "暂放未确认 → 按钮禁用并显示先确认提示，已放/剩余爪印点同步为「还差 N 只」", "待客栏已满 → 领取按钮禁用（同 can-take 的禁用样式）"]
     data_needs: [cardId, name, cubes, points, habitat, px, anchor, cubesLeft, state, art, species]
     output:
-      brief: "喵喵林间=奶油抽屉+粉格胶带+丝带标题+水彩动物卡+六边形水彩图案+粉色果冻通栏按钮；林语秘境=羊皮纸抽屉+朱红「栖」印+铜版画图版+墨线地形块+砖红纸封通栏按钮。六张示例覆盖 1/2/3/4 格与红顶屋舍。"
+      brief: "喵喵林间=奶油抽屉+粉格胶带+丝带标题+水彩动物卡+六边形水彩图案+粉色果冻通栏按钮；自然和弦=羊皮纸抽屉+朱红「栖」印+铜版画图版+墨线地形块+砖红纸封通栏按钮。六张示例覆盖 1/2/3/4 格与红顶屋舍。"
       prompt: "prompts/pages/habitat-card-sheet.md"
       image: "assets/pages/habitat-card-{01,07,10,16,26,32}-{cat,classic}.png"
 
@@ -74,9 +74,9 @@ screens:
     edge_cases: ["30 字上限与 5 秒冷却（样板内以提示行说明；发送钮冷却时置灰为样板外补充）", "换行长消息气泡在 236px 内换行不溢出", "长昵称截断", "空态：还没有人说话，先打个招呼吧～"]
     data_needs: ["chatMessages（name/avatar/self/text）", chatUnread, chatSys, chatQuick, chatPlaceholder, cooldownMs]
     output:
-      brief: "喵喵林间=奶油抽屉+粉格胶带+丝带标题+白底粉边/粉色果冻气泡+浅粉快捷语胶囊；林语秘境=羊皮纸抽屉+签条标题+羊皮纸墨线/砖红纸封气泡+米黄方角快捷语签。背景主屏压暗保留"
+      brief: "喵喵林间=奶油抽屉+粉格胶带+丝带标题+白底粉边/粉色果冻气泡+浅粉快捷语胶囊；自然和弦=羊皮纸抽屉+签条标题+羊皮纸墨线/砖红纸封气泡+米黄方角快捷语签。背景主屏压暗保留"
       prompt: "prompts/pages/habitat-chat.md"
-      image: "assets/pages/habitat-chat-cat.png（喵喵林间）/ assets/pages/habitat-chat-classic.png（林语秘境）"
+      image: "assets/pages/habitat-chat-cat.png（喵喵林间）/ assets/pages/habitat-chat-classic.png（自然和弦）"
 
   - id: habitat-atlas
     name: 区域与动物卡图鉴
@@ -88,7 +88,7 @@ screens:
     primary_actions: ["返回对局"]
     dependencies: [habitat-core data, theme-tokens]
     layout:
-      top: ["返回钮 + 标题「区域图鉴 · 喵喵林间」/「荒野图谱 · 林语秘境」+ 副标题"]
+      top: ["返回钮 + 标题「区域图鉴 · 喵喵林间」/「荒野图谱 · 自然和弦」+ 副标题"]
       center: ["六种地形区：3×2 网格，六边形地形块 + 名称 + 短名章 + 叠放提示", "五个采集区：横排 5 个篮/托盘，各 3 枚徽章 + 第 N 篮/区", "动物卡图版：4×2 共 8 张卡（插画/名称/分值/爪印/图案缩略）"]
       bottom: ["图例说明：绿=合法 橙=暂放 爪印=居住格"]
       floating: []

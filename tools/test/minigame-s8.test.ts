@@ -51,8 +51,8 @@ function collectAssetStrings(node: any, out: string[] = []): string[] {
  * 1) 两主题 pack 完整性
  * -------------------------------------------------------------------------- */
 describe('S8 两主题 gizmos pack', () => {
-  it('cat_patisserie《爆珠糖屋》/ classic_grid《爆珠工坊》：词表 / 卡名 / 模板 / 日志模板齐全', () => {
-    const titles: Record<string, string> = { cat_patisserie: '爆珠糖屋', classic_grid: '爆珠工坊' };
+  it('cat_patisserie《爆珠糖屋》/ classic_grid《爆珠发明》：词表 / 卡名 / 模板 / 日志模板齐全', () => {
+    const titles: Record<string, string> = { cat_patisserie: '爆珠糖屋', classic_grid: '爆珠发明' };
     for (const id of THEMES) {
       const pack = readPack(id);
       expect(pack.gameId).toBe('gizmos_core');
@@ -87,7 +87,7 @@ describe('S8 两主题 gizmos pack', () => {
     }
   });
 
-  it('两主题 gizmos 资产文件真实存在（≥15 个 SVG）且 pack 引用全部命中', () => {
+  it('两主题 gizmos 资产文件真实存在（基础 SVG 占位 + 各 ≥16 张发明卡面）且 pack 引用全部命中', () => {
     for (const id of THEMES) {
       const dir = path.join(ROOT, 'themes', id, 'assets', 'gizmos_core');
       const files: string[] = [];
@@ -100,12 +100,16 @@ describe('S8 两主题 gizmos pack', () => {
       };
       walk(dir);
       expect(files.length, `${id} gizmos 资产数量`).toBeGreaterThanOrEqual(15);
-      // 基础占位素材为 SVG；喵喵主题叠加了重设计的水彩糖珠 / 卡面 / 档案袋位图
-      expect(files.filter((f) => f.endsWith('.svg')).length, `${id} SVG 占位素材`).toBeGreaterThanOrEqual(15);
+      // 卡框 / 卡背 / 装饰 / logo 仍为 SVG 占位素材
+      expect(files.filter((f) => f.endsWith('.svg')).length, `${id} SVG 占位素材`).toBeGreaterThanOrEqual(10);
       expect(files.every((f) => /\.(svg|png|jpg)$/.test(f))).toBe(true);
-      if (id === 'cat_patisserie') {
-        expect(files.filter((f) => f.endsWith('.png')).length, 'cat 糖珠位图').toBeGreaterThanOrEqual(4);
-        expect(files.filter((f) => /cards\/art\/.+\.jpg$/.test(f)).length, 'cat 卡面插画').toBeGreaterThanOrEqual(16);
+      // 两套主题都已换装：爆珠贴纸位图 + 发明卡面插画（与喵喵版同 16 张卡位）
+      expect(files.filter((f) => /resources\/.+\.png$/.test(f)).length, `${id} 爆珠位图`).toBeGreaterThanOrEqual(4);
+      expect(files.filter((f) => /cards\/art\/.+\.jpg$/.test(f)).length, `${id} 卡面插画`).toBeGreaterThanOrEqual(16);
+      if (id === 'classic_grid') {
+        // 经典主题另有第 5 颗万能爆珠贴纸 + 整体背景位图
+        expect(files.some((f) => /resources\/any\.png$/.test(f)), 'classic 万能爆珠').toBe(true);
+        expect(files.some((f) => /bg\/table\.jpg$/.test(f)), 'classic 背景位图').toBe(true);
       }
       const pack = readPack(id);
       for (const rel of collectAssetStrings(pack.assets)) {
@@ -143,7 +147,7 @@ describe('S8 GizmosTheme 主题适配层', () => {
 
   it('两主题标题 / 资源 / 卡名 / 等级 / 分数单位来自各自词表', () => {
     expect(cat.data.gameTitle).toBe('爆珠糖屋');
-    expect(cls.data.gameTitle).toBe('爆珠工坊');
+    expect(cls.data.gameTitle).toBe('爆珠发明');
     expect(cat.data.gameTitle).not.toBe(cls.data.gameTitle);
     for (const th of [cat, cls]) {
       expect(th.resLabel('red')).toBeTruthy();
@@ -224,25 +228,28 @@ describe('S8 GizmosTheme 主题适配层', () => {
       expect(th.cardFrame(1)).toBeTruthy();
       expect(th.cardBack(2)).toBeTruthy();
       expect(th.decorPath('star')).toBeTruthy();
-      // 喵喵主题：重设计的卡面插画 + 档案袋；经典主题回退旧版程序化卡面
+      // 两套主题都有重设计的爆珠贴纸 + 发明卡面插画（经典主题按卡号映射同款 16 卡位；喵喵主题另有档案袋）
+      expect(th.hasCardArt()).toBe(true);
+      expect(th.cardArt('start')).toContain('/cards/art/start.');
+      expect(th.cardArt('c101')).toBeTruthy();
+      // 109 张发明（起始 + 官方 1/2/3 级各 36）全部都有卡面（start 专属 + 其余由 16 幅插画按卡号分配）
+      const artKeys = Object.keys(th.assets.cardArt || {});
+      expect(artKeys.length).toBe(109);
+      const poolIds: string[] = ALL_CARD_IDS.slice();
+      expect(poolIds.length).toBe(108);
+      for (const id of ['start', ...poolIds]) {
+        const a = th.cardArt(id);
+        expect(a, `缺卡面 ${id}`).toContain('/cards/art/');
+        if (distHasGizmos) expect(fs.existsSync(path.join(assetRoot, a)), `缺卡面文件 ${a}`).toBe(true);
+      }
       if (th.themeId === 'cat_patisserie') {
-        expect(th.hasCardArt()).toBe(true);
-        expect(th.cardArt('start')).toContain('/cards/art/start.');
-        expect(th.cardArt('c101')).toBeTruthy();
         expect(th.decorPath('archive')).toContain('/decor/archive.');
-        // 109 张发明（起始 + 官方 1/2/3 级各 36）全部都有卡面（start 专属 + 其余由 16 幅插画按卡号分配）
-        const artKeys = Object.keys(th.assets.cardArt || {});
-        expect(artKeys.length).toBe(109);
-        const poolIds: string[] = ALL_CARD_IDS.slice();
-        expect(poolIds.length).toBe(108);
-        for (const id of ['start', ...poolIds]) {
-          const a = th.cardArt(id);
-          expect(a, `缺卡面 ${id}`).toContain('/cards/art/');
-          if (distHasGizmos) expect(fs.existsSync(path.join(assetRoot, a)), `缺卡面文件 ${a}`).toBe(true);
-        }
+        expect(th.resAnyIcon()).toBe('');
+        expect(th.tableBackground()).toBe('');
       } else {
-        expect(th.hasCardArt()).toBe(false);
-        expect(th.cardArt('start')).toBe('');
+        // 经典主题：第 5 颗万能爆珠贴纸 + 整屏插画背景（喵喵主题维持原渐变底，不启用背景位图）
+        expect(th.resAnyIcon()).toContain('/resources/any.');
+        expect(th.tableBackground()).toContain('/bg/table.');
       }
       // 未知主题回退到默认主题（不抛错）
       expect(new GizmosTheme('no_such_theme').themeId).toBe('cat_patisserie');

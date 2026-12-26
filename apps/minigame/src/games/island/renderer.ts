@@ -1,5 +1,5 @@
 /**
- * S11 · island（喵喵庄园 / 新大陆总督，对应官方 Puerto Rico 规则）单机 + 联机对局渲染器（分包内，整屏自绘）
+ * S11 · island（喵喵庄园 / 波多黎各，对应官方 Puerto Rico 规则）单机 + 联机对局渲染器（分包内，整屏自绘）
  *
  *   room        ：开局准备页（人数 2-4、每回合时间、邀请、开始）
  *   online-room ：联机房间页（房号/席位/时间配置/开始或准备/离开确认）
@@ -45,6 +45,8 @@ import { IslandTheme, defaultBotNamesFor } from './theme.ts';
 import { createIslandSession, type IslandSessionLike } from './session.ts';
 import { OnlineIslandSession, ROOM_ERROR_KEYS, isEngineErrorCode } from './online.ts';
 import { mergeIncomingRoom, roomSig } from '../../online/room-sync.ts';
+import { drawRulesBook, type RulesCtx } from '../../platform/rules-book.ts';
+import { fullRulesFor, rulesModeOf } from '../../platform/rules-data.ts';
 import { drawOnlineRoomScene, type RoomCfgRow } from '../../online/room-scene.ts';
 import {
   DESIGN_H,
@@ -200,6 +202,8 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
   let onlineLeaveOpen = false;
   /** S12 围坐房间页：房间设置抽屉是否展开 */
   let roomCfgOpen = false;
+  /** 波多黎各：房间内「选一位角色来扮演」抽屉是否展开 */
+  let avatarPickerOpen = false;
   let onlineNetWarned = false;
   /** 连续 sync 失败次数：偶发一次超时先不打扰玩家，连续失败才提示（避免「网络开小差」刷屏） */
   let onlineSyncFails = 0;
@@ -211,6 +215,32 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
   let onlineLastOkAt = 0;
   /** 本人提交 move 后的保护期：期间到达的「自己的事件」视为本人操作，不误报为托管代走 */
   let onlineSelfMoveUntil = 0;
+
+  /* ---------- 波多黎各「扮演角色」头像（房间内自选，不跟随全局头像） ---------- */
+  type IslandAvatarKey = 'me' | 'captain' | 'merchant' | 'artisan';
+  const ISLAND_AVATAR_ITEMS: Array<{ id: string; key: IslandAvatarKey; nameKey: string }> = [
+    { id: 'island_farmer', key: 'me', nameKey: 'game.room.avatar.farmer' },
+    { id: 'island_captain', key: 'captain', nameKey: 'game.room.avatar.captain' },
+    { id: 'island_merchant', key: 'merchant', nameKey: 'game.room.avatar.merchant' },
+    { id: 'island_artisan', key: 'artisan', nameKey: 'game.room.avatar.artisan' },
+  ];
+  const ISLAND_AVATAR_ART: Record<string, IslandAvatarKey> = {
+    island_farmer: 'me',
+    island_captain: 'captain',
+    island_merchant: 'merchant',
+    island_artisan: 'artisan',
+  };
+  /** 成员头像字段 → 扮演角色立绘 key（不是自选角色值则返回空串） */
+  function avatarArtKeyOf(avatar: any): IslandAvatarKey | '' {
+    const k = ISLAND_AVATAR_ART[String(avatar || '')];
+    return k || '';
+  }
+  /** 按座位取头像立绘：联机房间里优先用该成员选好的扮演角色；单机 / 机器人 / 未选时按座位号默认 */
+  function seatAvatarArt(seat: number): string {
+    const m = onlineMembers().find((x: any) => x && Number(x.seat) === Number(seat));
+    const k = m ? avatarArtKeyOf(m.avatar) : '';
+    return k ? gtheme.avatarArtByKey(k) : gtheme.avatarArt(seat);
+  }
 
   /* ---------- 交互状态 ---------- */
   let overlay: Overlay = null;
@@ -301,6 +331,9 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
   let rulesScroll = 0;
   let rulesMaxScroll = 0;
   let rulesDrag: { y: number; scroll: number } | null = null;
+  let rulesPage = 0;
+  let rulesViewTop = 0;
+  let rulesViewBottom = 0;
   let playerScroll = 0;
   let playerMaxScroll = 0;
   let playerDrag: { y: number; scroll: number } | null = null;
@@ -901,6 +934,9 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     rulesScroll = 0;
     rulesMaxScroll = 0;
     rulesDrag = null;
+    rulesPage = 0;
+    rulesViewTop = 0;
+    rulesViewBottom = 0;
     roomScroll = 0;
     autoPilot = false;
     myTurnActive = false;
@@ -1058,7 +1094,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       return;
     }
     if (rulesDrag && overlay?.kind === 'rules') {
-      rulesScroll = Math.max(0, Math.min(rulesMaxScroll, rulesDrag.scroll + (p.y - rulesDrag.y) * 1.25));
+      rulesScroll = Math.max(0, Math.min(rulesMaxScroll, rulesDrag.scroll - (p.y - rulesDrag.y) * 1.25));
       host.requestRender();
       return;
     }
@@ -1701,7 +1737,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     let ry = iy + 18 + 6;
     drawSeatRow(c, p, rowX, ry, rowW, ROW_H);
     const acy0 = ry + ROW_H / 2;
-    drawAvatar(c, p, images, th.avatarArt(0), rowX + 8 + ar, acy0, ar, selfName, p.surface2, p.accentD);
+    drawAvatar(c, p, images, seatAvatarArt(0), rowX + 8 + ar, acy0, ar, selfName, p.surface2, p.accentD);
     body(c, 12.5, 700, p);
     c.fillStyle = p.text;
     c.textAlign = 'left';
@@ -1717,7 +1753,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       const bname = roomBots[i];
       const yc = ry + ROW_H / 2;
       drawSeatRow(c, p, rowX, ry, rowW, ROW_H);
-      drawAvatar(c, p, images, th.avatarArt(i + 1), rowX + 8 + ar, yc, ar, bname, th.playerSoft(i + 1), th.playerColor(i + 1));
+      drawAvatar(c, p, images, seatAvatarArt(i + 1), rowX + 8 + ar, yc, ar, bname, th.playerSoft(i + 1), th.playerColor(i + 1));
       body(c, 12.5, 700, p);
       c.fillStyle = p.text;
       c.textAlign = 'left';
@@ -1911,6 +1947,8 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     const selfMember = members.find((m: any) => m.isSelf) || null;
     const allReady = members.every((m: any) => m.isBot || m.isHost || m.ready);
     const canStart = members.length >= minPlayers && allReady && room.status !== 'playing';
+    /** 波多黎各：点自己的名牌可换一位「扮演角色」 */
+    const canPickAvatar = room.status !== 'ended' && !!(selfMember && !selfMember.isBot);
     if (roomCfgOpen && (!onlineRoom || room.status !== 'waiting')) roomCfgOpen = false;
     c.save();
     hit(api, 'online:block', vx, vy, vw, vh, noop);
@@ -1997,13 +2035,26 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
         onlineAction('addBot', { name });
       },
       onRemoveBot: (pid) => onlineAction('removeBot', { pid }),
-      avatarPath: (m, seatIndex) => th.avatarArt(typeof m.seat === 'number' ? m.seat : seatIndex),
+      avatarPath: (m, seatIndex) => {
+        const k = avatarArtKeyOf(m && m.avatar);
+        return k ? th.avatarArtByKey(k) : th.avatarArt(typeof m.seat === 'number' ? m.seat : seatIndex);
+      },
+      onSelfTap: canPickAvatar
+        ? () => {
+            roomCfgOpen = false;
+            onlineLeaveOpen = false;
+            avatarPickerOpen = true;
+            host.requestRender();
+          }
+        : undefined,
+      selfTapHint: canPickAvatar ? th.t('game.room.avatarHint') : '',
       hit: (id, x, y, w, h, fn) => hit(api, id, x, y, w, h, fn),
       botStyle: (m) => ({ soft: th.playerSoft(m.seat), main: th.playerColor(m.seat) }),
       menu: {
         open: roomCfgOpen,
         setOpen: (open) => {
           roomCfgOpen = open;
+          if (open) avatarPickerOpen = false;
           host.requestRender();
         },
         rows,
@@ -2025,8 +2076,101 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       statusLine,
     });
 
+    if (avatarPickerOpen) {
+      if (!canPickAvatar) avatarPickerOpen = false;
+      else drawIslandAvatarPicker(api, vx, vy, vw, vh, members);
+    }
+
     if (toast) drawToast(c, p, toast.msg, api.layout, btnY - 10);
     c.restore();
+  }
+
+  /**
+   * 波多黎各房间页：选一位角色来扮演（四张立绘，2×2 卡片）。
+   * 自己当前扮演的高亮；已被其他玩家扮演的置灰且点了提示换一位；点头像即生效（chooseAvatar）。
+   */
+  function drawIslandAvatarPicker(api: GameSlotApi, vx: number, vy: number, vw: number, vh: number, members: any[]): void {
+    const c = api.ctx;
+    const th = gtheme;
+    const P = pal();
+    const selfM = members.find((m: any) => m && m.isSelf && !m.isBot) || null;
+    const cur = selfM ? String(selfM.avatar || '') : '';
+    const close = () => {
+      avatarPickerOpen = false;
+      host.requestRender();
+    };
+    drawScrim(c, P, vx, vy, vw, vh);
+    hit(api, 'online:avatarScrim', vx, vy, vw, vh, close);
+    const w = 330;
+    const h = 286;
+    const x = (DESIGN_W - w) / 2;
+    const y = Math.max(96, (DESIGN_H - h) / 2 - 14);
+    drawCard(c, P, x, y, w, h, 22, { lip: 3 });
+    body(c, 15, 800, P);
+    c.fillStyle = P.text;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(th.t('game.room.avatarTitle'), x + w / 2, y + 30);
+    const cellW = (w - 16 * 2 - 10) / 2;
+    const cellH = 84;
+    const gap = 10;
+    const gx = x + 16;
+    const gy = y + 50;
+    for (let i = 0; i < ISLAND_AVATAR_ITEMS.length; i++) {
+      const it = ISLAND_AVATAR_ITEMS[i];
+      const col = i % 2;
+      const row = (i - col) / 2;
+      const cx = gx + col * (cellW + gap);
+      const cy = gy + row * (cellH + gap);
+      const mine = cur === it.id;
+      const taken = !mine && members.some((m: any) => m && !m.isBot && !m.isSelf && m.avatar === it.id);
+      const label = th.t(it.nameKey);
+      // 底板：当前扮演的高亮描边；已被占的淡一些
+      fillRRon(c, cx, cy, cellW, cellH, 16, mine ? P.pickedBg : rgba(P.surface2, taken ? 0.55 : 0.92));
+      strokeRRon(c, cx + 0.75, cy + 0.75, cellW - 1.5, cellH - 1.5, 15.25, mine ? P.primary : P.line, mine ? 1.8 : 1.2);
+      // 立绘
+      const ar = 26;
+      const acx = cx + 34;
+      const acy = cy + cellH / 2 - 3;
+      c.save();
+      if (taken) c.globalAlpha = 0.45;
+      drawAvatar(c, P, images, th.avatarArtByKey(it.key), acx, acy, ar, label, P.surface2, P.accentD);
+      c.restore();
+      // 名字 + 状态小标签（正在扮演 / 已有人扮演）
+      body(c, 12.5, 800, P);
+      c.fillStyle = taken ? P.muted : P.text;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(ellipsize(c, label, cellW - 78), acx + 34, acy - 9);
+      const tagTxt = mine ? th.t('game.room.avatarYours') : taken ? th.t('game.room.avatarTakenTag') : '';
+      if (tagTxt) {
+        body(c, 9.2, 800, P);
+        const maxTw = cellW - 78;
+        const tw = Math.min(maxTw, Math.max(38, c.measureText(tagTxt).width + 12));
+        const tx = acx + 34;
+        const ty = acy + 4;
+        fillRRon(c, tx, ty, tw, 15, 7.5, mine ? P.primary : mixHex(P.muted, 14, P.surface));
+        c.fillStyle = mine ? P.onPrimary : P.muted;
+        c.textAlign = 'center';
+        c.fillText(ellipsize(c, tagTxt, tw - 4), tx + tw / 2, ty + 8);
+      }
+      hit(api, `online:pickAvatar:${it.id}`, cx, cy, cellW, cellH, () => {
+        if (mine) {
+          close();
+          return;
+        }
+        if (taken) {
+          showToast(th.t('game.room.avatarTaken'));
+          return;
+        }
+        close();
+        onlineAction('chooseAvatar', { avatar: it.id });
+      });
+    }
+    const bw = 128;
+    const bh = 34;
+    drawBtn(c, P, x + (w - bw) / 2, y + h - 50, bw, bh, th.t('game.room.avatarClose'), 'primary', true, 12.5);
+    hit(api, 'online:avatarClose', x + (w - bw) / 2, y + h - 50, bw, bh, close);
   }
 
 
@@ -2854,6 +2998,38 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     drawPic(c, null, x, y, size, size, r, fallbackBg);
   }
 
+  /**
+   * 页签大卡卡面：铺主题底图（四张卡各取底图的不同窗口）+ 奶油纱罩，底部文字区再压柔光，保证页签名可读。
+   * img 缺省时回退为纯奶油底（与旧版一致）。
+   */
+  function drawTabArtFace(c: any, p: Pal, img: any, x: number, y: number, w: number, h: number, r: number, idx: number): void {
+    c.save();
+    rrPathOn(c, x, y, w, h, r);
+    c.clip();
+    c.fillStyle = p.surface;
+    c.fillRect(x, y, w, h);
+    if (img) {
+      const iw = img.width || 1;
+      const ih = img.height || 1;
+      const sc = Math.max(w / iw, h / ih);
+      const dw = iw * sc;
+      const dh = ih * sc;
+      const frac = [0.05, 0.32, 0.58, 0.84][((idx % 4) + 4) % 4];
+      c.drawImage(img, x + (w - dw) / 2, y - (dh - h) * frac, dw, dh);
+      // 奶油纱罩：把底图压成淡淡的卡面底纹
+      c.fillStyle = rgba(p.surface, p.classic ? 0.34 : 0.38);
+      c.fillRect(x, y, w, h);
+      // 底部文字区柔光：页签名清晰
+      const lg = c.createLinearGradient(0, y + h * 0.48, 0, y + h);
+      lg.addColorStop(0, rgba(p.surface, 0));
+      lg.addColorStop(0.6, rgba(p.surface, 0.72));
+      lg.addColorStop(1, rgba(p.surface, 0.95));
+      c.fillStyle = lg;
+      c.fillRect(x, y + h * 0.48, w, h * 0.52);
+    }
+    c.restore();
+  }
+
   function drawSectionHead(
     c: any,
     p: Pal,
@@ -2990,7 +3166,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     y += 30;
     const gap = 7;
     const cw = (w - gap * 3) / 4;
-    const ch = 84;
+    const ch = 96;
     const canPickPhase = my && v.phase === 'ROLE_SELECT' && v.hints.canAct && !autoPilot;
     const selRole = canPickPhase ? sel.role : null;
     for (let i = 0; i < 8; i++) {
@@ -3001,20 +3177,20 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       if (!inContentView(cy, ch, scroll)) continue;
       if (i === 7) {
         // 第 8 格：选角拿金币提示卡
-        drawCard(c, p, cx, cy, cw, ch, 14, { fill: p.surface2, line: p.dash, lip: 0, soft: true });
-        drawCoin(c, cx + cw / 2, cy + 26, 10);
-        body(c, 8.6, 700, p);
+        drawCard(c, p, cx, cy, cw, ch, 14, { fill: p.softBg, line: p.dash, lip: 0, soft: true });
+        drawCoin(c, cx + cw / 2, cy + 33, 13.5);
+        body(c, 10.4, 700, p);
         c.fillStyle = p.accentD;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
-        c.fillText(ellipsize(c, th.term('doubloon'), cw - 8), cx + cw / 2, cy + 45);
-        body(c, 7.2, 500, p);
+        c.fillText(ellipsize(c, th.term('doubloon'), cw - 8), cx + cw / 2, cy + 58);
+        body(c, 7.8, 500, p);
         c.fillStyle = p.muted;
-        const tipLines = wrapText(c, th.t('game.coinHint'), cw - 10).slice(0, 2);
-        let ty = cy + 58;
+        const tipLines = wrapText(c, th.t('game.coinHint'), cw - 6).slice(0, 2);
+        let ty = cy + 72;
         for (const ln of tipLines) {
           c.fillText(ln, cx + cw / 2, ty);
-          ty += 9.2;
+          ty += 10.4;
         }
         continue;
       }
@@ -3027,47 +3203,47 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       c.save();
       if ((takenByOther || off) && !isSel && !isMine) c.globalAlpha = 0.62;
       drawCard(c, p, cx, cy, cw, ch, 14, {
-        fill: isMine || isSel ? p.pickedBg : p.surface,
+        fill: isMine || isSel ? p.pickedBg : p.cardBg,
         line: isMine || isSel ? p.primary : p.cardLine,
         selected: isSel,
       });
       // 只保留职业头像（点击后在底部上浮抽屉看详细说明）
-      drawAvatar(c, p, images, th.roleIcon(role), cx + cw / 2, cy + 25, 15, th.roleShort(role), p.surface2, p.accentD);
-      body(c, 9.2, 700, p);
+      drawAvatar(c, p, images, th.roleIcon(role), cx + cw / 2, cy + 32, 23, th.roleShort(role), p.surface2, p.accentD);
+      body(c, 10.8, 700, p);
       c.fillStyle = p.text;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(ellipsize(c, th.roleLabel(role), cw - 6), cx + cw / 2, cy + 48);
-      const fy = cy + ch - 13;
+      c.fillText(ellipsize(c, th.roleLabel(role), cw - 4), cx + cw / 2, cy + 65);
+      const fy = cy + ch - 14;
       if (isMine || isSel) {
-        body(c, 8.2, 700, p);
+        body(c, 9.2, 700, p);
         const bt = th.t('game.picked');
-        const bw = Math.min(cw - 8, c.measureText(bt).width + 14);
-        fillRRon(c, cx + cw / 2 - bw / 2, fy - 7.5, bw, 15, 7.5, p.primary);
+        const bw = Math.min(cw - 6, c.measureText(bt).width + 18);
+        fillRRon(c, cx + cw / 2 - bw / 2, fy - 9, bw, 18, 9, p.primary);
         c.fillStyle = p.onPrimary;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillText(ellipsize(c, bt, bw - 6), cx + cw / 2, fy + 0.3);
       } else if (takenByOther) {
         const nm = session.playerName(rinfo.selectedBy as string) || '';
-        body(c, 7.8, 700, p);
+        body(c, 8.8, 700, p);
         c.fillStyle = p.muted;
-        c.fillText(ellipsize(c, `${nm} ${th.t('game.picked')}`, cw - 8), cx + cw / 2, fy + 0.3);
+        c.fillText(ellipsize(c, `${nm} ${th.t('game.picked')}`, cw - 6), cx + cw / 2, fy + 0.3);
       } else if (off) {
-        body(c, 7.6, 700, p);
+        body(c, 8.4, 700, p);
         c.fillStyle = p.muted;
-        c.fillText(ellipsize(c, th.t('game.roleOffPill', { n: v.players.length, role: th.roleShort(role) }), cw - 6), cx + cw / 2, fy + 0.3);
+        c.fillText(ellipsize(c, th.t('game.roleOffPill', { n: v.players.length, role: th.roleShort(role) }), cw - 4), cx + cw / 2, fy + 0.3);
       } else {
-        body(c, 9, 700, p);
+        body(c, 9.8, 700, p);
         const txt = `+${rinfo.doubloons + (role === 'role_prospector' ? 1 : 0)}`;
-        const tw = c.measureText(txt).width + 24;
+        const tw = c.measureText(txt).width + 26;
         const px0 = cx + cw / 2 - tw / 2;
-        fillRRon(c, px0, fy - 8, tw, 16, 8, p.coinSoft);
-        drawCoin(c, px0 + 9, fy, 5.2);
+        fillRRon(c, px0, fy - 9, tw, 18, 9, p.coinSoft);
+        drawCoin(c, px0 + 10, fy, 5.8);
         c.fillStyle = p.coinInk;
         c.textAlign = 'left';
         c.textBaseline = 'middle';
-        c.fillText(txt, px0 + 16, fy + 0.4);
+        c.fillText(txt, px0 + 18, fy + 0.4);
       }
       c.restore();
       zone(`sel:role:${role}`, cx, cy - scroll, cw, ch, () => selectRole(role));
@@ -3082,7 +3258,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     y += 30;
     const g2 = 7;
     const cw2 = (w - g2) / 2;
-    const ch2 = 106;
+    const ch2 = 118;
     const sorted = v.players.slice().sort((a, b) => a.seat - b.seat);
     for (let i = 0; i < sorted.length; i++) {
       const pl = sorted[i];
@@ -3092,83 +3268,91 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       const py = y + row * (ch2 + g2);
       if (!inContentView(py, ch2, scroll)) continue;
       const isSelf = pl.id === session.selfId;
-      drawCard(c, p, px, py, cw2, ch2, 16, { fill: isSelf ? p.pickedBg : p.surface, line: isSelf ? p.primary : p.cardLine, selected: isSelf });
-      drawAvatar(c, p, images, th.avatarArt(pl.seat), px + 9 + 17, py + 9 + 17, 17, pl.nickname, th.playerSoft(pl.seat), th.playerColor(pl.seat));
+      drawCard(c, p, px, py, cw2, ch2, 16, { fill: isSelf ? p.pickedBg : p.cardBg, line: isSelf ? p.primary : p.cardLine, selected: isSelf });
+      drawAvatar(c, p, images, seatAvatarArt(pl.seat), px + 10 + 20, py + 10 + 20, 20, pl.nickname, th.playerSoft(pl.seat), th.playerColor(pl.seat));
       // 名字 + 标签
       const tags: Array<{ text: string; primary: boolean; crown?: boolean }> = [];
       if (isSelf) tags.push({ text: th.t('game.you'), primary: true });
       if (pl.id === v.governorId) tags.push({ text: th.term('governor'), primary: false, crown: true });
       if (onlineSession && onlineIsOffline(pl.id)) tags.push({ text: th.t('game.remote.offlineTag'), primary: false });
-      let tagW = 0;
+      let minTagW = 0;
       for (const tg of tags) {
-        body(c, 8, 700, p);
-        tagW += Math.min(72, c.measureText(tg.text).width) + 10 + (tg.crown ? 9 : 0) + 4;
+        if (tg.crown) { minTagW += 20 + 4; continue; }
+        body(c, 8.4, 700, p);
+        minTagW += Math.min(72, c.measureText(tg.text).width) + 10 + 4;
       }
-      const nx = px + 9 + 37;
-      body(c, 11.4, 700, p);
+      const nx = px + 10 + 40 + 4;
+      body(c, 12.2, 700, p);
       c.fillStyle = p.text;
       c.textAlign = 'left';
       c.textBaseline = 'middle';
-      const nmShown = ellipsize(c, pl.nickname || th.t('sheet.noName'), cw2 - 50 - (tags.length ? tagW + 4 : 0));
-      c.fillText(nmShown, nx, py + 17);
-      let tx = nx + c.measureText(nmShown).width + 5;
+      const nmShown = ellipsize(c, pl.nickname || th.t('sheet.noName'), cw2 - 59 - (tags.length ? minTagW + 2 : 0));
+      c.fillText(nmShown, nx, py + 19.5);
+      let tx = nx + c.measureText(nmShown).width + 4;
       for (const tg of tags) {
         if (tg.crown) {
-          const cw0 = Math.min(72, (body(c, 8, 700, p), c.measureText(tg.text).width)) + 19;
-          if (tx + cw0 <= px + cw2 - 6) {
-            fillRRon(c, tx, py + 9, cw0, 16, 8, p.coinSoft);
-            drawCrown(c, tx + 8.5, py + 17, 8.5, p.accentD);
-            body(c, 8, 700, p);
+          body(c, 8.4, 700, p);
+          const fullW = Math.min(72, c.measureText(tg.text).width) + 18;
+          const room = px + cw2 - 5 - tx;
+          if (room >= fullW) {
+            fillRRon(c, tx, py + 11.5, fullW, 17, 8.5, p.coinSoft);
+            drawCrown(c, tx + 8.5, py + 20, 8.5, p.accentD);
+            body(c, 8.4, 700, p);
             c.fillStyle = p.coinInk;
             c.textAlign = 'left';
-            c.fillText(ellipsize(c, tg.text, 72), tx + 14.5, py + 17.4);
-            tx += cw0 + 4;
+            c.fillText(ellipsize(c, tg.text, 72), tx + 15, py + 20.4);
+            tx += fullW + 4;
+          } else if (room >= 20) {
+            // 名字优先：剩余宽度不够放全称时，只画皇冠小徽章
+            fillRRon(c, tx, py + 11.5, 20, 17, 8.5, p.coinSoft);
+            drawCrown(c, tx + 10, py + 20, 9, p.accentD);
+            tx += 20 + 4;
           }
         } else {
-          tx += drawTagChip(c, p, tx, py + 17, tg.text, tg.primary, 8) + 4;
+          tx += drawTagChip(c, p, tx, py + 19.5, tg.text, tg.primary, 8.4) + 4;
         }
       }
       // 职业行
       const pr = myPickedRoles(v, pl.id);
-      body(c, 8.4, 500, p);
+      body(c, 9.2, 500, p);
       c.fillStyle = p.muted;
       c.textAlign = 'left';
       c.textBaseline = 'middle';
       const roleLine = `${th.term('role')} · ${pr.length ? pr.map((r) => th.roleShort(r)).join(' / ') : '—'}`;
-      c.fillText(ellipsize(c, roleLine, cw2 - 20), nx, py + 33.5);
+      c.fillText(ellipsize(c, roleLine, cw2 - 59), nx, py + 39.5);
       // 金币 / 星
-      const sy = py + 45;
-      const sw = (cw2 - 18 - 4) / 2;
-      fillRRon(c, px + 9, sy, sw, 21, 8, p.coinSoft);
-      drawCoin(c, px + 20, sy + 10.5, 5.4);
-      body(c, 9.6, 700, p);
+      const sy = py + 51;
+      const sw = (cw2 - 22 - 5) / 2;
+      fillRRon(c, px + 11, sy, sw, 24, 9, p.coinSoft);
+      drawCoin(c, px + 23, sy + 12, 6.2);
+      body(c, 10.6, 700, p);
       c.fillStyle = p.coinInk;
       c.textAlign = 'left';
-      c.fillText(String(pl.doubloons), px + 28, sy + 11);
-      fillRRon(c, px + 9 + sw + 4, sy, sw, 21, 8, p.surface2);
-      drawStar(c, px + 9 + sw + 4 + 11, sy + 10.5, 5.6, p.accent);
-      body(c, 9.6, 700, p);
+      c.fillText(String(pl.doubloons), px + 33, sy + 12.4);
+      fillRRon(c, px + 11 + sw + 5, sy, sw, 24, 9, p.surface2);
+      drawStar(c, px + 11 + sw + 5 + 12.5, sy + 12, 6.2, p.accent);
+      body(c, 10.6, 700, p);
       c.fillStyle = p.text;
       c.textAlign = 'left';
-      c.fillText(pl.vp === null ? '?' : String(pl.vp), px + 9 + sw + 4 + 19, sy + 11);
+      c.fillText(pl.vp === null ? '?' : String(pl.vp), px + 11 + sw + 5 + 22.5, sy + 12.4);
       // 三小格
-      const my2 = py + 72;
-      const mw = (cw2 - 18 - 8) / 3;
+      const my2 = py + 81;
+      const mw = (cw2 - 22 - 8) / 3;
       const minis: Array<[string, string]> = [
         [th.term('island'), `${pl.islandFilled}/12`],
         [th.term('city'), `${pl.citySpacesUsed}/12`],
         [th.term('colonist'), String(pl.totalColonists)],
       ];
       for (let k = 0; k < 3; k++) {
-        const mx = px + 9 + k * (mw + 4);
-        fillRRon(c, mx, my2, mw, 26, 7, p.surface2);
-        body(c, 7.4, 500, p);
+        const mx = px + 11 + k * (mw + 4);
+        fillRRon(c, mx, my2, mw, 29, 8, p.surface2);
+        body(c, 7.8, 500, p);
         c.fillStyle = p.muted;
         c.textAlign = 'center';
-        c.fillText(ellipsize(c, minis[k][0], mw - 4), mx + mw / 2, my2 + 8);
-        body(c, 9.6, 700, p);
+        c.fillText(ellipsize(c, minis[k][0], mw - 4), mx + mw / 2, my2 + 9.5);
+        body(c, 10.6, 700, p);
         c.fillStyle = p.text;
-        c.fillText(minis[k][1], mx + mw / 2, my2 + 19);
+        c.fillText(minis[k][1], mx + mw / 2, my2 + 21.5);
       }
       zone(`sel:player:${pl.id}`, px, py - scroll, cw2, ch2, () => {
         overlay = { kind: 'player', id: pl.id };
@@ -3201,7 +3385,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     const pad = 10;
     const gap = 6;
     const cw = (w - pad * 2 - gap * 3) / 4;
-    const ch = 64;
+    const ch = 72;
     const rows = 3;
     const pH = pad * 2 + rows * ch + (rows - 1) * gap;
     c.save();
@@ -3241,7 +3425,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
         c.setLineDash([4, 3]);
         strokeRRon(c, cx + 0.75, cy + 0.75, cw - 1.5, ch - 1.5, 11.25, p.dash, 1.4);
         c.restore();
-        body(c, 17, 700, p);
+        body(c, 19, 700, p);
         c.fillStyle = p.dash;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
@@ -3250,17 +3434,17 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       }
       drawCard(c, p, cx, cy, cw, ch, 12, { fill: p.cellBg, lip: 1.5 });
       const img = images[th.tileIcon(cell.tile)];
-      drawArtIcon(c, img, cx + (cw - 36) / 2, cy + 5, 36, 10, th.tileSoft(cell.tile), p);
-      body(c, 8, 700, p);
+      drawArtIcon(c, img, cx + (cw - 42) / 2, cy + 6, 42, 11, th.tileSoft(cell.tile), p);
+      body(c, 9, 700, p);
       c.fillStyle = p.muted;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(ellipsize(c, th.tileShort(cell.tile), cw - 6), cx + cw / 2, cy + ch - 10.5);
+      c.fillText(ellipsize(c, th.tileShort(cell.tile), cw - 6), cx + cw / 2, cy + ch - 11);
       if (cell.staffed) {
-        const bx = cx + cw - 7;
-        const by = cy + 7;
-        circle(c, bx, by, 8.5, p.primary, p.surface, 1.4);
-        drawWorker(c, bx, by + 0.3, 9.5, p.onPrimary);
+        const bx = cx + cw - 9.5;
+        const by = cy + 9.5;
+        circle(c, bx, by, 9.5, p.primary, p.surface, 1.5);
+        drawWorker(c, bx, by + 0.3, 10.5, p.onPrimary);
       }
     }
     y += pH + 8;
@@ -3279,7 +3463,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     if (nChips > 0) {
       const cgap = 5;
       const chipW = Math.min(78, (w - cgap * (nChips - 1)) / nChips);
-      const chipH = 62;
+      const chipH = 70;
       const totalW = nChips * chipW + (nChips - 1) * cgap;
       const sx0 = x + (w - totalW) / 2;
       const list: IslandTileId[] = faceTiles.concat(showQuarry ? ['quarry'] : []);
@@ -3291,22 +3475,22 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
         c.save();
         if (canPick && !pickable) c.globalAlpha = 0.6;
         drawCard(c, p, tx, y, chipW, chipH, 12, {
-          fill: isSel ? p.pickedBg : p.surface,
+          fill: isSel ? p.pickedBg : p.cardBg,
           line: isSel ? p.primary : p.cardLine,
           selected: isSel,
         });
         const img = images[th.tileIcon(tile)];
-        drawArtIcon(c, img, tx + (chipW - 32) / 2, y + 5, 32, 9, th.tileSoft(tile), p);
-        body(c, 8, 700, p);
+        drawArtIcon(c, img, tx + (chipW - 38) / 2, y + 6, 38, 10, th.tileSoft(tile), p);
+        body(c, 9, 700, p);
         c.fillStyle = isSel ? p.primaryD : p.text;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         const label = tile === 'quarry' ? `${th.tileShort('quarry')} ×${v.quarrySupply}` : th.tileShort(tile);
-        c.fillText(ellipsize(c, label, chipW - 5), tx + chipW / 2, y + chipH - 10);
+        c.fillText(ellipsize(c, label, chipW - 5), tx + chipW / 2, y + chipH - 11);
         c.restore();
         if (isSel) {
-          circle(c, tx + chipW - 7, y + 7, 8, p.primary, p.surface, 1.3);
-          drawIconOn(c, 'check', tx + chipW - 7, y + 7, 8, p.onPrimary);
+          circle(c, tx + chipW - 8.5, y + 8.5, 9.5, p.primary, p.surface, 1.4);
+          drawIconOn(c, 'check', tx + chipW - 8.5, y + 8.5, 9, p.onPrimary);
         }
         zone(`cell:tile:${tile}`, tx, y - scroll, chipW, chipH, () => {
           if (canPick) selectTile(tile);
@@ -3315,7 +3499,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       }
       y += chipH + 8;
     } else {
-      drawCard(c, p, x, y, w, 34, 12, { fill: p.surface2, lip: 0, soft: true });
+      drawCard(c, p, x, y, w, 34, 12, { fill: p.softBg, lip: 0, soft: true });
       body(c, 9.4, 500, p);
       c.fillStyle = p.muted;
       c.textAlign = 'center';
@@ -3332,7 +3516,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     y += 30;
     const g2 = 6;
     const cw2 = (w - g2 * 3) / 4;
-    const ch2 = 60;
+    const ch2 = 68;
     const gapY = 6;
     let col = 0;
     let row = 0;
@@ -3357,28 +3541,29 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       const by = y + at.row * (ch2 + gapY);
       const bw = span * cw2 + (span - 1) * g2;
       drawCard(c, p, bx, by, bw, ch2, 12, {
-        fill: span === 2 ? p.pickedBg : p.surface,
+        fill: span === 2 ? p.pickedBg : p.cardBg,
         line: span === 2 ? p.primary : p.cardLine,
         lip: 1.5,
       });
       const img = images[th.buildingIcon(b.id)];
-      drawArtIcon(c, img, bx + (bw - 34) / 2, by + 4, 34, 9, th.goodSoft('good_corn'), p);
-      body(c, 8.4, 700, p);
+      const ic = span === 2 ? 46 : 38;
+      drawArtIcon(c, img, bx + (bw - ic) / 2, by + (span === 2 ? 3 : 5), ic, 10, th.goodSoft('good_corn'), p);
+      body(c, 9.2, 700, p);
       c.fillStyle = span === 2 ? p.primaryD : p.text;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(ellipsize(c, th.buildingShort(b.id), bw - 6), bx + bw / 2, by + ch2 - 10);
+      c.fillText(ellipsize(c, th.buildingShort(b.id), bw - 6), bx + bw / 2, by + ch2 - 11);
       if (b.colonists > 0) {
         const txt = String(b.colonists);
-        body(c, 8.4, 700, p);
-        const pw = c.measureText(txt).width + 22;
-        fillRRon(c, bx + bw - pw + 2, by - 5, pw, 16, 8, p.primary);
-        strokeRRon(c, bx + bw - pw + 2.6, by - 4.4, pw - 1.2, 14.8, 7.4, p.surface, 1.2);
-        drawWorker(c, bx + bw - pw + 11, by + 3, 8.6, p.onPrimary);
+        body(c, 9, 700, p);
+        const pw = c.measureText(txt).width + 24;
+        fillRRon(c, bx + bw - pw + 2, by - 6, pw, 17, 8.5, p.primary);
+        strokeRRon(c, bx + bw - pw + 2.6, by - 5.4, pw - 1.2, 15.8, 7.9, p.surface, 1.2);
+        drawWorker(c, bx + bw - pw + 12, by + 2.5, 9.2, p.onPrimary);
         c.fillStyle = p.onPrimary;
         c.textAlign = 'left';
         c.textBaseline = 'middle';
-        c.fillText(txt, bx + bw - pw + 17, by + 3.4);
+        c.fillText(txt, bx + bw - pw + 18.5, by + 2.9);
       }
       zone(`cell:bld:${b.id}`, bx, by - scroll, bw, ch2, () => {
         overlay = { kind: 'building', id: b.id };
@@ -3395,7 +3580,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       c.setLineDash([4, 3]);
       strokeRRon(c, bx + 0.75, by + 0.75, cw2 - 1.5, ch2 - 1.5, 11.25, p.dash, 1.4);
       c.restore();
-      body(c, 15, 700, p);
+      body(c, 17, 700, p);
       c.fillStyle = p.dash;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
@@ -3413,20 +3598,20 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       [th.term('colonist'), String(v.colonistSupply)],
       [th.term('vpPool'), String(v.vpPool)],
     ];
-    const stH = 12 + 3 * 25 + 6;
-    drawCard(c, p, x, y, w, stH, 14, { lip: 2 });
+    const stH = 12 + 3 * 27 + 6;
+    drawCard(c, p, x, y, w, stH, 14, { fill: p.cardBg, lip: 2 });
     const colW = (w - 28) / 2;
     for (let i = 0; i < stats.length; i++) {
       const cc = i % 2;
       const rr = Math.floor(i / 2);
       const sx = x + 14 + cc * colW;
-      const sy = y + 14 + rr * 25;
-      body(c, 9.2, 500, p);
+      const sy = y + 15 + rr * 27;
+      body(c, 9.8, 500, p);
       c.fillStyle = p.muted;
       c.textAlign = 'left';
       c.textBaseline = 'middle';
       c.fillText(stats[i][0], sx, sy + 6);
-      body(c, 10.4, 700, p);
+      body(c, 11.2, 700, p);
       c.fillStyle = p.text;
       c.textAlign = 'right';
       c.fillText(stats[i][1], sx + colW - 12, sy + 6);
@@ -3436,8 +3621,8 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
         c.lineWidth = 1;
         c.setLineDash([3, 3]);
         c.beginPath();
-        c.moveTo(sx, sy + 18);
-        c.lineTo(sx + colW - 12, sy + 18);
+        c.moveTo(sx, sy + 19.5);
+        c.lineTo(sx + colW - 12, sy + 19.5);
         c.stroke();
         c.restore();
       }
@@ -3473,7 +3658,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
 
     const gap = 6;
     const cw = (w - gap * 3) / 4;
-    const ch = 86;
+    const ch = 92;
     const buildableSet: Record<string, boolean> = {};
     if (my && v.phase === 'BUILDER') {
       for (const b of v.hints.builder.buildable) buildableSet[b.buildingId] = true;
@@ -3485,16 +3670,16 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       const by = y + row * (ch + gap);
       if (!inContentView(by, ch, scroll)) continue;
       if (i === 23) {
-        drawCard(c, p, bx, by, cw, ch, 13, { fill: p.surface2, line: p.dash, lip: 0, soft: true });
-        drawArtIcon(c, images[th.tabArt('island')], bx + (cw - 28) / 2, by + 10, 28, 9, p.surface2, p);
-        body(c, 9.2, 700, p);
+        drawCard(c, p, bx, by, cw, ch, 13, { fill: p.softBg, line: p.dash, lip: 0, soft: true });
+        drawArtIcon(c, images[th.tabArt('island')], bx + (cw - 34) / 2, by + 12, 34, 10, p.surface2, p);
+        body(c, 9.8, 700, p);
         c.fillStyle = p.text;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
-        c.fillText(ellipsize(c, th.t('game.citySpaces', { n: me.citySpacesUsed }), cw - 6), bx + cw / 2, by + 52);
-        body(c, 7.8, 500, p);
+        c.fillText(ellipsize(c, th.t('game.citySpaces', { n: me.citySpacesUsed }), cw - 6), bx + cw / 2, by + 60);
+        body(c, 8.2, 500, p);
         c.fillStyle = p.muted;
-        c.fillText(ellipsize(c, `→ ${th.t('tab.island')}`, cw - 8), bx + cw / 2, by + 66);
+        c.fillText(ellipsize(c, `→ ${th.t('tab.island')}`, cw - 8), bx + cw / 2, by + 75);
         zone('sel:cityInfo', bx, by - scroll, cw, ch, () => setTab('island'));
         continue;
       }
@@ -3508,7 +3693,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       c.save();
       if (sold) c.globalAlpha = 0.58;
       drawCard(c, p, bx, by, cw, ch, 13, {
-        fill: owned || isSel ? p.pickedBg : p.surface,
+        fill: owned || isSel ? p.pickedBg : p.cardBg,
         line: owned || isSel ? p.primary : p.cardLine,
         selected: isSel,
       });
@@ -3521,7 +3706,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       c.fillRect(bx, by, 3.2, ch);
       c.restore();
       const img = images[th.buildingIcon(id)];
-      drawArtIcon(c, img, bx + (cw - 40) / 2, by + 6, 40, 10, th.goodSoft(def.cat === 'production' ? 'good_corn' : def.cat === 'small_violet' ? 'good_sugar' : 'good_indigo'), p);
+      drawArtIcon(c, img, bx + (cw - 42) / 2, by + 7, 42, 11, th.goodSoft(def.cat === 'production' ? 'good_corn' : def.cat === 'small_violet' ? 'good_sugar' : 'good_indigo'), p);
       // 左上角标：该建筑占 1 格 / 2 格（大型公共建筑占 2 格）
       {
         const spTxt = th.t('game.spacesShort', { n: def.spaces });
@@ -3547,22 +3732,22 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
         c.textBaseline = 'middle';
         c.fillText(costTxt, costX + 14, by + 11.3);
       }
-      body(c, 9.2, 700, p);
+      body(c, 9.8, 700, p);
       c.fillStyle = p.text;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(ellipsize(c, th.buildingShort(id), cw - 7), bx + cw / 2, by + 57);
-      body(c, 8.6, 700, p);
+      c.fillText(ellipsize(c, th.buildingShort(id), cw - 6), bx + cw / 2, by + 62);
+      body(c, 9, 700, p);
       if (owned) {
         c.fillStyle = p.primaryD;
-        c.fillText(String(def.vp), bx + cw / 2 - 4, by + 71);
-        drawStar(c, bx + cw / 2 + 6, by + 71, 4.4, p.accent);
+        c.fillText(String(def.vp), bx + cw / 2 - 4, by + 77.5);
+        drawStar(c, bx + cw / 2 + 6.5, by + 77.5, 4.8, p.accent);
       } else if (sold) {
         c.fillStyle = p.dangerD;
-        c.fillText(th.t('game.soldOut'), bx + cw / 2, by + 71);
+        c.fillText(th.t('game.soldOut'), bx + cw / 2, by + 77.5);
       } else {
         c.fillStyle = p.muted;
-        c.fillText(`×${sup}`, bx + cw / 2, by + 71);
+        c.fillText(`×${sup}`, bx + cw / 2, by + 77.5);
       }
       c.restore();
       // 角标（不受 sold 透明度影响）
@@ -3631,20 +3816,20 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     y += 28;
     const g5 = 6;
     const cw5 = (w - g5 * 4) / 5;
-    const ch5 = 60;
+    const ch5 = 74;
     for (let i = 0; i < GOOD_IDS.length; i++) {
       const g = GOOD_IDS[i];
       const gx = x + i * (cw5 + g5);
-      drawCard(c, p, gx, y, cw5, ch5, 12, { lip: 2 });
-      drawArtIcon(c, images[th.goodIcon(g)], gx + (cw5 - 28) / 2, y + 5, 28, 8, th.goodSoft(g), p);
-      body(c, 8, 700, p);
+      drawCard(c, p, gx, y, cw5, ch5, 12, { fill: p.cardBg, lip: 2 });
+      drawArtIcon(c, images[th.goodIcon(g)], gx + (cw5 - 38) / 2, y + 6, 38, 10, th.goodSoft(g), p);
+      body(c, 9, 700, p);
       c.fillStyle = p.muted;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(ellipsize(c, th.goodShort(g), cw5 - 4), gx + cw5 / 2, y + 41);
-      body(c, 10.2, 700, p);
+      c.fillText(ellipsize(c, th.goodShort(g), cw5 - 4), gx + cw5 / 2, y + 52);
+      body(c, 11.6, 700, p);
       c.fillStyle = p.text;
-      c.fillText(`×${v.goodsSupply[g] ?? 0}`, gx + cw5 / 2, y + 52);
+      c.fillText(`×${v.goodsSupply[g] ?? 0}`, gx + cw5 / 2, y + 64.5);
     }
     y += ch5 + 8;
 
@@ -3655,7 +3840,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       rightText: th.t('goods.hold'),
     });
     y += 28;
-    const ch6 = 66;
+    const ch6 = 70;
     const canSell = my && v.phase === 'TRADER';
     const canExtra = my && v.phase === 'CRAFTSMAN';
     const canLoad = my && v.phase === 'CAPTAIN';
@@ -3670,16 +3855,16 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       c.save();
       if (n === 0) c.globalAlpha = 0.55;
       drawCard(c, p, gx, y, cw5, ch6, 12, {
-        fill: isSel ? p.pickedBg : p.surface,
+        fill: isSel ? p.pickedBg : p.cardBg,
         line: isSel ? p.primary : p.cardLine,
         selected: isSel,
       });
-      drawArtIcon(c, images[th.goodIcon(g)], gx + (cw5 - 34) / 2, y + 5, 34, 9, th.goodSoft(g), p);
-      body(c, 8, 700, p);
+      drawArtIcon(c, images[th.goodIcon(g)], gx + (cw5 - 38) / 2, y + 8, 38, 10, th.goodSoft(g), p);
+      body(c, 9.4, 700, p);
       c.fillStyle = isSel ? p.primaryD : p.muted;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(ellipsize(c, th.goodShort(g), cw5 - 6), gx + cw5 / 2, y + 51);
+      c.fillText(ellipsize(c, th.goodShort(g), cw5 - 6), gx + cw5 / 2, y + 57.5);
       // 数量角标
       body(c, 8.4, 700, p);
       const txt = `×${n}`;
@@ -3687,7 +3872,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       fillRRon(c, gx + cw5 - bw - 3, y + 4, bw, 15, 7.5, n > 0 ? p.primary : p.muted);
       c.fillStyle = n > 0 ? p.onPrimary : p.surface;
       c.textAlign = 'center';
-      c.fillText(txt, gx + cw5 - 3 - bw / 2, y + 12);
+      c.fillText(txt, gx + cw5 - 3 - bw / 2, y + 11.8);
       c.restore();
       zone(`cell:good:${g}`, gx, y - scroll, cw5, ch6, () => {
         if (v.phase === 'TRADER') selectSell(g);
@@ -4146,8 +4331,8 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     const gapX = 6;
     const gapY = 10;
     const cw = (w - gapX * (cols - 1)) / cols;
-    const cr = 40;
-    const rowH = cr * 2 + 34;
+    const cr = 46;
+    const rowH = cr * 2 + 38;
     const rows = Math.ceil(ROLE_IDS.length / cols);
     for (let i = 0; i < ROLE_IDS.length; i++) {
       const role = ROLE_IDS[i];
@@ -4175,43 +4360,43 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       drawAvatar(c, p, images, th.roleIcon(role), cx, cy, cr, th.roleShort(role), p.surface2, p.accentD);
       // 金币角标（右下角）
       const coinTxt = `+${taken}`;
-      body(c, 9, 700, p);
-      const ctw = c.measureText(coinTxt).width + 25;
+      body(c, 9.6, 700, p);
+      const ctw = c.measureText(coinTxt).width + 26;
       const bx = cx + cr * 0.52;
       const by = cy + cr * 0.66;
-      fillRRon(c, bx - 6, by - 9, ctw, 18, 9, p.coinSoft);
-      strokeRRon(c, bx - 5.25, by - 8.25, ctw - 1.5, 16.5, 8.25, p.surface, 1.6);
-      drawCoin(c, bx + 4, by, 5.4);
+      fillRRon(c, bx - 6, by - 9.5, ctw, 19, 9.5, p.coinSoft);
+      strokeRRon(c, bx - 5.25, by - 8.75, ctw - 1.5, 17.5, 8.75, p.surface, 1.6);
+      drawCoin(c, bx + 4.5, by, 5.8);
       c.fillStyle = p.coinInk;
       c.textAlign = 'left';
       c.textBaseline = 'middle';
-      c.fillText(coinTxt, bx + 12, by + 0.4);
+      c.fillText(coinTxt, bx + 13, by + 0.4);
       // 名称
-      body(c, 10.4, 700, p);
+      body(c, 11, 700, p);
       c.fillStyle = p.text;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(ellipsize(c, th.roleLabel(role), cw - 4), cx, cy + cr + 14);
+      c.fillText(ellipsize(c, th.roleLabel(role), cw - 4), cx, cy + cr + 16);
       // 状态行
-      const fy = cy + cr + 29;
+      const fy = cy + cr + 33;
       if (isMine || isSel) {
-        body(c, 8.4, 700, p);
+        body(c, 9, 700, p);
         const bt = th.t('game.picked');
-        const bw = Math.min(cw - 10, c.measureText(bt).width + 16);
-        fillRRon(c, cx - bw / 2, fy - 7.5, bw, 15, 7.5, p.primary);
+        const bw = Math.min(cw - 10, c.measureText(bt).width + 18);
+        fillRRon(c, cx - bw / 2, fy - 9, bw, 18, 9, p.primary);
         c.fillStyle = p.onPrimary;
         c.fillText(ellipsize(c, bt, bw - 6), cx, fy + 0.3);
       } else if (selName) {
-        body(c, 7.8, 700, p);
+        body(c, 8.4, 700, p);
         c.fillStyle = p.muted;
         c.fillText(ellipsize(c, `${selName} ${th.t('game.picked')}`, cw - 4), cx, fy + 0.3);
       } else if (!isIn) {
-        body(c, 7.6, 700, p);
+        body(c, 8.2, 700, p);
         c.fillStyle = p.muted;
         c.fillText(ellipsize(c, th.t('game.roleOffPill', { n, role: th.roleShort(role) }), cw - 4), cx, fy + 0.3);
       }
       c.restore();
-      hit(api, `dsel:role:${role}`, cx - cw / 2, cy - cr - 8 - drawerScroll, cw, cr * 2 + 40, () => {
+      hit(api, `dsel:role:${role}`, cx - cw / 2, cy - cr - 9 - drawerScroll, cw, cr * 2 + 44, () => {
         roleDetail = role;
         drawerScroll = 0;
         if (selectable && my) {
@@ -4422,7 +4607,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     const gap = 8;
     const cols = 3;
     const cw2 = (w - gap * (cols - 1)) / cols;
-    const ch2 = 104;
+    const ch2 = 108;
     for (let i = 0; i < entries.length; i++) {
       const ent = entries[i];
       const tile = ent.tile;
@@ -4437,27 +4622,27 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       if (!ok && !on) c.globalAlpha = 0.62;
       drawCard(c, p, cx, cy, cw2, ch2, 14, { fill: on ? p.pickedBg : p.surface, line: on ? p.primary : p.cardLine, selected: on });
       const timg = images[th.tileIcon(tile)];
-      if (timg) drawArtIcon(c, timg, cx + cw2 / 2 - 19, cy + 12, 38, 10, th.tileSoft(tile), p);
-      else drawIconOn(c, 'layers', cx + cw2 / 2, cy + 31, 26, p.accentD);
+      if (timg) drawArtIcon(c, timg, cx + cw2 / 2 - 22, cy + 12, 44, 12, th.tileSoft(tile), p);
+      else drawIconOn(c, 'layers', cx + cw2 / 2, cy + 34, 28, p.accentD);
       if (on) drawSelTag(c, p, cx + cw2 - 5, cy - 5, th.t('game.picked'));
       if (tile === 'quarry' ? count > 0 : count > 1) {
-        body(c, 7.6, 700, p);
+        body(c, 8.2, 700, p);
         const bt = `×${count}`;
-        const bw2 = c.measureText(bt).width + 10;
-        fillRRon(c, cx + 5, cy + 5, bw2, 14, 7, p.surface2);
+        const bw2 = c.measureText(bt).width + 11;
+        fillRRon(c, cx + 5, cy + 5, bw2, 15, 7.5, p.surface2);
         c.fillStyle = p.muted;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
-        c.fillText(bt, cx + 5 + bw2 / 2, cy + 12.2);
+        c.fillText(bt, cx + 5 + bw2 / 2, cy + 12.6);
       }
-      body(c, 9.6, 700, p);
+      body(c, 10.4, 700, p);
       c.fillStyle = p.text;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(ellipsize(c, th.tileShort(tile), cw2 - 8), cx + cw2 / 2, cy + 64);
-      body(c, 7.6, 500, p);
+      c.fillText(ellipsize(c, th.tileShort(tile), cw2 - 8), cx + cw2 / 2, cy + 71);
+      body(c, 8.2, 500, p);
       c.fillStyle = p.muted;
-      c.fillText(ellipsize(c, th.tileLabel(tile), cw2 - 8), cx + cw2 / 2, cy + 79);
+      c.fillText(ellipsize(c, th.tileLabel(tile), cw2 - 8), cx + cw2 / 2, cy + 88);
       c.restore();
       hit(api, `dsel:tile:${tile}`, cx, cy - drawerScroll, cw2, ch2, () => dPickTile(tile));
     }
@@ -4497,7 +4682,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     c.lineTo(ax + 3, y + 61);
     c.stroke();
     const ex = x + w - 74;
-    drawAvatar(c, p, images, th.avatarArt(me.seat), ex, y + 44, 24, me.nickname || '', th.playerSoft(me.seat), th.playerColor(me.seat));
+    drawAvatar(c, p, images, seatAvatarArt(me.seat), ex, y + 44, 24, me.nickname || '', th.playerSoft(me.seat), th.playerColor(me.seat));
     body(c, 9.2, 700, p);
     c.fillStyle = p.text;
     c.textAlign = 'center';
@@ -4766,7 +4951,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     const gap = 8;
     const cols = 3;
     const cw2 = (w - gap * (cols - 1)) / cols;
-    const ch2 = 96;
+    const ch2 = 106;
     for (let i = 0; i < opts.length; i++) {
       const gid = opts[i];
       const on = sel.extra === gid;
@@ -4775,16 +4960,16 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       const cx = x + col * (cw2 + gap);
       const cy = y + row * (ch2 + gap);
       drawCard(c, p, cx, cy, cw2, ch2, 14, { fill: on ? p.pickedBg : p.surface, line: on ? p.primary : p.cardLine, selected: on });
-      drawGoodIconAt(c, cx + cw2 / 2 - 18, cy + 10, 36, gid, p);
+      drawGoodIconAt(c, cx + cw2 / 2 - 23, cy + 12, 46, gid, p);
       if (on) drawSelTag(c, p, cx + cw2 - 5, cy - 5, th.t('game.picked'));
-      body(c, 9, 700, p);
+      body(c, 10.4, 700, p);
       c.fillStyle = p.text;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(ellipsize(c, th.goodLabel(gid), cw2 - 8), cx + cw2 / 2, cy + 60);
-      body(c, 9.6, 700, p);
+      c.fillText(ellipsize(c, th.goodLabel(gid), cw2 - 8), cx + cw2 / 2, cy + 70);
+      body(c, 10.8, 700, p);
       c.fillStyle = p.accentD;
-      c.fillText('+1', cx + cw2 / 2, cy + 78);
+      c.fillText('+1', cx + cw2 / 2, cy + 89);
       hit(api, `dsel:good:${gid}`, cx, cy - drawerScroll, cw2, ch2, () => dPickExtra(gid));
     }
     return y + Math.ceil(opts.length / cols) * (ch2 + gap) + 6;
@@ -5209,7 +5394,9 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     c.fillText(ellipsize(c, th.t('sheet.rules'), 44), 36, dockY + 43);
     hit(api, 'sheet:rules', 14, dockY + 5, 44, dockH - 8, () => {
       overlay = { kind: 'rules' };
+      rulesPage = 0;
       rulesScroll = 0;
+      rulesDrag = null;
       host.requestRender();
     });
     drawLogIcon(c, 354, cyBook, 16, p.text);
@@ -5364,7 +5551,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       fillRRon(c, lpX, lpY + 2, lpW, lpH, 19, mixHex(p.lip, 55, p.surface));
       fillRRon(c, lpX, lpY, lpW, lpH, 19, p.barBg);
       strokeRRon(c, lpX + 0.75, lpY + 0.75, lpW - 1.5, lpH - 1.5, 18.25, p.barLine, 1.4);
-      drawAvatar(c, p, images, th.avatarArt(me.seat), lpX + 19, lpY + lpH / 2, 13.5, me.nickname || selfName, th.playerSoft(me.seat), th.playerColor(me.seat));
+      drawAvatar(c, p, images, seatAvatarArt(me.seat), lpX + 19, lpY + lpH / 2, 13.5, me.nickname || selfName, th.playerSoft(me.seat), th.playerColor(me.seat));
       const isGov = v.governorId === me.id;
       body(c, 11, 700, p);
       let nameMax = lpW - 42 - (isGov ? 13 : 0);
@@ -5452,16 +5639,25 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       const on = tab === tid;
       const tx = tabX + i * (tabW + tabGap);
       const ty = tabsY - (on ? 2 : 0);
+      const tabArtImg = images[th.bgArtPath()] || null;
       if (on) {
         fillRRon(c, tx, ty + 3, tabW, tabH, 16, p.tabOnLip);
+        drawTabArtFace(c, p, tabArtImg, tx, ty, tabW, tabH, 16, i);
+        // 选中态：底图纹样上叠主题色渐变（正片叠底，保留深色/粉色对比；环境不支持时等同旧版纯色渐变）
+        c.save();
+        rrPathOn(c, tx, ty, tabW, tabH, 16);
+        c.clip();
+        c.globalCompositeOperation = 'multiply';
         const g = c.createLinearGradient(0, ty, 0, ty + tabH);
         g.addColorStop(0, p.tabOnTop);
         g.addColorStop(1, p.tabOnBot);
-        fillRRon(c, tx, ty, tabW, tabH, 16, g);
+        c.fillStyle = g;
+        c.fillRect(tx, ty, tabW, tabH);
+        c.restore();
         strokeRRon(c, tx + 0.75, ty + 0.75, tabW - 1.5, tabH - 1.5, 15.25, p.classic ? '#B8924E' : 'rgba(255,255,255,0.9)', 1.4);
       } else {
         fillRRon(c, tx, ty + 2, tabW, tabH, 16, mixHex(p.lip, 55, p.surface));
-        fillRRon(c, tx, ty, tabW, tabH, 16, p.surface);
+        drawTabArtFace(c, p, tabArtImg, tx, ty, tabW, tabH, 16, i);
         strokeRRon(c, tx + 0.75, ty + 0.75, tabW - 1.5, tabH - 1.5, 15.25, p.tabOnLip === '#E46D86' ? '#FFE3D4' : p.cardLine, 1.4);
       }
       drawPic(c, images[th.tabArt(tid)], tx + (tabW - 32) / 2, ty + 6, 32, 32, 10, p.surface2);
@@ -5491,6 +5687,20 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     c.beginPath();
     c.rect(0, contentTop, DESIGN_W, viewH);
     c.clip();
+    // 四个页签共用的主题底图（经典：羊皮纸航海壁纸 / 猫猫：奶油甜点壁纸），固定铺在内容区、不随列表滚动
+    const tabBgImg = images[th.bgArtPath()] || null;
+    if (tabBgImg) {
+      drawPic(c, tabBgImg, -4, contentTop - 4, DESIGN_W + 8, viewH + 8, 0, undefined);
+      // 轻纱罩：略压图案对比度，保证页签标题 / 分区小字可读；顶部再柔一段衔接页签栏，首个分区标题行更干净
+      c.fillStyle = rgba(p.surface, p.classic ? 0.14 : 0.16);
+      c.fillRect(0, contentTop, DESIGN_W, viewH);
+      const bgEdge = c.createLinearGradient(0, contentTop, 0, contentTop + 54);
+      bgEdge.addColorStop(0, rgba(p.bg1, 0.84));
+      bgEdge.addColorStop(0.5, rgba(p.bg1, 0.46));
+      bgEdge.addColorStop(1, rgba(p.bg1, 0));
+      c.fillStyle = bgEdge;
+      c.fillRect(0, contentTop, DESIGN_W, 54);
+    }
     c.translate(0, -tabScroll[tab]);
     const innerX = 12;
     const innerW = 366;
@@ -5900,7 +6110,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       // 头像（柔色底托 + 白环）
       const avX = CX + 59;
       circle(c, avX, cy, 24, th.playerSoft(seat), mixHex(th.playerColor(seat), 35, p.surface), 1.2);
-      drawAvatar(c, p, images, th.avatarArt(seat), avX, cy, 20.5, name, th.playerSoft(seat), th.playerColor(seat));
+      drawAvatar(c, p, images, seatAvatarArt(seat), avX, cy, 20.5, name, th.playerSoft(seat), th.playerColor(seat));
       // 昵称 + 标签 + 名次说明
       const nx = CX + 91;
       const scoreTxt = String(entry.score);
@@ -6183,7 +6393,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     }
   }
 
-  /* ---------- 玩法速览（可拖动滚动） ---------- */
+  /* ---------- 规则手册（统一组件 · 可拖动滚动） ---------- */
 
   function drawRulesSheet(api: GameSlotApi, p: Pal): void {
     const c = api.ctx;
@@ -6193,54 +6403,64 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       overlay = null;
       host.requestRender();
     };
-    const h = 578;
+    const book = fullRulesFor('island', rulesModeOf(th.themeId));
+    const h = 640;
     const top = openIslandSheet(api, p, h, close);
-    drawSheetHeader(c, p, top, th.t('game.rules.title', { title: th.gameTitle }), api, 'ov:close', close);
+    drawSheetHeader(c, p, top, `${th.t('rules.btn')} · ${book.title}`, api, 'ov:close', close, '关闭');
     const btnY = api.layout.usableBottom - 10 - 42;
-    const viewTop = top + 50;
+    const tabsY = top + 54;
+    const tabsH = 30;
+    const viewTop = tabsY + tabsH + 8;
     const viewBottom = btnY - 8;
-    const viewH = Math.max(60, viewBottom - viewTop);
-    const textX = 22;
-    const textW = DESIGN_W - 44;
-    let blocks = th
-      .t('game.rules.body')
-      .split('\n')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (!blocks.length) {
-      for (let i = 1; i <= 6; i++) {
-        const s = th.t(`rules.${i}`).trim();
-        if (s) blocks.push(s);
-      }
-    }
-    c.save();
-    c.beginPath();
-    c.rect(10, viewTop, DESIGN_W - 20, viewH);
-    c.clip();
-    c.translate(0, -rulesScroll);
-    let y = viewTop;
-    for (const block of blocks) {
-      body(c, 11.4, 500, p);
-      c.fillStyle = p.text;
-      c.textAlign = 'left';
-      c.textBaseline = 'middle';
-      for (const ln of wrapText(c, block, textW)) {
-        c.fillText(ln, textX, y + 9);
-        y += 18;
-      }
-      y += 9;
-    }
-    rulesMaxScroll = Math.max(0, y - viewTop + 4 - viewH);
+    const viewH = Math.max(80, viewBottom - viewTop);
+    rulesViewTop = viewTop;
+    rulesViewBottom = viewBottom;
+    const rc: RulesCtx = {
+      c,
+      w: DESIGN_W,
+      k: 1,
+      skin: {
+        isCute: !p.classic,
+        text: p.text,
+        muted: p.muted,
+        primary: p.primary,
+        primaryDeep: p.primaryD,
+        onPrimary: p.onPrimary,
+        surface: p.surface,
+        surfaceAlt: p.surface2,
+        border: p.cardLine || p.line,
+        accent: p.accent,
+        success: p.success,
+        danger: p.danger,
+      },
+      setFont: (size, weight) => body(c, size, weight, p),
+      addHit: (id, x, y, w, hh, fn) => hit(api, id, x, y, w, hh, fn),
+      pressedId: null,
+    };
+    const res = drawRulesBook(rc, {
+      book,
+      page: rulesPage,
+      x: 20,
+      w: DESIGN_W - 46,
+      tabY: tabsY,
+      tabH: tabsH,
+      viewTop,
+      viewH,
+      scroll: rulesScroll,
+      showTabs: true,
+      showPageTitle: true,
+      prefix: 'island-rb',
+      onPage: (i) => {
+        rulesPage = i;
+        rulesScroll = 0;
+        rulesDrag = null;
+        host.requestRender();
+      },
+      scrollbar: true,
+    });
+    rulesMaxScroll = res.maxScroll;
     if (rulesScroll > rulesMaxScroll) rulesScroll = rulesMaxScroll;
     if (rulesScroll < 0) rulesScroll = 0;
-    c.restore();
-    if (rulesMaxScroll > 0) {
-      const trackH = viewH - 8;
-      const thumbH = Math.max(24, trackH * (viewH / (viewH + rulesMaxScroll)));
-      const thumbY = viewTop + 4 + (trackH - thumbH) * (rulesScroll / rulesMaxScroll);
-      fillRRon(c, DESIGN_W - 6, viewTop + 4, 3, trackH, 1.5, rgba(p.muted, 0.16));
-      fillRRon(c, DESIGN_W - 6, thumbY, 3, thumbH, 1.5, rgba(p.muted, 0.42));
-    }
     drawBtn(c, p, 20, btnY, DESIGN_W - 40, 42, th.t('rules.close'), 'primary', true, 13);
     hit(api, 'ov:rclose', 20, btnY, DESIGN_W - 40, 42, close);
   }
@@ -6435,7 +6655,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     } else {
       for (const ow of owners) {
         if (y2 > top + h - 78) break;
-        drawAvatar(c, p, images, th.avatarArt(ow.seat), 30, y2 + 11, 11, ow.nickname || '', th.playerSoft(ow.seat), th.playerColor(ow.seat));
+        drawAvatar(c, p, images, seatAvatarArt(ow.seat), 30, y2 + 11, 11, ow.nickname || '', th.playerSoft(ow.seat), th.playerColor(ow.seat));
         body(c, 11, 700, p);
         c.fillStyle = p.text;
         c.textAlign = 'left';
@@ -6484,7 +6704,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     const top = openIslandSheet(api, p, h, close);
     drawSheetHeader(c, p, top, th.t('sheet.player'), api, 'ov:close', close);
     // 头像 + 名字 + 标签
-    drawAvatar(c, p, images, th.avatarArt(pl.seat), 54, top + 88, 28, pl.nickname || '', th.playerSoft(pl.seat), th.playerColor(pl.seat));
+    drawAvatar(c, p, images, seatAvatarArt(pl.seat), 54, top + 88, 28, pl.nickname || '', th.playerSoft(pl.seat), th.playerColor(pl.seat));
     body(c, 14, 700, p);
     c.fillStyle = p.text;
     c.textAlign = 'left';
@@ -6988,7 +7208,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       } else {
         const pl = session.view && Array.isArray(session.view.players) ? session.view.players.find((x) => x.id === m.pid) : null;
         const seat = pl ? pl.seat : 0;
-        drawAvatar(c, p, images, th.avatarArt(seat), listX + 11, ry + 1, 10, m.name, th.playerSoft(seat), th.playerColor(seat));
+        drawAvatar(c, p, images, seatAvatarArt(seat), listX + 11, ry + 1, 10, m.name, th.playerSoft(seat), th.playerColor(seat));
         body(c, 9.2, 500, p);
         c.fillStyle = p.muted;
         c.textAlign = 'left';
@@ -7054,6 +7274,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     room = mergeIncomingRoom(onlineRoom, room);
     onlineRoom = room;
     onlineLastOkAt = nowOk;
+    if (room.status === 'ended') avatarPickerOpen = false;
     onlineIngestChat(room);
     if (onlineSession) onlineSession.applyRoom(room);
     // 掉线/超时被服务端托管：回包中出现「自己的行动事件」但本人并未提交 → 明确提示一次
@@ -7070,7 +7291,10 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
       }
       if (autoMine) {
         const gap = prevOkAt ? nowOk - prevOkAt : 0;
-        showToast(gtheme.t(gap > 15000 ? 'game.remote.autoOffline' : 'game.remote.autoTimeout'), 3200);
+        // 与房间「每回合时间」同阈值：回包间隔超过本回合时长 → 掉线托管；否则是回合倒计时到点超时托管
+        const cfgSec = Number(room.config && room.config.turnTimeoutSeconds);
+        const autoGapMs = (cfgSec > 0 ? cfgSec : 120) * 1000;
+        showToast(gtheme.t(gap > autoGapMs ? 'game.remote.autoOffline' : 'game.remote.autoTimeout'), 3200);
       }
     }
     if (mode === 'online-room') ensureImages();
@@ -7183,6 +7407,7 @@ export function createIslandRenderer(host: GameMountHost): GameRendererInstance 
     const call = onlineCall;
     stopOnline();
     onlineSession = null;
+    avatarPickerOpen = false;
     mode = 'room';
     if (call && code) {
       try {

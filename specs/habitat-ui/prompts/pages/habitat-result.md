@@ -9,7 +9,7 @@
 ## 视觉约束
 
 - 喵喵林间插画素材：直接复用 antigravity_workspace/projects/boardgame-hub/themes/cat_patisserie/assets/habitat_core/bitmaps 的水彩手绘位图（复制在 `exports/mock/art/`：animals 8、terrain 6、badges 6、paws 6、decor 6、brand 2），模板里以 `<img>` / SVG `<image>` 引用；不再画矢量动物脸或用生成式插画。
-- 林语秘境插画素材：使用图像生成的复古博物图鉴插画 `exports/mock/art/classic/animals/{cat,rabbit,fox,squirrel,otter,mole,deer,bird,dove,goose,bear,sheep}.jpg`（铜版画排线 + 水彩淡彩 + 羊皮纸底，1024×1024），模板里 `animalSVG()` 在经典主题下以 `<img class="aimg cimg">` 引用；不再使用手写矢量动物脸。地形六边形同样使用同风格生成的 `exports/mock/art/classic/terrain/{terr_grey,terr_blue,terr_brown,terr_green,terr_yellow,terr_red}.jpg`（岩峰/河流/树干/树冠/草甸/屋舍），`terrainTile()` 以六边形 clip 裁切 + 墨线边 + 主色淡罩。
+- 自然和弦插画素材：使用图像生成的复古博物图鉴插画 `exports/mock/art/classic/animals/{cat,rabbit,fox,squirrel,otter,mole,deer,bird,dove,goose,bear,sheep}.jpg`（铜版画排线 + 水彩淡彩 + 羊皮纸底，1024×1024），模板里 `animalSVG()` 在经典主题下以 `<img class="aimg cimg">` 引用；不再使用手写矢量动物脸。地形六边形同样使用同风格生成的 `exports/mock/art/classic/terrain/{terr_grey,terr_blue,terr_brown,terr_green,terr_yellow,terr_red}.jpg`（岩峰/河流/树干/树冠/草甸/屋舍），`terrainTile()` 以六边形 clip 裁切 + 墨线边 + 主色淡罩。
 - 继承 `style-contract.yaml` 两主题 tokens；第一名徽章：喵喵=皇冠猫爪，林语=火漆印章
 - 我方行主色描边高亮；六项明细用小图标 + 数字
 

@@ -6,7 +6,7 @@
  *   1) 资产物化：按 `themes/<themeId>/manifest.json` 的 `preview.cover` 与各 pack 的
  *      `brand.preview.cover` 声明的封面，经 assets.mjs 栅格化/复制到 `src/images/`：
  *        - 主题封面：cover_<themeId>.png
- *        - 玩法品牌封面（个别主题为某个玩法单独声明，如经典主题的林语秘境/新大陆总督）：
+ *        - 玩法品牌封面（个别主题为某个玩法单独声明，如经典主题的自然和弦/波多黎各）：
  *          cover_<themeId>_<gameId>.png
  *      各玩法的盘面/卡牌等 pack.assets 资产由 S5 起在对应分包内用同一个 materializeAsset 物化。
  *   2) 主题校验（theme:check 逻辑接入构建）：逐主题检查必需 token 与 pack 词汇 key；
@@ -942,7 +942,7 @@ const HABITAT_ASSET_WIDTHS = {
   pouch: 160,
 };
 /** 棋盘几何数据不物化，原样进生成数据 */
-const HABITAT_PASSTHROUGH_ASSETS = ['cellNodes', 'cellNodesIsland'];
+const HABITAT_PASSTHROUGH_ASSETS = ['cellNodes', 'cellNodesIsland', 'cardSpecies'];
 const HABITAT_ASSET_PREFIX = 'assets/habitat_core/';
 const HARD_HABITAT_COLORS = {
   terrain: {
@@ -1128,7 +1128,7 @@ export const HABITAT_THEME_DATA: Record<string, HabitatThemeData> = ${JSON.strin
 }
 
 /* ========================================================================== *
- * S11：island（喵喵庄园 / 新大陆总督）分包资产物化 + 游戏内主题数据
+ * S11：island（喵喵庄园 / 波多黎各）分包资产物化 + 游戏内主题数据
  * ========================================================================== */
 
 const ISLAND_GOODS = ['good_corn', 'good_indigo', 'good_sugar', 'good_tobacco', 'good_coffee'];
@@ -1153,6 +1153,7 @@ const ISLAND_ART_FILES = {
   scenes: { shopWindow: 'scenes/shop_window.jpg', ship: 'scenes/ship.jpg' },
   mascot: 'misc/mascot.jpg',
   drawerBg: 'misc/drawer_bg.jpg',
+  bg: 'misc/bg.jpg',
 };
 const HARD_ISLAND_COLORS = {
   goods: {
@@ -1343,6 +1344,7 @@ function runIslandSubpackagePipeline(manifests, defaultId, warn) {
     for (const k of Object.keys(ISLAND_ART_FILES.scenes)) art.scenes[k] = copyArt(ISLAND_ART_FILES.scenes[k]);
     art.mascot = copyArt(ISLAND_ART_FILES.mascot);
     art.drawerBg = copyArt(ISLAND_ART_FILES.drawerBg);
+    art.bg = copyArt(ISLAND_ART_FILES.bg);
     if (assets && typeof assets === 'object') assets.art = art;
 
     islandThemes[id] = {
@@ -1499,6 +1501,8 @@ export function runThemePipeline() {
 
   const themeOrder = [];
   const themes = {};
+  /** 各主题封面产物（coverKey / cover 相对路径，随 manifest.preview.cover 的扩展名而定） */
+  const themeCover = {};
   for (const id of THEME_IDS) {
     const manifest = manifests[id];
     if (!manifest) continue;
@@ -1509,13 +1513,21 @@ export function runThemePipeline() {
       warn(`${id} 缺少 ${f.key}，已回退${f.fallback === '默认主题' ? '默认主题 ' + defaultId : '内置兜底值'}`);
     }
 
-    // 1) 主题封面（manifest.preview.cover）
+    // 1) 主题封面（manifest.preview.cover）：SVG 栅格化为 PNG；位图（AI 插画 JPEG）保持原扩展名直出，避免照片质感 PNG 撑爆主包
     const coverRel = getPath(manifest, 'preview.cover') || HARD_FALLBACK_TOKENS.preview.cover;
     const coverSrc = path.join(themeDir, coverRel);
-    const coverDst = path.join(SRC_IMAGES, `cover_${id}.png`);
+    const coverSrcExt = path.extname(coverSrc).toLowerCase();
+    const coverExt = coverSrcExt === '.svg' ? '.png' : coverSrcExt;
+    const coverAsset = `cover_${id}${coverExt}`;
+    // 清理同名旧扩展名产物（如 svg→jpg 切换后残留的 .png 封面）
+    for (const e of ['.png', '.jpg', '.jpeg', '.webp']) {
+      if (e !== coverExt) fs.rmSync(path.join(SRC_IMAGES, `cover_${id}${e}`), { force: true });
+    }
+    const coverDst = path.join(SRC_IMAGES, coverAsset);
     const coverOut = materializeAsset(coverSrc, coverDst);
-    outputs.push({ themeId: id, asset: `cover_${id}.png`, from: `themes/${id}/${coverRel}`, ...coverOut });
-    log(`物化主题封面 ${id}: ${coverRel} → src/images/cover_${id}.png（${coverOut.width}×${coverOut.height}，${(coverOut.bytes / 1024).toFixed(1)} KB，${coverOut.kind}）`);
+    outputs.push({ themeId: id, asset: coverAsset, from: `themes/${id}/${coverRel}`, ...coverOut });
+    themeCover[id] = { coverKey: `cover_${id}`, cover: `images/${coverAsset}` };
+    log(`物化主题封面 ${id}: ${coverRel} → src/images/${coverAsset}（${coverOut.width ? `${coverOut.width}×${coverOut.height}，` : ''}${(coverOut.bytes / 1024).toFixed(1)} KB，${coverOut.kind}）`);
 
     // 2) 各玩法 pack（大厅词汇 + brand 封面）
     const packsDir = path.join(themeDir, 'packs');
@@ -1532,15 +1544,22 @@ export function runThemePipeline() {
       for (const f of fallbacks) {
         warn(`${id} 的 ${f.key} 缺失，已回退${f.fallback === '默认主题' ? `默认主题 ${defaultId} 的 pack` : '硬兜底值'}`);
       }
-      let coverKey = `cover_${id}`;
-      let cover = `images/cover_${id}.png`;
+      let coverKey = themeCover[id].coverKey;
+      let cover = themeCover[id].cover;
       if (normalizedPack.brandCoverRel) {
         const brandSrc = path.join(themeDir, normalizedPack.brandCoverRel);
+        // SVG 封面栅格化为 PNG；位图封面（经典五玩法的 AI 插画 JPEG）保持原扩展名直出，避免照片质感 PNG 撑爆主包
+        const brandExt = path.extname(brandSrc).toLowerCase();
+        const outExt = brandExt === '.svg' ? '.png' : brandExt;
         coverKey = `cover_${id}_${gameId}`;
-        cover = `images/${coverKey}.png`;
-        const out = materializeAsset(brandSrc, path.join(SRC_IMAGES, `${coverKey}.png`));
-        outputs.push({ themeId: id, gameId, asset: `${coverKey}.png`, from: `themes/${id}/${normalizedPack.brandCoverRel}`, ...out });
-        log(`物化玩法品牌封面 ${id}/${gameId}: ${normalizedPack.brandCoverRel} → src/images/${coverKey}.png（${out.width}×${out.height}，${(out.bytes / 1024).toFixed(1)} KB，${out.kind}）`);
+        cover = `images/${coverKey}${outExt}`;
+        // 清理同名旧扩展名产物（如 svg→jpg 切换后残留的 .png 封面），避免主包里留过期图
+        for (const e of ['.png', '.jpg', '.jpeg', '.webp']) {
+          if (e !== outExt) fs.rmSync(path.join(SRC_IMAGES, `${coverKey}${e}`), { force: true });
+        }
+        const out = materializeAsset(brandSrc, path.join(SRC_IMAGES, `${coverKey}${outExt}`));
+        outputs.push({ themeId: id, gameId, asset: `${coverKey}${outExt}`, from: `themes/${id}/${normalizedPack.brandCoverRel}`, ...out });
+        log(`物化玩法品牌封面 ${id}/${gameId}: ${normalizedPack.brandCoverRel} → src/images/${coverKey}${outExt}（${out.width ? `${out.width}×${out.height}，` : ''}${(out.bytes / 1024).toFixed(1)} KB，${out.kind}）`);
       }
       packs[gameId] = {
         gameId,
@@ -1567,8 +1586,8 @@ export function runThemePipeline() {
       styleLabel: STYLE_LABELS[manifest.styleTag] || manifest.styleTag || '',
       isDefault,
       rarity: manifest.rarity || 'standard',
-      coverKey: `cover_${id}`,
-      cover: `images/cover_${id}.png`,
+      coverKey: themeCover[id].coverKey,
+      cover: themeCover[id].cover,
       tokens: normalized.tokens,
       packs,
       fallbacks: normalized.fallbacks.map((f) => f.key),

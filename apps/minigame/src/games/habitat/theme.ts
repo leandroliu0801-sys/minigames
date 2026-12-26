@@ -206,9 +206,24 @@ export class HabitatTheme {
   cardArt(def: AnimalCardDef): string {
     const h = this.habitatAssets;
     const pool = h.cardArtPool || {};
+    // 经典主题（自然和弦）：按卡号映射到 12 种写实铜版画（cardSpecies）；猫主题仍按 colorHint 从 8 张水彩里挑
+    const sp = h.cardSpecies && h.cardSpecies[def.id];
+    if (sp && pool[sp]) return this.asset(pool[sp]);
     const names = CARD_POOL[def.colorHint] ?? ALL_ART;
     const name = names[(def.no + hashStr(def.colorHint)) % names.length];
     return this.asset(pool[name] || h.cardArtByHint?.[def.colorHint] || '');
+  }
+
+  /** 写实铜版画物种图（bear/bird/cat/deer/dove/fox/goose/mole/otter/rabbit/sheep/squirrel）；主题无图版返回空串 */
+  animalPlate(species: string): string {
+    const pool = this.habitatAssets.cardArtPool || {};
+    const p = pool[species];
+    return typeof p === 'string' ? this.asset(p) : '';
+  }
+
+  /** 是否写实铜版画主题（经典主题 自然和弦） */
+  get hasPlates(): boolean {
+    return !!this.habitatAssets.cardSpecies;
   }
 
   /** 棋盘几何：优先用 pack.assets.habitat.cellNodes / cellNodesIsland（打包时原样保留） */
@@ -225,7 +240,7 @@ export class HabitatTheme {
 
   allAssetPaths(): string[] {
     const out: string[] = [];
-    const passthrough = ['cellNodes', 'cellNodesIsland'];
+    const passthrough = ['cellNodes', 'cellNodesIsland', 'cardSpecies'];
     const walk = (node: any, key: string): void => {
       if (passthrough.indexOf(key) >= 0) return;
       if (typeof node === 'string') {

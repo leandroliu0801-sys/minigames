@@ -10,7 +10,7 @@
  *
  * 数据来源：
  *   - 《喵喵庄园》词表/日志 = docs/design/island-harbor/prototype/data.js（原型与主题词表逐字一致）
- *   - 《新大陆总督》词表/日志 = docs/design/theme-island.md §2/§3（两主题键集全等）
+ *   - 《波多黎各》词表/日志 = docs/design/theme-island.md §2/§3（两主题键集全等）
  *   - 数值/ID 与规则包 packages/games/island-core/src/data.ts 对齐校验
  * 用法：node tools/gen-island-assets.mjs（需 python + Pillow 生成预览调色）
  */
@@ -80,7 +80,7 @@ console.log(
   `[gen-island-assets] ID 对齐：${GOOD_IDS.length} 货物 / ${TILE_IDS.length} 板块 / ${BUILDING_IDS.length} 建筑 / ${ROLE_IDS.length} 角色 / ${Object.keys(CAT_VOCAB.ui).length} ui key / ${Object.keys(CAT_LOG).length} 日志模板`,
 );
 
-/* ---------------------------------------------------- 《新大陆总督》词表（classic_grid） */
+/* ---------------------------------------------------- 《波多黎各》词表（classic_grid） */
 const CLASSIC_TERMS = {
   doubloon: '金币', vp: '声望', round: '圈', role: '角色', colonist: '殖民者', sanJuan: '圣胡安',
   plantation: '种植园', quarry: '采石场', island: '岛屿', city: '城市', building: '建筑',
@@ -348,7 +348,7 @@ const CLASSIC_UI = {
   'reason.city12': '城市 12 格已满',
   'reason.vp_pool': '分数池用尽',
 };
-// 大厅玩法速览：经典主题沿用「考察速览」标题（与《林语秘境》一致），正文取本主题 rules.1–6
+// 大厅玩法速览：经典主题沿用「考察速览」标题（与《自然和弦》一致），正文取本主题 rules.1–6
 CLASSIC_UI['game.rules.title'] = '考察速览 · {title}';
 CLASSIC_UI['game.rules.body'] = [1, 2, 3, 4, 5, 6].map((i) => `${i}. ${CLASSIC_UI[`rules.${i}`]}`).join('\n');
 const CLASSIC_LOG = {
@@ -417,11 +417,11 @@ const SPECS = [
     isDefault: false,
     style: 'classic',
     voice: 'classic',
-    title: '新大陆总督',
+    title: '波多黎各',
     scoreUnit: '声望',
-    brand: { tagline: '经营庄园、装船贸易、比拼声望', cover: 'preview/island-cover.svg' },
+    brand: { tagline: '经营庄园、装船贸易、比拼声望', cover: 'preview/island-cover.jpg' },
     vocab: {
-      gameTitle: '新大陆总督', scoreUnit: '声望', terms: CLASSIC_TERMS,
+      gameTitle: '波多黎各', scoreUnit: '声望', terms: CLASSIC_TERMS,
       goods: CLASSIC_GOODS, islandTiles: CLASSIC_TILES,
       buildings: CLASSIC_BUILDINGS, roles: CLASSIC_ROLES, ui: CLASSIC_UI,
     },
@@ -904,7 +904,7 @@ function tableBgSvg(S) {
 }
 function classicCoverSvg(S) {
   const h = H(S);
-  const title = '新大陆总督';
+  const title = '波多黎各';
   const sub = '经营庄园 · 装船贸易 · 比拼声望';
   return svgDoc(
     720, 960,
@@ -1029,7 +1029,11 @@ function build(S) {
 
   // ---- 预览图 + 专属封面 ----
   for (let i = 0; i < SHOTS.length; i++) writePreview(themeDir, i, S.style === 'classic');
-  if (S.brand?.cover) write(path.join(themeDir, S.brand.cover), classicCoverSvg(S));
+  if (S.brand?.cover) {
+    // .svg：用经典位图分件合成；.jpg/.png/.webp：预烘焙插画封面（prepare_classic_covers.mjs），只校验存在不重写
+    if (/\.svg$/i.test(S.brand.cover)) write(path.join(themeDir, S.brand.cover), classicCoverSvg(S));
+    if (!fs.existsSync(path.join(themeDir, S.brand.cover))) throw new Error(`${S.themeId} 缺少专属封面 ${S.brand.cover}`);
+  }
 
   // ---- pack ----
   const pack = {

@@ -2,7 +2,7 @@
 
 ## 1. 主题视觉语言（来自 manifest tokens）
 
-| 维度 | 喵喵林间 cat_patisserie | 林语秘境 classic_grid |
+| 维度 | 喵喵林间 cat_patisserie | 自然和弦 classic_grid |
 |---|---|---|
 | 底色 | `#FFF4E8` 奶油渐变（粉→杏） | `#f1e3c4` 羊皮纸渐变 |
 | 外壳/框 | 无深框，靠贴纸白描边 | `#1d383a` 深青皮面书壳 |
@@ -37,7 +37,7 @@
 - 动物卡：奶白卡框 + 彩色拱形插画窗（原创矢量动物脸）+ 名字 + 蜂蜜星徽分值 + 爪印进度点；可领卡是薄荷绿描边 + 「可领」角章。
 - 落子：猫咪爪印贴纸（玩家色）；采集篮：5 张「藤篮小卡」三枚徽章品字摆放，轮到你时粉色描边 + 「点我拿取」标签。
 
-### 林语秘境 —— 「博物学家考察手账」
+### 自然和弦 —— 「博物学家考察手账」
 
 - 底：深青皮面书壳（`#1d383a`）+ 内页羊皮纸（`#fbf3df`）+ 四角黄铜包角。
 - 容器：羊皮纸底 + 双线墨框 + 铜棕细线；主按钮是砖红蜡封质感（内双线 + 深红硬影）。
@@ -55,7 +55,7 @@
 ## 4. 版权与风险
 
 - 喵喵林间改用项目已有手绘水彩位图（直接复用 `antigravity_workspace/projects/boardgame-hub/themes/cat_patisserie/assets/habitat_core/bitmaps`，已复制到 `exports/mock/art/`）：动物插画 8 张（cat/bunny/rabbit/fox/squirrel/bear/hedgehog/duck）、地形六边形 6 张、地形徽章 6 张、爪印 6 张、装饰 6 张（花枝/六边花园/蕾丝/缎带/纸胶带）、品牌 2 张（猫猫头像/布袋）。此前那版扁平矢量动物脸已弃用（用户反馈「太像 AI 画风」）。
-- 32 张动物卡按物种就近映射到这 8 张既有插画（deer→rabbit、otter→bear、mole→hedgehog、bird→duck），与后续 habitat-core 运行时复用同一批素材。林语秘境最初为程序化矢量 SVG 线描，后于 2026-12-25 改用图像生成（见第 6 节），两主题共用同一套布局。
+- 32 张动物卡按物种就近映射到这 8 张既有插画（deer→rabbit、otter→bear、mole→hedgehog、bird→duck），与后续 habitat-core 运行时复用同一批素材。自然和弦最初为程序化矢量 SVG 线描，后于 2026-12-25 改用图像生成（见第 6 节），两主题共用同一套布局。
 - 本设计稿截图为可复现的 HTML/CSS/SVG/PNG 渲染（系统字体：微软雅黑 / 楷体 / 宋体），素材全部来自仓库自身，不引入外部版权资源。
 - 风险：375px 宽下 5 张明卡 + 19 格花园的纵向预算紧；已通过固定段高 + 花园弹性区解决。规则、阶段映射与防误触逻辑全部沿用 `docs/games/habitat-core/ui-wireframes.md`。
 
@@ -64,18 +64,18 @@
 - 用户要求：先出几张动物卡（含栖息地），版式直接照 `antigravity_workspace` 的 UI——包括动物卡与按钮的位置。因此 `habitat-card-sheet` 不再沿用旧版「大卡片 + 分值阶梯 + 双按钮」，改为逐项复刻 antigravity 的 `CardSheet`：
   - 来源：`antigravity_workspace/projects/boardgame-hub/apps/web/src/games/habitat-core/ui/dialogs.tsx`（`Sheet`/`CardSheet`）与 `habitat.css`（`.sheet`/`.sheet-art`/`.hab-box`/`.sheet-rows`/`.sr`/`.primary.wide`），图案几何取自 `ui/helpers.ts` 的 `glyphModel`（R=22、CELL_SIZE=37、`px`/`anchor` 映射）；示例截图 `docs/design/habitat-grove/prototype/screenshots/05-card-sheet.png`、`13-phone-cards-detail.png`
   - 复刻要点：底部抽屉（顶部圆角 24 + 虚线压边 + 右上胶带）、丝带标题 + 关闭钮、居中卡面（max-h 204）、名称签、面板（左 104px 图案 + 右条件要点）、三行数据、**单枚**通栏主按钮在最底部
-  - 保留并本地化的部分：名称签「No.XX · 卡名」用于区分多张卡；林语秘境不贴胶带，改朱红「栖」印 + 铜版画图版 + 纸封按钮
+  - 保留并本地化的部分：名称签「No.XX · 卡名」用于区分多张卡；自然和弦不贴胶带，改朱红「栖」印 + 铜版画图版 + 纸封按钮
 - 六张示例卡（`card_01/07/10/16/26/32`）的数据（`cubes`/`points`/`px`/`anchor`/`habitat`）逐项取自 `packages/games/habitat-core/src/data.ts`，名称取两主题 `packs/habitat_core.json` 的 `cardNames`；状态覆盖 `can-take`（01/10/32）、`can-place`（07/26）、`staged-pending-disabled`（16）。
-- 喵喵林间卡面沿用 antigravity 的 8 张动物插画，按卡名就近取图：布丁鼠→hedgehog、焦糖猫→cat、蜜桃鸽→duck、栗子松鼠→squirrel、星糖兔→bunny、月桂狐→fox；林语秘境原用内置矢量动物，现已改为生成的博物图鉴插画（见第 6 节）。
+- 喵喵林间卡面沿用 antigravity 的 8 张动物插画，按卡名就近取图：布丁鼠→hedgehog、焦糖猫→cat、蜜桃鸽→duck、栗子松鼠→squirrel、星糖兔→bunny、月桂狐→fox；自然和弦原用内置矢量动物，现已改为生成的博物图鉴插画（见第 6 节）。
 
-## 6. 林语秘境动物插画改用图像生成（2026-12-25 追加）
+## 6. 自然和弦动物插画改用图像生成（2026-12-25 追加）
 
-- 用户评审时指出林语秘境卡面上的动物是手写矢量线条、过于简陋，要求使用生成式插画。于是用图像生成（`buddy-multimodal-generation` → ImageGen）生成整套「19 世纪博物图鉴」风格插画：铜版画排线 + 水彩淡彩 + 泛黄羊皮纸底 + 动物脚下小草丛，1:1 构图、居中全身、无文字无边框。
+- 用户评审时指出自然和弦卡面上的动物是手写矢量线条、过于简陋，要求使用生成式插画。于是用图像生成（`buddy-multimodal-generation` → ImageGen）生成整套「19 世纪博物图鉴」风格插画：铜版画排线 + 水彩淡彩 + 泛黄羊皮纸底 + 动物脚下小草丛，1:1 构图、居中全身、无文字无边框。
 - 产物：`exports/mock/art/classic/animals/{cat,rabbit,fox,squirrel,otter,mole,deer,bird,dove,goose,bear,sheep}.jpg`（1024×1024，自 2048 生成图压缩）。
-- 模板接入：`animalSVG(species)` 在林语秘境下返回 `<img class="aimg cimg">`，因此卡面图版、主屏明卡/待客栏、图鉴动物卡、结算与对手头像全部同步换图；`.plate` 保留双线墨框 + `PLATE · No` + 蜡封分值，去掉原斜排线与 svg sepia 滤镜；小卡缩略图 `object-fit:cover`。
+- 模板接入：`animalSVG(species)` 在自然和弦下返回 `<img class="aimg cimg">`，因此卡面图版、主屏明卡/待客栏、图鉴动物卡、结算与对手头像全部同步换图；`.plate` 保留双线墨框 + `PLATE · No` + 蜡封分值，去掉原斜排线与 svg sepia 滤镜；小卡缩略图 `object-fit:cover`。
 - 物种对应：`card_01` 岩羊→sheep、`card_10` 斑鸠→dove、`card_14` 灰雁→goose、`card_31` 彩糖雉/虹雉→bird(pheasant)；猫/兔/狐/松鼠/水獭/鼹/鹿/熊沿用同名。喵喵林间不变（继续用 antigravity 水彩位图）。
 
-## 7. 林语秘境地形改用图像生成（2026-12-25 追加）
+## 7. 自然和弦地形改用图像生成（2026-12-25 追加）
 
 - 紧接第 6 节，用户要求「按同一套博物图鉴风格再生成 6 张地形插画（岩峰、河流、树干、树冠、草甸、屋舍），替换到棋盘、图鉴和卡面图案上」。
 - 产物：`exports/mock/art/classic/terrain/{terr_grey,terr_blue,terr_brown,terr_green,terr_yellow,terr_red}.jpg`（768×768，自 2048 生成图压缩），与动物插画同一 prompt 风格锚（19 世纪铜版画排线 + 水彩淡彩 + 泛黄羊皮纸底、无文字无边框）。

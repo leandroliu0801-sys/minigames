@@ -1,5 +1,5 @@
 // @ts-nocheck
-/* 经典桌面风格图形库（新大陆总督 · 仿原版航海殖民版画/羊皮纸/黄铜/木雕质感；纯内联 SVG，无 emoji） */
+/* 经典桌面风格图形库（波多黎各 · 仿原版航海殖民版画/羊皮纸/黄铜/木雕质感；纯内联 SVG，无 emoji） */
 const __classicRoot: any = {};
 (function (root) {
   'use strict';

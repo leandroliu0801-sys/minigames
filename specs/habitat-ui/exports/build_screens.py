@@ -111,9 +111,32 @@ def render_png(browser: str, screen: str, theme: str, dest: Path, card: str = ""
         f"--screenshot={raw}",
         url,
     ]
+    # 部分 Chrome/Chromium 版本在写出截图后进程不退出：改为轮询输出文件，写完即结束进程
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        subprocess.run(cmd, check=True, timeout=90,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        import time
+        deadline = time.time() + 45
+        last_size = -1
+        stable = 0
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                break
+            if raw.exists():
+                size = raw.stat().st_size
+                if size > 0 and size == last_size:
+                    stable += 1
+                    if stable >= 4:
+                        break
+                else:
+                    stable = 0
+                last_size = size
+            time.sleep(0.25)
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
     finally:
         shutil.rmtree(profile, ignore_errors=True)
     if not raw.exists():
@@ -144,7 +167,7 @@ CAPTIONS = [
     ("table", "对局桌面",
      "19 格 3-4-5-4-3 尖顶蜂窝棋盘：可落子格绿描边高亮，橙色虚线格为暂放区；上方 5 张可领养明卡、下方 5 区采集篮与待客栏，主按钮始终提示「还可做什么 + 还剩几枚」。明卡与待客栏手牌都不写动物名：顶端一行放「可领 + 分值」胶囊（不再压住插图），中间 48px 插图区完整展示动物贴纸，下接栖息地图案与爪印方块数；待客栏 4 张手牌等宽铺满、插图放大；采集篮的 3 枚地形徽章放大到 34×37（当前可拿篮在标题行显示「可拿」药丸）；顶栏新增带未读角标的聊天圆钮。"),
     ("card", "动物卡 · 居住条件",
-     "版式照搬 antigravity_workspace 的 CardSheet：胶带 / 朱红栖印 + 标题 + 关闭钮 → 居中卡面（喵喵林间为水彩动物卡，林语秘境为 204px 博物图鉴插画图版）→ 名称签 → 栖息地面板（左六边形图案、右条件要点）→ 三行数据（住哪格 / 需要几只 / 分值）→ 单枚通栏主按钮。六张示例覆盖待领养 / 待客 / 已暂放三种按钮态。"),
+     "版式照搬 antigravity_workspace 的 CardSheet：胶带 / 朱红栖印 + 标题 + 关闭钮 → 居中卡面（喵喵林间为水彩动物卡，自然和弦为 204px 博物图鉴插画图版）→ 名称签 → 栖息地面板（左六边形图案、右条件要点）→ 三行数据（住哪格 / 需要几只 / 分值）→ 单枚通栏主按钮。六张示例覆盖待领养 / 待客 / 已暂放三种按钮态。"),
     ("chat", "局内聊天",
      "主屏顶栏聊天圆钮（未读角标 2）打开底部抽屉：丝带标题「局内聊天」+ 关闭钮、提示「仅同桌可见 · 一句最多 30 字 · 5 秒内只能发一条」、气泡消息列表（对手左、自己右、领养/收录系统提示居中）、6 枚快捷语胶囊、底部输入框 + 发送钮。背景主屏压暗保留，不暂停对局。"),
     ("atlas", "区域图鉴",
@@ -158,7 +181,7 @@ def build_showcase() -> None:
     from html import escape
 
     def theme_block(key: str) -> str:
-        name = "喵喵林间" if key == "cat" else "林语秘境"
+        name = "喵喵林间" if key == "cat" else "自然和弦"
         en = "CAT PATISSERIE · 圆体贴纸" if key == "cat" else "CLASSIC GRID · 楷体书页"
         vibe = ("奶油色糖霜底、粉色果冻按钮、贴纸白描边与硬边投影；地形是甜点与软糖。"
                 if key == "cat" else
@@ -308,7 +331,7 @@ def build_showcase() -> None:
       </div>
       <div class="meta">
         <span class="pill cat">喵喵林间 · cat_patisserie</span>
-        <span class="pill cls">林语秘境 · classic_grid</span>
+        <span class="pill cls">自然和弦 · classic_grid</span>
         <span class="pill">5 屏 × 2 主题 + 6 张动物卡示例 × 2 主题 = 20 张定稿</span>
       </div>
     </section>
@@ -320,7 +343,7 @@ def build_showcase() -> None:
       <h2>六种地形区 · 两套主题的命名与配色</h2>
       <p>同一套规则（叠放关系），两种世界观叫法。色块为各主题在主屏棋盘与图鉴里实际使用的 token 色。</p>
       <table>
-        <thead><tr><th style="width:26%">喵喵林间（猫主题）</th><th style="width:26%">林语秘境（经典主题）</th><th>叠放 / 相邻规则</th></tr></thead>
+        <thead><tr><th style="width:26%">喵喵林间（猫主题）</th><th style="width:26%">自然和弦（经典主题）</th><th>叠放 / 相邻规则</th></tr></thead>
         <tbody>
           {terr}
         </tbody>

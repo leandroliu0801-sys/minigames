@@ -11,7 +11,9 @@
  *
  * 断线与超时托管：
  *   - 每次 sync / move 刷新成员 lastSeenAt（节流落库）；
- *   - 当前行动者若为机器人 / 已离开 / 超过 offlineGraceMs(15s) 未活跃 / 超过本回合截止时间 → 服务端用 pickBotAction 代走一步，
+ *   - 掉线宽限 = 房主选的「每回合时间」（如选 5 分钟 → 掉线超过 5 分钟才视为离线并交给托管，
+ *     短时间断网 / 切后台再回来不会被代打）；
+ *   - 当前行动者若为机器人 / 主动离开房间 / 掉线超过「每回合时间」/ 超过本回合倒计时 → 服务端用 pickBotAction 代走一步，
  *     并继续代走直到轮到在线的人类玩家或终局（每次 tick 最多 80 步防止死循环）。
  */
 import { gemsCorePlugin } from '@boardgame/gems-core';
@@ -39,13 +41,14 @@ export const ROOM_GAME_PLUGINS: Record<string, any> = {
   island_core: islandCorePlugin,
 };
 
-export const OFFLINE_GRACE_MS = 15000;
+/** 房间未配置「每回合时间」时的掉线宽限兜底（与 timeoutMs 默认 120 秒一致） */
+export const OFFLINE_GRACE_FALLBACK_MS = 120000;
 
 /**
  * 在线心跳（lastSeenAt）落库节流：两次落库至少间隔 4 秒（配合 2.5 秒轮询，约每 5 秒落一次）。
  * sync 每次都会刷新内存里的 lastSeenAt，若每次都写库，多人在线时同一房间文档会被频繁整篇覆盖
- * （乐观锁冲突 → 重试 → 变慢 / BUSY）。4 秒节流 + 15 秒离线宽限：既保证其他玩家及时看到在线状态，
- * 也留足余量（即使单次 sync 超时重试一次，也不会被误判离线交给托管）。
+ * （乐观锁冲突 → 重试 → 变慢 / BUSY）。4 秒节流让其他玩家及时看到在线状态；
+ * 掉线宽限与房间「每回合时间」一致（见 offlineGraceMs），短时间断网不会被误判离线交给托管。
  */
 export const PRESENCE_SAVE_MS = 4000;
 
@@ -203,6 +206,57 @@ function normalizeAvatar(raw: any, fallback: string): string {
   return fallback;
 }
 
+/**
+ * 波多黎各（island_core）「扮演角色」头像表：四张立绘（对应主题 art.avatars 的 me/captain/merchant/artisan），
+ * 由玩家在房间里自选（chooseAvatar），不跟随「我的」里的全局头像；其余玩法一律用全局头像。
+ */
+export const ISLAND_ROLE_AVATARS = ['island_farmer', 'island_captain', 'island_merchant', 'island_artisan'];
+
+/** 头像由玩家在房间内自选的玩法（房内自选 = 不用全局头像） */
+const ROOM_CHOICE_AVATAR_GAMES: Record<string, string[]> = {
+  island_core: ISLAND_ROLE_AVATARS,
+};
+
+function isRoomChoiceAvatarGame(gameId: string): boolean {
+  return !!ROOM_CHOICE_AVATAR_GAMES[gameId];
+}
+
+/** 新入座成员在该玩法的默认头像：房内自选玩法取第一个还没被占用的扮演位；其余玩法用全局头像 */
+function initialAvatarFor(gameId: string, profile: CallerProfile, members: RoomMemberDoc[], selfSeat?: number): string {
+  const choices = ROOM_CHOICE_AVATAR_GAMES[gameId];
+  if (!choices) return normalizeAvatar(profile.avatar, '');
+  const used: string[] = [];
+  for (const m of members) {
+    if (m.isBot || (selfSeat !== undefined && m.seat === selfSeat)) continue;
+    if (m.avatar) used.push(m.avatar);
+  }
+  for (const c of choices) if (used.indexOf(c) < 0) return c;
+  return '';
+}
+
+/**
+ * 用调用方当前资料刷新房间里自己的昵称/头像：改名后重进房间、或房间在同步时自动跟上全局资料。
+ * 昵称总是跟随；头像只有「非房内自选玩法」才跟随（波多黎各保留玩家选好的扮演角色）。
+ * 返回是否有改动（需要落库）。
+ */
+function applyProfileToSelf(doc: RoomDoc, m: RoomMemberDoc, profile: CallerProfile | null | undefined): boolean {
+  if (!profile) return false;
+  let dirty = false;
+  const nickname = sanitizeText(profile.nickname, 12);
+  if (nickname && nickname !== m.nickname) {
+    m.nickname = nickname;
+    dirty = true;
+  }
+  if (!isRoomChoiceAvatarGame(doc.gameId) && typeof profile.avatar === 'string') {
+    const avatar = normalizeAvatar(profile.avatar, '');
+    if (avatar !== m.avatar) {
+      m.avatar = avatar;
+      dirty = true;
+    }
+  }
+  return dirty;
+}
+
 /** 房间配置：只接受内核 meta.configOptions 里声明的字段与取值，缺省回退 defaultConfig */
 export function normalizeRoomConfig(G: any, raw: any, base?: any): Record<string, any> {
   const meta = (G && G.meta) || {};
@@ -246,7 +300,8 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
   const store = deps.store;
   const now = deps.now || (() => Date.now());
   const games = deps.games || ROOM_GAME_PLUGINS;
-  const graceMs = typeof deps.offlineGraceMs === 'number' ? deps.offlineGraceMs : OFFLINE_GRACE_MS;
+  /** 仅测试 / 特殊场景注入的固定宽限；未注入时取房间「每回合时间」 */
+  const graceOverrideMs = typeof deps.offlineGraceMs === 'number' ? deps.offlineGraceMs : null;
   const random = deps.random || (() => Math.random());
   const genCode = deps.genCode || (() => String(100000 + Math.floor(random() * 900000)));
   const genSeed = deps.genSeed || (() => `room-${now()}-${Math.floor(random() * 1e9).toString(36)}`);
@@ -256,6 +311,17 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
   function timeoutMs(doc: RoomDoc): number {
     const sec = Number(doc.config && doc.config.turnTimeoutSeconds);
     return (sec > 0 ? sec : 120) * 1000;
+  }
+
+  /**
+   * 掉线宽限 = 房主在房间里选的「每回合时间」（缺省回退 120 秒）。
+   * 语义：掉线超过一个回合时间才视为离线（对外 online=false、轮到其回合交给托管）；
+   * 例如房主选了 5 分钟，就等该回合倒计时（或掉线满 5 分钟）后才由服务端代打，不会 15 秒就托管。
+   */
+  function offlineGraceMs(doc: RoomDoc): number {
+    if (graceOverrideMs !== null) return graceOverrideMs;
+    const t = timeoutMs(doc);
+    return t > 0 ? t : OFFLINE_GRACE_FALLBACK_MS;
   }
 
   function renumber(members: RoomMemberDoc[]): void {
@@ -298,7 +364,7 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
         isHost: !!m.host,
         ready: !!m.ready,
         isSelf: !!me && m.seat === me.seat,
-        online: m.isBot ? true : !m.left && t - (m.lastSeenAt || 0) <= graceMs,
+        online: m.isBot ? true : !m.left && t - (m.lastSeenAt || 0) <= offlineGraceMs(doc),
         left: !!m.left,
       }));
     const minPlayers = typeof meta.minPlayers === 'number' ? meta.minPlayers : 2;
@@ -395,11 +461,12 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
     return true;
   }
 
-  /** 托管推进：机器人 / 离线（离开或超过宽限）/ 超时未行动的当前玩家由服务端代走，直到轮到在线人类或终局 */
+  /** 托管推进：机器人 / 主动离开 / 掉线超过房间「每回合时间」/ 超过本回合倒计时未行动的当前玩家由服务端代走，直到轮到在线人类或终局 */
   function tick(doc: RoomDoc, t: number): boolean {
     if (doc.status !== 'playing' || !doc.state) return false;
     const G = games[doc.gameId];
     if (!G) return false;
+    const grace = offlineGraceMs(doc);
     let changed = false;
     for (let guard = 0; guard < 80; guard++) {
       if (doc.status !== 'playing') break;
@@ -412,7 +479,8 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
         changed = true;
         continue;
       }
-      const offline = m.left === true || t - (m.lastSeenAt || 0) > graceMs;
+      // 掉线托管：主动离开立即托管；掉线需超过房间「每回合时间」才托管（与回合倒计时走完后超时托管并行）
+      const offline = m.left === true || t - (m.lastSeenAt || 0) > grace;
       const timedOut = t > doc.turnDeadline;
       if (!offline && !timedOut) break;
       if (!autoStep(doc, G, pid, t)) break;
@@ -503,7 +571,7 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
     return response;
   }
 
-  async function doSync(code: string, openid: string, data?: any): Promise<any> {
+  async function doSync(code: string, openid: string, data?: any, profile?: CallerProfile): Promise<any> {
     const sinceSeq = data && typeof data.sinceSeq === 'number' ? data.sinceSeq : undefined;
     const clientSig = data && typeof data.sig === 'string' ? data.sig : '';
     const { response } = await mutate(code, (doc, t) => {
@@ -516,6 +584,8 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
         m.left = false;
         dirty = true;
       }
+      // 房间成员资料跟上最新全局资料（改昵称/换头像后无需重进房间，下一次同步自动刷新）
+      if (applyProfileToSelf(doc, m, profile)) dirty = true;
       const ticked = tick(doc, t);
       if (ticked) dirty = true;
       const room = buildPublicRoom(doc, openid, t, sinceSeq);
@@ -542,10 +612,11 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
         const G = games[gameId];
         if (!G) return deny('UNKNOWN_GAME');
         const config = normalizeRoomConfig(G, data.config);
-        const prev = await store.getUserRoom(openid);
-        if (prev) await leaveInternal(prev, openid).catch(() => undefined);
+        // 旧房号查询与新房创建并行（不阻塞建房）；建好新房并把指针切到新房后，再离开旧房
+        // （此时 leaveInternal 里的「指针仍指向旧房才清空」不成立，省掉一次用户更新，也缩短串行库往返）
+        const prevP = store.getUserRoom(openid).catch(() => null);
         const nickname = sanitizeText(profile.nickname, 12) || '玩家';
-        const avatar = normalizeAvatar(profile.avatar, '');
+        const avatar = initialAvatarFor(gameId, profile, []);
         for (let attempt = 0; attempt < 25; attempt++) {
           const code = genCode();
           if (!code || !/^\d{6}$/.test(code)) continue;
@@ -590,6 +661,8 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
           const ok = await store.createRoom(doc);
           if (!ok) continue;
           await store.setUserRoom(openid, code);
+          const prev = await prevP;
+          if (prev && prev !== code) await leaveInternal(prev, openid).catch(() => undefined);
           const view = clone(doc);
           return { ok: true, room: buildPublicRoom(view, openid, t) };
         }
@@ -600,7 +673,6 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
         if (!code0) return deny('BAD_CODE');
         const prev = await store.getUserRoom(openid);
         const nickname = sanitizeText(profile.nickname, 12) || '玩家';
-        const avatar = normalizeAvatar(profile.avatar, '');
         const { response } = await mutate(code0, (doc, t) => {
           const existing = doc.members.find((m) => !m.isBot && m.openid === openid);
           if (existing) {
@@ -609,6 +681,8 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
               existing.left = false;
               dirty = true;
             }
+            // 重新进房 / 恢复房间时，昵称头像跟上最新全局资料（波多黎各只刷新昵称，保留选好的扮演角色）
+            if (applyProfileToSelf(doc, existing, profile)) dirty = true;
             existing.lastSeenAt = t;
             if (doc.status === 'playing' && tick(doc, t)) dirty = true;
             if (doc.status === 'playing' && dirty) dirty = true;
@@ -621,6 +695,7 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
           const maxPlayers = (G.meta && G.meta.maxPlayers) || 4;
           if (doc.members.length >= maxPlayers) return { save: false, response: deny('ROOM_FULL') };
           const seat = doc.members.length;
+          const avatar = initialAvatarFor(doc.gameId, profile, doc.members);
           doc.members.push({
             seat,
             pid: `p${seat + 1}`,
@@ -647,6 +722,27 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
       case 'leaveRoom': {
         if (!code0) return deny('BAD_CODE');
         return leaveInternal(code0, openid);
+      }
+
+      /** 波多黎各：在房间里选一位角色来扮演（头像换成该角色立绘；别人已扮演的角色不能重复选） */
+      case 'chooseAvatar': {
+        if (!code0) return deny('BAD_CODE');
+        const { response } = await mutate(code0, (doc, t) => {
+          const m = doc.members.find((x) => !x.isBot && x.openid === openid);
+          if (!m) return { save: false, response: deny('NOT_IN_ROOM') };
+          if (doc.status === 'ended') return { save: false, response: deny('ROOM_ENDED') };
+          const choices = ROOM_CHOICE_AVATAR_GAMES[doc.gameId];
+          if (!choices) return { save: false, response: deny('BAD_AVATAR') };
+          const avatar = String(data.avatar || '');
+          if (choices.indexOf(avatar) < 0) return { save: false, response: deny('BAD_AVATAR') };
+          const taken = doc.members.some((x) => !x.isBot && x.seat !== m.seat && x.avatar === avatar);
+          if (taken) return { save: false, response: deny('AVATAR_TAKEN') };
+          m.lastSeenAt = t;
+          if (m.avatar === avatar) return { save: false, response: { ok: true, room: buildPublicRoom(doc, openid, t) } };
+          m.avatar = avatar;
+          return { save: true, response: { ok: true, room: buildPublicRoom(doc, openid, t) } };
+        });
+        return response;
       }
 
       case 'readyRoom': {
@@ -825,13 +921,13 @@ export function createRoomEngine(deps: RoomEngineDeps): RoomEngine {
 
       case 'sync': {
         if (!code0) return deny('BAD_CODE');
-        return doSync(code0, openid, data);
+        return doSync(code0, openid, data, profile);
       }
 
       case 'myRoom': {
         const code = await store.getUserRoom(openid);
         if (!code) return { ok: true, room: null };
-        const r = await doSync(code, openid);
+        const r = await doSync(code, openid, undefined, profile);
         if (r && r.ok) return { ok: true, room: r.room };
         await store.setUserRoom(openid, null);
         return { ok: true, room: null };

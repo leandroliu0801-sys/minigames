@@ -52,7 +52,7 @@ function readPack(themeId: string): any {
 }
 
 function collectAssetStrings(node: any, out: string[] = []): string[] {
-  const SKIP = ['cellNodes', 'cellNodesIsland'];
+  const SKIP = ['cellNodes', 'cellNodesIsland', 'cardSpecies'];
   if (typeof node === 'string') {
     out.push(node);
   } else if (node && typeof node === 'object') {
@@ -84,7 +84,7 @@ describe('S10 两主题 habitat pack 与生成主题数据', () => {
     const cat = HABITAT_THEME_DATA.cat_patisserie;
     const classic = HABITAT_THEME_DATA.classic_grid;
     expect(cat.gameTitle).toBe('喵喵林间');
-    expect(classic.gameTitle).toBe('林语秘境');
+    expect(classic.gameTitle).toBe('自然和弦');
     expect(cat.scoreUnit).not.toBe(classic.scoreUnit);
     expect(cat.ui['game.cubeOk']).not.toBe(classic.ui['game.cubeOk']);
     expect(cat.botNames.length).toBeGreaterThanOrEqual(3);

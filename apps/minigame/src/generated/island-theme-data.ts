@@ -568,9 +568,9 @@ export const ISLAND_THEME_DATA: Record<string, IslandThemeData> = {
       "game.remote.turnWait": "等 {player} 行动中…",
       "game.remote.turnOffline": "{player} 离线中，由猫猫托管行动…",
       "game.remote.offlineTag": "离线 · 托管中",
-      "game.remote.autoOffline": "刚才掉线，你的回合已由猫猫托管代走～",
+      "game.remote.autoOffline": "刚才掉线超过一个回合时间，你的回合已由猫猫托管代走～",
       "game.remote.autoTimeout": "回合超时，已由猫猫托管代走～",
-      "game.remote.netLostAuto": "网络断开啦，掉线超过 15 秒会由猫猫托管",
+      "game.remote.netLostAuto": "网络断开啦，掉线超过一个回合时间被猫猫托管～",
       "game.remote.againWait": "等房主开始下一局…",
       "game.remote.memberHint": "等房主开始～先点下面的「准备」打个招呼吧",
       "game.remote.err.notFound": "没找到这个房间，检查一下房号吧",
@@ -602,7 +602,17 @@ export const ISLAND_THEME_DATA: Record<string, IslandThemeData> = {
       "game.exit.bodySolo": "离开后本局进度不会保存哦",
       "game.remote.title": "联机庄园",
       "game.remote.hostHint": "把房号告诉好友，或加几位猫猫店员；全员准备好就开始～",
-      "game.remote.settings": "房间设置"
+      "game.remote.settings": "房间设置",
+      "game.room.avatarHint": "点名牌 · 换一位角色",
+      "game.room.avatarTitle": "选一位角色来扮演",
+      "game.room.avatarClose": "选好啦",
+      "game.room.avatarYours": "正在扮演",
+      "game.room.avatarTakenTag": "已有猫扮演",
+      "game.room.avatarTaken": "这位角色已经有猫猫扮演啦，换一位吧",
+      "game.room.avatar.farmer": "厨师猫",
+      "game.room.avatar.captain": "水手猫",
+      "game.room.avatar.merchant": "学者猫",
+      "game.room.avatar.artisan": "画家猫"
     },
     "logTemplates": {
       "ROUND_START": "—— 第 {round} 轮 · {player} 值日 ——",
@@ -1107,13 +1117,14 @@ export const ISLAND_THEME_DATA: Record<string, IslandThemeData> = {
           "ship": "games/island/assets/cat_patisserie/art/scenes/ship.jpg"
         },
         "mascot": "games/island/assets/cat_patisserie/art/misc/mascot.jpg",
-        "drawerBg": "games/island/assets/cat_patisserie/art/misc/drawer_bg.jpg"
+        "drawerBg": "games/island/assets/cat_patisserie/art/misc/drawer_bg.jpg",
+        "bg": "games/island/assets/cat_patisserie/art/misc/bg.jpg"
       }
     }
   },
   "classic_grid": {
     "themeId": "classic_grid",
-    "gameTitle": "新大陆总督",
+    "gameTitle": "波多黎各",
     "scoreUnit": "声望",
     "terms": {
       "doubloon": "金币",
@@ -1655,9 +1666,9 @@ export const ISLAND_THEME_DATA: Record<string, IslandThemeData> = {
       "game.remote.turnWait": "等 {player} 行动中…",
       "game.remote.turnOffline": "{player} 离线中，由猫猫托管行动…",
       "game.remote.offlineTag": "离线 · 托管中",
-      "game.remote.autoOffline": "刚才掉线，你的回合已由猫猫托管代走～",
+      "game.remote.autoOffline": "刚才掉线超过一个回合时间，你的回合已由猫猫托管代走～",
       "game.remote.autoTimeout": "回合超时，已由猫猫托管代走～",
-      "game.remote.netLostAuto": "网络断开啦，掉线超过 15 秒会由猫猫托管",
+      "game.remote.netLostAuto": "网络断开啦，掉线超过一个回合时间被猫猫托管～",
       "game.remote.againWait": "等房主开始下一局…",
       "game.remote.memberHint": "等房主开始～先点下面的「准备」打个招呼吧",
       "game.remote.err.notFound": "没找到这个房间，检查一下房号吧",
@@ -1685,11 +1696,21 @@ export const ISLAND_THEME_DATA: Record<string, IslandThemeData> = {
       "game.chat.quick4": "等等我！",
       "game.chat.quick5": "干得漂亮！",
       "game.chat.quick6": "遵命，总督！",
-      "game.room.shareTitle": "来新大陆总督和我一起经营殖民地吧！",
+      "game.room.shareTitle": "来波多黎各和我一起经营殖民地吧！",
       "game.exit.bodySolo": "离开后本局进度不会保存哦",
       "game.remote.title": "联机总督府",
       "game.remote.hostHint": "把房号告诉好友，或加几位殖民官员；全员准备好就开始～",
-      "game.remote.settings": "房间设置"
+      "game.remote.settings": "房间设置",
+      "game.room.avatarHint": "点名牌 · 换一位角色",
+      "game.room.avatarTitle": "选一位角色来扮演",
+      "game.room.avatarClose": "选好了",
+      "game.room.avatarYours": "正在扮演",
+      "game.room.avatarTakenTag": "已有人扮演",
+      "game.room.avatarTaken": "这位角色已经有人扮演啦，换一位吧",
+      "game.room.avatar.farmer": "农夫",
+      "game.room.avatar.captain": "船长",
+      "game.room.avatar.merchant": "商人",
+      "game.room.avatar.artisan": "工匠"
     },
     "logTemplates": {
       "ROUND_START": "—— 第 {round} 圈 · {player} 就任总督 ——",
@@ -2194,7 +2215,8 @@ export const ISLAND_THEME_DATA: Record<string, IslandThemeData> = {
           "ship": "games/island/assets/classic_grid/art/scenes/ship.jpg"
         },
         "mascot": "games/island/assets/classic_grid/art/misc/mascot.jpg",
-        "drawerBg": "games/island/assets/classic_grid/art/misc/drawer_bg.jpg"
+        "drawerBg": "games/island/assets/classic_grid/art/misc/drawer_bg.jpg",
+        "bg": "games/island/assets/classic_grid/art/misc/bg.jpg"
       }
     }
   }

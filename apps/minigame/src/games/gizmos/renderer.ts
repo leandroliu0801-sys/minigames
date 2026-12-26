@@ -16,7 +16,9 @@ import { gizmosCorePlugin, type Card, type CardLevel, type GemColor, type Gizmos
 import { drawIconOn } from '../../platform/icons.ts';
 import { drawCoverOn, fillRRon, mixHex, rgba, rrPathOn, strokeRRon } from '../../platform/style.ts';
 import { rkBigBtn, rkCells, rkChips, rkConfetti, rkDash, rkFit, rkFoot, rkGhostBtn, rkMedallion, rkOf, rkPanel, rkPanelHeader, rkRankRow, rkRibbon, rkStar, rkStatDraw, rkStatW, rkWrapStats, type RkChip, type RkStat } from '../../platform/result-kit.ts';
-import type { ThemeRuntime } from '../../theme/index.ts';
+import { t as uiText, type ThemeRuntime } from '../../theme/index.ts';
+import { drawRulesBook, type RulesCtx } from '../../platform/rules-book.ts';
+import { fullRulesFor, rulesModeOf } from '../../platform/rules-data.ts';
 import { mergeIncomingRoom, roomSig } from '../../online/room-sync.ts';
 import { drawOnlineRoomScene, type RoomCfgRow } from '../../online/room-scene.ts';
 import type {
@@ -29,7 +31,7 @@ import type {
   GameSlotApi,
   ShellTickerPart,
 } from '../../platform/game-shell.ts';
-import { shellTickerButtonRect } from '../../platform/game-shell.ts';
+import { shellTickerButtonRect, shellTickerButtonRects } from '../../platform/game-shell.ts';
 import { GEM_COLOR_ORDER, GizmosTheme, type RawLogPart } from './theme.ts';
 import { createGizmosSession, type GizmosSessionLike } from './session.ts';
 import { OnlineGizmosSession, ROOM_ERROR_KEYS, isEngineErrorCode } from './online.ts';
@@ -216,10 +218,10 @@ function cardPal(th: GizmosTheme, color: string): { main: string; soft: string; 
   return color === 'any' ? ANY_COST_PAL : th.resColor(color);
 }
 
-/** 一枚小爆珠：优先主题爆珠图，无图时回退彩色圆点 */
+/** 一枚小爆珠：优先主题爆珠图（'any' 用专属万能贴纸），无图时回退彩色圆点 */
 function drawGemBadge(c: any, th: GizmosTheme, color: string, cx: number, cy: number, size: number): void {
   const pal = cardPal(th, color);
-  const img = color === 'any' ? null : th.images?.[th.resIcon(color)];
+  const img = color === 'any' ? th.images?.[th.resAnyIcon()] : th.images?.[th.resIcon(color)];
   if (img) {
     drawContain(c, img, cx - size / 2, cy - size / 2, size, size);
     return;
@@ -227,8 +229,13 @@ function drawGemBadge(c: any, th: GizmosTheme, color: string, cx: number, cy: nu
   circle(c, cx, cy, size * 0.38, pal.main, pal.deep, Math.max(0.8, size * 0.1));
 }
 
-/** 通用费用标识：2×2 四色小爆珠（size 为整体方框边长） */
+/** 通用费用标识：有万能爆珠专属图时用单枚万能贴纸，否则回退 2×2 四色小爆珠（size 为整体方框边长） */
 function drawAnyGemCluster(c: any, th: GizmosTheme, cx: number, cy: number, size: number): void {
+  const anyImg = th.images?.[th.resAnyIcon()];
+  if (anyImg) {
+    drawContain(c, anyImg, cx - size / 2, cy - size / 2, size, size);
+    return;
+  }
   const cols: GemColor[] = ['red', 'yellow', 'blue', 'black'];
   const d = size * 0.5;
   const off = size * 0.25;
@@ -450,6 +457,13 @@ export function createGizmosRenderer(host: GameMountHost): GameRendererInstance 
   let logScroll = 0;
   let logMaxScroll = 0;
   let logDrag: { y: number; scroll: number } | null = null;
+  let rulesOpen = false;
+  let rulesPage = 0;
+  let rulesScroll = 0;
+  let rulesMaxScroll = 0;
+  let rulesDrag: { y: number; scroll: number } | null = null;
+  let rulesViewTop = 0;
+  let rulesViewBottom = 0;
   let exitOpen = false;
   let researchPickOpen = false;
   let listOpen: 'filed' | 'built' | string | null = null;
@@ -665,6 +679,8 @@ export function createGizmosRenderer(host: GameMountHost): GameRendererInstance 
     sheet = null;
     logOpen = false;
     logDrag = null;
+    rulesOpen = false;
+    rulesDrag = null;
     exitOpen = false;
     researchPickOpen = false;
     listOpen = null;
@@ -897,6 +913,7 @@ export function createGizmosRenderer(host: GameMountHost): GameRendererInstance 
     listOpen = null;
     detailOpp = null;
     logDrag = null;
+    rulesDrag = null;
   }
 
   function syncView(): void {
@@ -913,6 +930,11 @@ export function createGizmosRenderer(host: GameMountHost): GameRendererInstance 
     logOpen = false;
     logScroll = 0;
     logMaxScroll = 0;
+    rulesOpen = false;
+    rulesPage = 0;
+    rulesScroll = 0;
+    rulesMaxScroll = 0;
+    rulesDrag = null;
     listPage = 0;
     oppPage = 0;
     exitOpen = false;
@@ -1011,12 +1033,29 @@ export function createGizmosRenderer(host: GameMountHost): GameRendererInstance 
   }
 
   function onPointerDown(lx: number, ly: number): void {
+    if (rulesOpen) {
+      const p = toDesign(lx, ly);
+      if (p.y >= rulesViewTop - 8 && p.y <= rulesViewBottom + 8) rulesDrag = { y: p.y, scroll: rulesScroll };
+      return;
+    }
     if (!logOpen) return;
     const p = toDesign(lx, ly);
     logDrag = { y: p.y, scroll: logScroll };
   }
 
   function onPointerMove(lx: number, ly: number): void {
+    if (rulesOpen) {
+      if (!rulesDrag) return;
+      const p = toDesign(lx, ly);
+      const dy = p.y - rulesDrag.y;
+      if (Math.abs(dy) < 2) return;
+      const next = Math.max(0, Math.min(rulesMaxScroll, rulesDrag.scroll - dy * 1.2));
+      if (Math.abs(next - rulesScroll) >= 0.5) {
+        rulesScroll = next;
+        host.requestRender();
+      }
+      return;
+    }
     if (!logDrag || !logOpen) return;
     const p = toDesign(lx, ly);
     logScroll = Math.max(0, Math.min(logMaxScroll, logDrag.scroll + (p.y - logDrag.y) * 1.2));
@@ -1025,6 +1064,7 @@ export function createGizmosRenderer(host: GameMountHost): GameRendererInstance 
 
   function onPointerUp(): void {
     logDrag = null;
+    rulesDrag = null;
   }
 
   const noop = (): void => {};
@@ -1136,9 +1176,21 @@ export function createGizmosRenderer(host: GameMountHost): GameRendererInstance 
       players,
       ticker: { tag: gtheme.t('game.log.title'), parts, fallback: gtheme.t('game.ruleHint') },
       tickerButton: v.phase !== 'ended' && !autoPilot ? { icon: 'chat', label: gtheme.t('game.chat.entry'), onClick: () => toggleChat() } : null,
+      tickerButton2: v.phase !== 'ended' && !autoPilot ? {
+        icon: 'layers',
+        label: uiText('rules.btn'),
+        onClick: () => {
+          rulesOpen = true;
+          rulesPage = 0;
+          rulesScroll = 0;
+          rulesDrag = null;
+          host.requestRender();
+        },
+      } : null,
       bottomHeight: BOTTOM_H,
       resIconImg: images[res1] || null,
-      background: null,
+      // 经典主题：整屏羊皮纸工坊底图（tableBackground 仅经典主题返回；喵喵主题维持渐变底）
+      background: images[gtheme.tableBackground()] || null,
       onBack: () => {
         if (session.ended) {
           if (onlineSession) leaveOnlineAndExit();
@@ -3010,6 +3062,87 @@ export function createGizmosRenderer(host: GameMountHost): GameRendererInstance 
     return { rows, totalH };
   }
 
+  function drawRulesSheet(c: any, th: GizmosTheme, k: Tok, api: GameSlotApi): void {
+    const layout = api.layout;
+    const bottomY = DESIGN_H - (layout.bottomInset + 4);
+    const x = 8;
+    const w = DESIGN_W - 16;
+    const h = Math.min(620, Math.max(360, DESIGN_H - layout.topInset - 36));
+    const y = bottomY - h;
+    const book = fullRulesFor('gizmos', rulesModeOf(th.themeId));
+    drawPanel(c, k, x, y, w, h, 26, 0);
+    hit(api, 'rules:panel', x, y, w, h, noop);
+    fillRRon(c, DESIGN_W / 2 - 18, y + 7, 36, 4, 2, rgba(k.MUTED, 0.32));
+    const closeCx = x + w - 18;
+    const closeCy = y + 22;
+    drawCheckBtn(c, k, closeCx, closeCy, 11, 'close');
+    hit(api, 'rules:close', closeCx - 14, closeCy - 14, 28, 28, () => {
+      rulesOpen = false;
+      rulesDrag = null;
+      host.requestRender();
+    });
+    body(c, 14, 900);
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillStyle = k.TEXT;
+    c.fillText(`${uiText('rules.btn')} · ${book.title}`, x + 20, y + 24);
+    const lx = x + 14;
+    const lw = w - 28;
+    const tabsY = y + 44;
+    const btnY = y + h - 12 - 40;
+    const viewTop = tabsY + 8;
+    const viewH = Math.max(80, btnY - 8 - viewTop);
+    rulesViewTop = viewTop;
+    rulesViewBottom = btnY - 8;
+    const rc: RulesCtx = {
+      c,
+      w: DESIGN_W,
+      k: 1,
+      skin: {
+        isCute: th.themeId !== 'classic_grid',
+        text: k.TEXT,
+        muted: k.MUTED,
+        primary: k.PRIMARY,
+        primaryDeep: mixHex(k.ACCENT, 52, '#000000'),
+        onPrimary: k.ON,
+        surface: k.S,
+        surfaceAlt: k.ALT,
+        border: mixHex(k.MUTED, 22, k.S),
+        accent: k.ACCENT,
+        success: k.SUCCESS,
+        danger: k.DANGER,
+      },
+      setFont: (size, weight) => body(c, size, weight),
+      addHit: (id, hx, hy, hw, hh, fn) => hit(api, id, hx, hy, hw, hh, fn),
+      pressedId: null,
+    };
+    const res = drawRulesBook(rc, {
+      book,
+      page: rulesPage,
+      x: lx,
+      w: lw - 14,
+      tabY: tabsY,
+      tabH: 30,
+      viewTop,
+      viewH,
+      scroll: rulesScroll,
+      showTabs: false,
+      showPageTitle: true,
+      prefix: 'gizmos-rb',
+      scrollbar: true,
+    });
+    rulesMaxScroll = res.maxScroll;
+    if (rulesScroll > rulesMaxScroll) rulesScroll = rulesMaxScroll;
+    if (rulesScroll < 0) rulesScroll = 0;
+    const ok = (): void => {
+      rulesOpen = false;
+      rulesDrag = null;
+      host.requestRender();
+    };
+    drawBtn(c, k, lx, btnY, lw, 40, uiText('rules.close'), 'primary', true, 13);
+    hit(api, 'rules:ok', lx, btnY, lw, 40, ok);
+  }
+
   function drawLogSheet(c: any, th: GizmosTheme, k: Tok, api: GameSlotApi): void {
     const layout = api.layout;
     const bottomY = DESIGN_H - (layout.bottomInset + 4);
@@ -4167,7 +4300,7 @@ export function createGizmosRenderer(host: GameMountHost): GameRendererInstance 
     const showFreeBuild = myTurn && phase === 'free-build';
     const autoBarNow = autoPilot;
     const anyModal =
-      autoBarNow || showResearch || showChoose || showExtraFile || showExtraResearch || showExtraPick || showFreeBuild || !!sheet || researchPickOpen || !!listOpen || logOpen || exitOpen || chatOpen || !!detailOpp;
+      autoBarNow || showResearch || showChoose || showExtraFile || showExtraResearch || showExtraPick || showFreeBuild || !!sheet || researchPickOpen || !!listOpen || logOpen || rulesOpen || exitOpen || chatOpen || !!detailOpp;
 
     if (!anyModal) {
       const tk = api.layout.ticker;
@@ -4181,6 +4314,15 @@ export function createGizmosRenderer(host: GameMountHost): GameRendererInstance 
         api.setBody(10.5, 900);
         const cr = shellTickerButtonRect(c, gtheme.t('game.chat.entry'), api.layout);
         hit(api, 'chat:open', cr.x - 2, cr.y - 3, cr.w + 4, cr.h + 6, () => toggleChat());
+        api.setBody(10.5, 900);
+        const rr = shellTickerButtonRects(c, [gtheme.t('game.chat.entry'), uiText('rules.btn')], api.layout)[1];
+        hit(api, 'rules:open', rr.x - 2, rr.y - 3, rr.w + 4, rr.h + 6, () => {
+          rulesOpen = true;
+          rulesPage = 0;
+          rulesScroll = 0;
+          rulesDrag = null;
+          host.requestRender();
+        });
       }
       const ps = api.layout.players;
       const opps = v.players.filter((p) => p.id !== session.selfId);
@@ -4258,6 +4400,14 @@ export function createGizmosRenderer(host: GameMountHost): GameRendererInstance 
         host.requestRender();
       });
       drawLogSheet(c, th, k, api);
+    } else if (rulesOpen) {
+      drawScrim(c, k, vx, vy, vw, vh);
+      hit(api, 'scrim', vx, vy, vw, vh, () => {
+        rulesOpen = false;
+        rulesDrag = null;
+        host.requestRender();
+      });
+      drawRulesSheet(c, th, k, api);
     } else if (exitOpen) {
       drawScrim(c, k, vx, vy, vw, vh);
       hit(api, 'scrim', vx, vy, vw, vh, () => {

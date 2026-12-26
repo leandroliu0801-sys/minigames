@@ -98,8 +98,8 @@ function main() {
     fail('缺少 src/generated/theme-meta.ts（主题管线未运行，请重新 npm run build:minigame）');
   }
   for (const file of [
-    'images/cover_cat_patisserie.png',
-    'images/cover_classic_grid.png',
+    'images/cover_cat_patisserie.jpg',
+    'images/cover_classic_grid.jpg',
     'images/boot_art.jpg',
     'images/lobby_cover.jpg',
     'fonts/zcool_kuaile.ttf',
@@ -108,6 +108,10 @@ function main() {
     if (!fs.existsSync(path.join(DIST, file))) fail(`缺少 dist/${file}`);
   }
 
+  // 4.4) 经典主题五玩法大厅封面（AI 生成插画 + 经典卡框合成，JPEG）
+  for (const g of ['gems_core', 'grid_core', 'habitat_core', 'island_core', 'gizmos_core']) {
+    if (!fs.existsSync(path.join(DIST, 'images', `cover_classic_grid_${g}.jpg`))) fail(`缺少 dist/images/cover_classic_grid_${g}.jpg（经典主题玩法封面）`);
+  }
   // 4.5) 用户能力产物（S4）：12 张预设头像 + 云函数 game + project.config 的 cloudfunctionRoot
   for (const id of ['fox', 'cat', 'panda', 'frog', 'tiger', 'rabbit', 'koala', 'penguin', 'octopus', 'unicorn', 'whale', 'lion']) {
     if (!fs.existsSync(path.join(DIST, 'images/avatars', `${id}.png`))) fail(`缺少 dist/images/avatars/${id}.png（S4 预设头像）`);
@@ -172,7 +176,7 @@ function main() {
     })(dir);
     if (n < 30) fail(`gems 分包主题资产 ${themeId} 只有 ${n} 个文件（预期两套主题各 40+ 个）`);
   }
-  // 4.8) S8：gizmos 分包（爆珠糖屋 / 爆珠工坊）+ 主包隔离 + 云端注册
+  // 4.8) S8：gizmos 分包（爆珠糖屋 / 爆珠发明）+ 主包隔离 + 云端注册
   const gizSp = subpackages.find((sp) => sp && sp.name === 'gizmos');
   if (!gizSp) fail('game.json 的 subpackages 缺少 gizmos 分包（应含 { name: "gizmos", root: "games/gizmos/" }）');
   else if (gizSp.root !== 'games/gizmos/') fail(`gizmos 分包 root 应为 games/gizmos/，实际 ${gizSp.root}`);
@@ -284,7 +288,7 @@ function main() {
     }
   }
 
-  // 4.11) S11：island 分包（喵喵庄园 / 新大陆总督）+ 主包隔离 + 云端注册
+  // 4.11) S11：island 分包（喵喵庄园 / 波多黎各）+ 主包隔离 + 云端注册
   const islSp = subpackages.find((sp) => sp && sp.name === 'island');
   if (!islSp) fail('game.json 的 subpackages 缺少 island 分包（应含 { name: "island", root: "games/island/" }）');
   else if (islSp.root !== 'games/island/') fail(`island 分包 root 应为 games/island/，实际 ${islSp.root}`);

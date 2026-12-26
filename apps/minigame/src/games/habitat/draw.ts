@@ -9,6 +9,38 @@ import type { HabitatTheme } from './theme.ts';
 export const DESIGN_W = 390;
 export const DESIGN_H = 844;
 export const FONT = '"PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei", sans-serif';
+/** 经典主题（自然和弦）的中文衬线/楷体：与 specs/habitat-ui 的 --font-d / --font-b 对齐 */
+export const FONT_CLASSIC = '"Kaiti SC", "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif';
+/** 经典主题墨线与装饰色 */
+export const CL = {
+  ink: '#7a4d28',
+  inkSoft: '#a5804e',
+  inkDark: '#5c3a16',
+  paper: '#fbf3df',
+  paper2: '#ecdcb9',
+  paperDeep: '#e6d6b5',
+  red: '#a93c2c',
+  redDeep: '#8c2f22',
+  redTop: '#bb4a37',
+  redBot: '#9e3626',
+  redEdge: '#5c1e15',
+  gold: '#e9c08f',
+  goldDeep: '#c9983a',
+  green: '#3f7d4f',
+  orange: '#c97a2c',
+  text: '#33261a',
+  muted: '#8f7a5e',
+  line: '#b18c58',
+  dash: '#a5804e',
+};
+
+let ACTIVE_FONT = FONT;
+export function setBodyFont(font: string): void {
+  ACTIVE_FONT = font || FONT;
+}
+export function activeFont(): string {
+  return ACTIVE_FONT;
+}
 
 export type Tok = {
   S: string;
@@ -20,7 +52,7 @@ export type Tok = {
   ACCENT: string;
   SUCCESS: string;
   DANGER: string;
-  /** 经典（林语秘境）走深木/羊皮纸感；猫主题（喵喵林间）走柔彩粉彩卡通风 */
+  /** 经典（自然和弦）走深木/羊皮纸感；猫主题（喵喵林间）走柔彩粉彩卡通风 */
   CLASSIC: boolean;
 };
 
@@ -75,8 +107,8 @@ export function drawContain(c: any, img: any, x: number, y: number, w: number, h
   return true;
 }
 
-export function body(c: any, size: number, weight: number): void {
-  c.font = `${weight >= 700 ? 'bold' : weight} ${size}px ${FONT}`;
+export function body(c: any, size: number, weight: number, font?: string): void {
+  c.font = `${weight >= 700 ? 'bold' : weight} ${size}px ${font || ACTIVE_FONT}`;
 }
 
 export function hardRR(c: any, x: number, y: number, w: number, h: number, r: number, dy: number, color: string): void {
@@ -175,26 +207,58 @@ export function fillHex(c: any, cx: number, cy: number, r: number, fill: any, st
 
 export type DrawEnv = { k: Tok; th: HabitatTheme; images: Record<string, any> };
 
-/** 画一枚地形六边形贴图（贴图未加载时回退主题地形色） */
+/** 画一枚地形六边形贴图（经典主题：写实铜版画六边形裁切 + 主色晕染 + 墨线；贴图未加载时回退主题地形色） */
 export function drawTerrainHex(c: any, env: DrawEnv, terr: string, cx: number, cy: number, r: number, alpha = 1): void {
   const img = env.images[env.th.terrainHex(terr)];
   const prev = typeof c.globalAlpha === 'number' ? c.globalAlpha : 1;
   if (alpha < 1) c.globalAlpha = prev * alpha;
-  if (!(img && drawContain(c, img, cx - r * 0.9, cy - r * 1.03, r * 1.8, r * 2.06))) {
+  if (img && env.k.CLASSIC) {
+    const rr = r * 0.96;
+    c.save();
+    hexPath(c, cx, cy, rr);
+    c.clip();
+    const iw = img.width || 1;
+    const ih = img.height || 1;
+    const sc = Math.max((rr * 2.04) / iw, (rr * 2) / ih);
+    const dw = iw * sc;
+    const dh = ih * sc;
+    c.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+    // 主色 17% 晕染（近似 multiply）
+    c.globalAlpha = prev * alpha * 0.17;
+    c.fillStyle = env.th.terrColor(terr);
+    c.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+    c.restore();
+    c.globalAlpha = prev * alpha;
+    hexPath(c, cx, cy, rr);
+    c.strokeStyle = '#3a2a1c';
+    c.lineWidth = Math.max(1, rr * 0.05);
+    c.lineJoin = 'round';
+    c.stroke();
+  } else if (!(img && drawContain(c, img, cx - r * 0.9, cy - r * 1.03, r * 1.8, r * 2.06))) {
     fillHex(c, cx, cy, r * 0.94, env.th.terrColor(terr), mixHex(env.th.terrColor(terr), 60, '#000000'), Math.max(1, r * 0.05));
   }
   c.globalAlpha = prev;
 }
 
-/** 画一枚小地形徽章（方形圆角贴图）；没有位图时画地形色六边形 */
+/** 画一枚小地形徽章：经典主题=铜版画六边形缩略（墨线框 + 主色晕染）；猫主题=方形圆角贴图 */
 export function drawTerrainChip(c: any, env: DrawEnv, terr: string, x: number, y: number, w: number, h: number): void {
+  if (env.k.CLASSIC) {
+    const r = Math.min(w / 1.732, h / 2) * 0.98;
+    drawTerrainHex(c, env, terr, x + w / 2, y + h / 2, r, 1);
+    return;
+  }
   const img = env.images[env.th.terrainChip(terr)];
   if (img && drawContain(c, img, x, y, w, h)) return;
   fillHex(c, x + w / 2, y + h / 2, Math.min(w, h) * 0.46, env.th.terrColor(terr), mixHex(env.th.terrColor(terr), 60, '#000000'), 1);
 }
 
-/** 爪印圆章（居住格 / 已放方块） */
+/** 爪印圆章（居住格 / 已放方块）；经典主题=羊皮纸圆 + 朱红爪印 */
 export function drawPawMark(c: any, k: Tok, cx: number, cy: number, r: number, img?: any, filled = true): void {
+  if (k.CLASSIC) {
+    circle(c, cx, cy, r, k.S, k.PRIMARY, Math.max(1.2, r * 0.16));
+    drawIconOn(c, 'paw', cx, cy + r * 0.04, r * 1.22, k.PRIMARY, true);
+    return;
+  }
   circle(c, cx, cy, r, filled ? k.PRIMARY : k.S, filled ? rgba('#FFFFFF', 0.9) : k.PRIMARY, Math.max(1.2, r * 0.16));
   if (img && drawContain(c, img, cx - r * 0.62, cy - r * 0.62, r * 1.24, r * 1.24)) return;
   drawIconOn(c, 'paw', cx, cy + r * 0.04, r * 1.2, filled ? k.ON : k.PRIMARY, true);
@@ -264,17 +328,44 @@ export function drawPattern(
       const p = at(cell.x, cell.y);
       drawTerrainHex(c, env, cell.terr, p.x, p.y, r * 0.96);
     }
+    if (cell.anchor && env.k.CLASSIC) {
+      const p = at(cell.x, cell.y);
+      hexPath(c, p.x, p.y, r * 0.99);
+      c.strokeStyle = env.k.S;
+      c.lineWidth = Math.max(2.4, r * 0.16);
+      c.lineJoin = 'round';
+      c.stroke();
+      hexPath(c, p.x, p.y, r * 0.99);
+      c.strokeStyle = env.k.PRIMARY;
+      c.lineWidth = Math.max(1.4, r * 0.09);
+      c.stroke();
+    }
     if (cell.h > 1 && !cell.building) {
       const p = at(cell.x, cell.y);
-      const bw2 = Math.max(11, r * 0.52);
-      const bh2 = Math.max(9, r * 0.36);
-      fillRRon(c, p.x - r * 0.78, p.y - r * 0.86, bw2, bh2, bh2 / 2, env.k.S);
-      strokeRRon(c, p.x - r * 0.78 + 0.6, p.y - r * 0.86 + 0.6, bw2 - 1.2, bh2 - 1.2, bh2 / 2 - 0.6, env.th.terrColor(cell.terr), 1.1);
-      body(c, Math.max(6.6, bh2 * 0.68), 900);
-      c.fillStyle = env.k.TEXT;
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText(`×${cell.h}`, p.x - r * 0.78 + bw2 / 2, p.y - r * 0.86 + bh2 / 2 + 0.3);
+      if (env.k.CLASSIC) {
+        const br = Math.max(6.2, r * 0.3);
+        const bx = p.x + r * 0.3;
+        const by = p.y - r * 0.58;
+        const g = c.createLinearGradient(0, by - br, 0, by + br);
+        g.addColorStop(0, '#e8cf94');
+        g.addColorStop(1, '#c9a55d');
+        circle(c, bx, by, br, g, '#6b4c22', Math.max(1, br * 0.14));
+        body(c, Math.max(6.6, br * 0.92), 800);
+        c.fillStyle = env.k.TEXT;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(String(cell.h), bx, by + 0.3);
+      } else {
+        const bw2 = Math.max(11, r * 0.52);
+        const bh2 = Math.max(9, r * 0.36);
+        fillRRon(c, p.x - r * 0.78, p.y - r * 0.86, bw2, bh2, bh2 / 2, env.k.S);
+        strokeRRon(c, p.x - r * 0.78 + 0.6, p.y - r * 0.86 + 0.6, bw2 - 1.2, bh2 - 1.2, bh2 / 2 - 0.6, env.th.terrColor(cell.terr), 1.1);
+        body(c, Math.max(6.6, bh2 * 0.68), 900);
+        c.fillStyle = env.k.TEXT;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(`×${cell.h}`, p.x - r * 0.78 + bw2 / 2, p.y - r * 0.86 + bh2 / 2 + 0.3);
+      }
     }
   }
   // 爪印（居住格）
@@ -282,7 +373,7 @@ export function drawPattern(
     const anchor = cells.find((x) => x.anchor);
     if (anchor) {
       const p = at(anchor.x, anchor.y);
-      drawPawMark(c, env.k, p.x, p.y + r * 0.12, Math.max(5.5, r * 0.34), opts?.pawImg, true);
+      drawPawMark(c, env.k, p.x, p.y + r * (env.k.CLASSIC ? 0.36 : 0.12), Math.max(5.5, r * (env.k.CLASSIC ? 0.38 : 0.34)), opts?.pawImg, true);
     }
   }
   return { scale, cx, cy, r };

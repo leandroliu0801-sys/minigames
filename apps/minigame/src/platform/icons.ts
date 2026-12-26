@@ -22,7 +22,9 @@ export type UiIconName =
   | 'lock'
   | 'menu'
   | 'layers'
-  | 'chat';
+  | 'chat'
+  | 'calendar'
+  | 'shop';
 
 export function drawIconOn(c: any, name: string, cx: number, cy: number, size: number, color: string, fill = false): void {
   c.save();
@@ -312,6 +314,53 @@ export function drawIconOn(c: any, name: string, cx: number, cy: number, size: n
       c.lineTo(16, 9);
       c.moveTo(8, 12.4);
       c.lineTo(13.6, 12.4);
+      c.stroke();
+      break;
+    }
+    case 'calendar': {
+      c.beginPath();
+      c.moveTo(8, 5.2);
+      c.lineTo(8, 3.4);
+      c.moveTo(16, 5.2);
+      c.lineTo(16, 3.4);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(5.4, 6.6);
+      c.lineTo(18.6, 6.6);
+      c.quadraticCurveTo(20, 6.6, 20, 8);
+      c.lineTo(20, 18.6);
+      c.quadraticCurveTo(20, 20, 18.6, 20);
+      c.lineTo(5.4, 20);
+      c.quadraticCurveTo(4, 20, 4, 18.6);
+      c.lineTo(4, 8);
+      c.quadraticCurveTo(4, 6.6, 5.4, 6.6);
+      c.closePath();
+      c.stroke();
+      c.beginPath();
+      c.moveTo(4.4, 10.4);
+      c.lineTo(19.6, 10.4);
+      c.stroke();
+      c.beginPath();
+      c.arc(9, 14.6, 1.3, 0, Math.PI * 2);
+      c.arc(12.6, 14.6, 1.3, 0, Math.PI * 2);
+      c.fill();
+      break;
+    }
+    case 'shop': {
+      c.beginPath();
+      c.moveTo(5.4, 8.6);
+      c.lineTo(18.6, 8.6);
+      c.lineTo(17.7, 19.2);
+      c.quadraticCurveTo(17.5, 20.6, 16.1, 20.6);
+      c.lineTo(7.9, 20.6);
+      c.quadraticCurveTo(6.5, 20.6, 6.3, 19.2);
+      c.closePath();
+      c.stroke();
+      c.beginPath();
+      c.moveTo(8.8, 8.6);
+      c.lineTo(8.8, 7.4);
+      c.arc(12, 7.4, 3.2, Math.PI, 0, false);
+      c.lineTo(15.2, 8.6);
       c.stroke();
       break;
     }

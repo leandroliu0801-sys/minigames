@@ -1,5 +1,8 @@
 {
   "gameId": "gems_core",
+  "brand": {
+    "tagline": "收集甜点、烘焙甜品卡、赢得美食家青睐"
+  },
   "vocabulary": {
     "gameTitle": "喵喵甜品屋",
     "scoreUnit": "美味星",
@@ -233,7 +236,7 @@
       "game.remote.waitReady": "等小伙伴准备…",
       "game.remote.againWait": "等店长开张下一局…",
       "game.remote.turnWait": "等 {player} 烘焙中…",
-      "game.remote.turnOffline": "{player} 暂时离线，稍等片刻",
+      "game.remote.turnOffline": "{player} 离线中，由猫猫托管行动…",
       "game.remote.leaveTitle": "要离开房间吗？",
       "game.remote.leaveBody": "离开后会空出你的座位哦",
       "game.remote.leaveBodyPlaying": "离开后由猫猫店员帮你代班，回来还能继续～",

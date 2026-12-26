@@ -20,7 +20,8 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // src/online/room-core.ts
 var room_core_exports = {};
 __export(room_core_exports, {
-  OFFLINE_GRACE_MS: () => OFFLINE_GRACE_MS,
+  ISLAND_ROLE_AVATARS: () => ISLAND_ROLE_AVATARS,
+  OFFLINE_GRACE_FALLBACK_MS: () => OFFLINE_GRACE_FALLBACK_MS,
   PRESENCE_SAVE_MS: () => PRESENCE_SAVE_MS,
   ROOM_GAME_PLUGINS: () => ROOM_GAME_PLUGINS,
   createMemoryStore: () => createMemoryStore,
@@ -7788,7 +7789,7 @@ var ROOM_GAME_PLUGINS = {
   habitat_core: plugin,
   island_core: plugin2
 };
-var OFFLINE_GRACE_MS = 15e3;
+var OFFLINE_GRACE_FALLBACK_MS = 12e4;
 var PRESENCE_SAVE_MS = 4e3;
 var AVATAR_CHOICES = [
   "fox",
@@ -7818,6 +7819,41 @@ function cleanCode(raw) {
 function normalizeAvatar(raw, fallback) {
   if (typeof raw === "string" && AVATAR_CHOICES.indexOf(raw) >= 0) return raw;
   return fallback;
+}
+var ISLAND_ROLE_AVATARS = ["island_farmer", "island_captain", "island_merchant", "island_artisan"];
+var ROOM_CHOICE_AVATAR_GAMES = {
+  island_core: ISLAND_ROLE_AVATARS
+};
+function isRoomChoiceAvatarGame(gameId) {
+  return !!ROOM_CHOICE_AVATAR_GAMES[gameId];
+}
+function initialAvatarFor(gameId, profile, members, selfSeat) {
+  const choices = ROOM_CHOICE_AVATAR_GAMES[gameId];
+  if (!choices) return normalizeAvatar(profile.avatar, "");
+  const used = [];
+  for (const m of members) {
+    if (m.isBot || selfSeat !== void 0 && m.seat === selfSeat) continue;
+    if (m.avatar) used.push(m.avatar);
+  }
+  for (const c of choices) if (used.indexOf(c) < 0) return c;
+  return "";
+}
+function applyProfileToSelf(doc, m, profile) {
+  if (!profile) return false;
+  let dirty = false;
+  const nickname = sanitizeText(profile.nickname, 12);
+  if (nickname && nickname !== m.nickname) {
+    m.nickname = nickname;
+    dirty = true;
+  }
+  if (!isRoomChoiceAvatarGame(doc.gameId) && typeof profile.avatar === "string") {
+    const avatar = normalizeAvatar(profile.avatar, "");
+    if (avatar !== m.avatar) {
+      m.avatar = avatar;
+      dirty = true;
+    }
+  }
+  return dirty;
 }
 function normalizeRoomConfig(G, raw, base) {
   const meta4 = G && G.meta || {};
@@ -7858,7 +7894,7 @@ function createRoomEngine(deps) {
   const store = deps.store;
   const now = deps.now || (() => Date.now());
   const games = deps.games || ROOM_GAME_PLUGINS;
-  const graceMs = typeof deps.offlineGraceMs === "number" ? deps.offlineGraceMs : OFFLINE_GRACE_MS;
+  const graceOverrideMs = typeof deps.offlineGraceMs === "number" ? deps.offlineGraceMs : null;
   const random = deps.random || (() => Math.random());
   const genCode = deps.genCode || (() => String(1e5 + Math.floor(random() * 9e5)));
   const genSeed = deps.genSeed || (() => `room-${now()}-${Math.floor(random() * 1e9).toString(36)}`);
@@ -7866,6 +7902,11 @@ function createRoomEngine(deps) {
   function timeoutMs(doc) {
     const sec = Number(doc.config && doc.config.turnTimeoutSeconds);
     return (sec > 0 ? sec : 120) * 1e3;
+  }
+  function offlineGraceMs(doc) {
+    if (graceOverrideMs !== null) return graceOverrideMs;
+    const t = timeoutMs(doc);
+    return t > 0 ? t : OFFLINE_GRACE_FALLBACK_MS;
   }
   function renumber(members) {
     members.sort((a, b) => a.seat - b.seat);
@@ -7901,7 +7942,7 @@ function createRoomEngine(deps) {
       isHost: !!m.host,
       ready: !!m.ready,
       isSelf: !!me && m.seat === me.seat,
-      online: m.isBot ? true : !m.left && t - (m.lastSeenAt || 0) <= graceMs,
+      online: m.isBot ? true : !m.left && t - (m.lastSeenAt || 0) <= offlineGraceMs(doc),
       left: !!m.left
     }));
     const minPlayers = typeof meta4.minPlayers === "number" ? meta4.minPlayers : 2;
@@ -7994,6 +8035,7 @@ function createRoomEngine(deps) {
     if (doc.status !== "playing" || !doc.state) return false;
     const G = games[doc.gameId];
     if (!G) return false;
+    const grace = offlineGraceMs(doc);
     let changed = false;
     for (let guard = 0; guard < 80; guard++) {
       if (doc.status !== "playing") break;
@@ -8006,7 +8048,7 @@ function createRoomEngine(deps) {
         changed = true;
         continue;
       }
-      const offline = m.left === true || t - (m.lastSeenAt || 0) > graceMs;
+      const offline = m.left === true || t - (m.lastSeenAt || 0) > grace;
       const timedOut = t > doc.turnDeadline;
       if (!offline && !timedOut) break;
       if (!autoStep(doc, G, pid, t)) break;
@@ -8088,7 +8130,7 @@ function createRoomEngine(deps) {
     }
     return response;
   }
-  async function doSync(code, openid, data) {
+  async function doSync(code, openid, data, profile) {
     const sinceSeq = data && typeof data.sinceSeq === "number" ? data.sinceSeq : void 0;
     const clientSig = data && typeof data.sig === "string" ? data.sig : "";
     const { response } = await mutate(code, (doc, t) => {
@@ -8101,6 +8143,7 @@ function createRoomEngine(deps) {
         m.left = false;
         dirty = true;
       }
+      if (applyProfileToSelf(doc, m, profile)) dirty = true;
       const ticked = tick(doc, t);
       if (ticked) dirty = true;
       const room = buildPublicRoom(doc, openid, t, sinceSeq);
@@ -8124,10 +8167,9 @@ function createRoomEngine(deps) {
         const G = games[gameId];
         if (!G) return deny("UNKNOWN_GAME");
         const config = normalizeRoomConfig(G, data.config);
-        const prev = await store.getUserRoom(openid);
-        if (prev) await leaveInternal(prev, openid).catch(() => void 0);
+        const prevP = store.getUserRoom(openid).catch(() => null);
         const nickname = sanitizeText(profile.nickname, 12) || "\u73A9\u5BB6";
-        const avatar = normalizeAvatar(profile.avatar, "");
+        const avatar = initialAvatarFor(gameId, profile, []);
         for (let attempt = 0; attempt < 25; attempt++) {
           const code = genCode();
           if (!code || !/^\d{6}$/.test(code)) continue;
@@ -8171,6 +8213,8 @@ function createRoomEngine(deps) {
           const ok = await store.createRoom(doc);
           if (!ok) continue;
           await store.setUserRoom(openid, code);
+          const prev = await prevP;
+          if (prev && prev !== code) await leaveInternal(prev, openid).catch(() => void 0);
           const view = clone(doc);
           return { ok: true, room: buildPublicRoom(view, openid, t) };
         }
@@ -8180,7 +8224,6 @@ function createRoomEngine(deps) {
         if (!code0) return deny("BAD_CODE");
         const prev = await store.getUserRoom(openid);
         const nickname = sanitizeText(profile.nickname, 12) || "\u73A9\u5BB6";
-        const avatar = normalizeAvatar(profile.avatar, "");
         const { response } = await mutate(code0, (doc, t) => {
           const existing = doc.members.find((m) => !m.isBot && m.openid === openid);
           if (existing) {
@@ -8189,6 +8232,7 @@ function createRoomEngine(deps) {
               existing.left = false;
               dirty = true;
             }
+            if (applyProfileToSelf(doc, existing, profile)) dirty = true;
             existing.lastSeenAt = t;
             if (doc.status === "playing" && tick(doc, t)) dirty = true;
             if (doc.status === "playing" && dirty) dirty = true;
@@ -8201,6 +8245,7 @@ function createRoomEngine(deps) {
           const maxPlayers = G.meta && G.meta.maxPlayers || 4;
           if (doc.members.length >= maxPlayers) return { save: false, response: deny("ROOM_FULL") };
           const seat = doc.members.length;
+          const avatar = initialAvatarFor(doc.gameId, profile, doc.members);
           doc.members.push({
             seat,
             pid: `p${seat + 1}`,
@@ -8226,6 +8271,26 @@ function createRoomEngine(deps) {
       case "leaveRoom": {
         if (!code0) return deny("BAD_CODE");
         return leaveInternal(code0, openid);
+      }
+      /** 波多黎各：在房间里选一位角色来扮演（头像换成该角色立绘；别人已扮演的角色不能重复选） */
+      case "chooseAvatar": {
+        if (!code0) return deny("BAD_CODE");
+        const { response } = await mutate(code0, (doc, t) => {
+          const m = doc.members.find((x) => !x.isBot && x.openid === openid);
+          if (!m) return { save: false, response: deny("NOT_IN_ROOM") };
+          if (doc.status === "ended") return { save: false, response: deny("ROOM_ENDED") };
+          const choices = ROOM_CHOICE_AVATAR_GAMES[doc.gameId];
+          if (!choices) return { save: false, response: deny("BAD_AVATAR") };
+          const avatar = String(data.avatar || "");
+          if (choices.indexOf(avatar) < 0) return { save: false, response: deny("BAD_AVATAR") };
+          const taken = doc.members.some((x) => !x.isBot && x.seat !== m.seat && x.avatar === avatar);
+          if (taken) return { save: false, response: deny("AVATAR_TAKEN") };
+          m.lastSeenAt = t;
+          if (m.avatar === avatar) return { save: false, response: { ok: true, room: buildPublicRoom(doc, openid, t) } };
+          m.avatar = avatar;
+          return { save: true, response: { ok: true, room: buildPublicRoom(doc, openid, t) } };
+        });
+        return response;
       }
       case "readyRoom": {
         if (!code0) return deny("BAD_CODE");
@@ -8390,12 +8455,12 @@ function createRoomEngine(deps) {
       }
       case "sync": {
         if (!code0) return deny("BAD_CODE");
-        return doSync(code0, openid, data);
+        return doSync(code0, openid, data, profile);
       }
       case "myRoom": {
         const code = await store.getUserRoom(openid);
         if (!code) return { ok: true, room: null };
-        const r = await doSync(code, openid);
+        const r = await doSync(code, openid, void 0, profile);
         if (r && r.ok) return { ok: true, room: r.room };
         await store.setUserRoom(openid, null);
         return { ok: true, room: null };
@@ -8494,7 +8559,8 @@ function createMemoryStore(initial) {
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
-  OFFLINE_GRACE_MS,
+  ISLAND_ROLE_AVATARS,
+  OFFLINE_GRACE_FALLBACK_MS,
   PRESENCE_SAVE_MS,
   ROOM_GAME_PLUGINS,
   createMemoryStore,

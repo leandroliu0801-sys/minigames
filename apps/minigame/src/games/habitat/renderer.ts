@@ -1,5 +1,5 @@
 /**
- * S10 · habitat（喵喵林间 / 林语秘境，对应官方 Harmonies 规则）单机 + 联机对局渲染器（分包内，整屏自绘）
+ * S10 · habitat（喵喵林间 / 自然和弦，对应官方 Harmonies 规则）单机 + 联机对局渲染器（分包内，整屏自绘）
  *
  *   room        ：开局准备页（人数 2-4、花园地图 A/B 面、每回合时间、邀请、开始）
  *   online-room ：联机房间页（房号/席位/版图面与时间配置/开始或准备/离开确认）
@@ -52,10 +52,13 @@ import { HabitatTheme, defaultBotNamesFor, type RawLogPart } from './theme.ts';
 import { createHabitatSession, type HabitatSessionLike } from './session.ts';
 import { OnlineHabitatSession, ROOM_ERROR_KEYS, isEngineErrorCode } from './online.ts';
 import {
+  CL,
   DESIGN_H,
   DESIGN_W,
   FONT,
+  FONT_CLASSIC,
   accentDark,
+  setBodyFont,
   accentSoft,
   body,
   circle,
@@ -1047,12 +1050,197 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
    * 通用绘制
    * ====================================================================== */
 
+  /** 经典主题（自然和弦）· 羊皮纸渐变底（#fcf6e6 → #f7edd6） */
+  function classicPaperFill(c: any, x: number, y: number, w: number, h: number, topR: number, botR: number, c0 = '#fcf6e6', c1 = '#f7edd6'): void {
+    c.save();
+    rrPathOn(c, x, y, w, h, topR, botR);
+    c.clip();
+    const g = c.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, c0);
+    g.addColorStop(1, c1);
+    c.fillStyle = g;
+    c.fillRect(x, y, w, h);
+    c.restore();
+  }
+
+  /** 经典主题 · 羊皮纸卡/面板：墨线外框 + 内双线（#fbf3df / rgba(176,106,51,.42)）+ 轻微下唇阴影 */
+  function classicCard(c: any, x: number, y: number, w: number, h: number, r: number, opts?: { fill0?: string; fill1?: string; border?: string; inner?: string; shadow?: boolean; lw?: number }): void {
+    const bd = opts?.border || CL.ink;
+    if (opts?.shadow) {
+      c.save();
+      c.shadowColor = 'rgba(60,40,20,.24)';
+      c.shadowBlur = 8;
+      c.shadowOffsetY = 3;
+      fillRRon(c, x, y, w, h, r, opts?.fill0 || CL.paper);
+      c.restore();
+    }
+    if (opts?.fill0 || opts?.fill1) classicPaperFill(c, x, y, w, h, r, r, opts?.fill0 || '#fcf5e4', opts?.fill1 || '#f2e4c6');
+    else fillRRon(c, x, y, w, h, r, CL.paper);
+    strokeRRon(c, x + 0.5, y + 0.5, w - 1, h - 1, Math.max(0, r - 0.5), bd, opts?.lw || 1.2);
+    const inset = 1.9;
+    if (w > inset * 2 + 2 && h > inset * 2 + 2) {
+      strokeRRon(c, x + inset, y + inset, w - inset * 2, h - inset * 2, Math.max(0, r - inset), opts?.inner || 'rgba(176,106,51,.42)', 0.9);
+    }
+    // 底部硬边（0 1.5px 0 rgba(60,40,20,.22)）
+    c.save();
+    c.beginPath();
+    c.moveTo(x + Math.min(r, 4), y + h + 1.2);
+    c.lineTo(x + w - Math.min(r, 4), y + h + 1.2);
+    c.strokeStyle = 'rgba(60,40,20,.2)';
+    c.lineWidth = 1.4;
+    c.stroke();
+    c.restore();
+  }
+
+  /** 经典主题 · 砖红纸封按钮（渐变 #bb4a37→#9e3626，墨边，内金线，下唇 3px #5c1e15） */
+  function classicRedBtn(c: any, x: number, y: number, w: number, h: number, r: number, enabled = true): void {
+    if (!enabled) {
+      fillRRon(c, x, y, w, h, r, CL.paperDeep);
+      strokeRRon(c, x + 0.6, y + 0.6, w - 1.2, h - 1.2, Math.max(0, r - 0.6), '#b79a6c', 1.2);
+      return;
+    }
+    fillRRon(c, x, y + 3, w, h, r, CL.redEdge);
+    const g = c.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, CL.redTop);
+    g.addColorStop(1, CL.redBot);
+    fillRRon(c, x, y, w, h, r, g);
+    strokeRRon(c, x + 0.6, y + 0.6, w - 1.2, h - 1.2, Math.max(0, r - 0.6), CL.redEdge, 1.2);
+    if (w > 6 && h > 6) strokeRRon(c, x + 2.2, y + 2.2, w - 4.4, h - 4.4, Math.max(0, r - 2.2), 'rgba(233,192,143,.9)', 0.9);
+  }
+
+  /** 经典主题 · 羊皮纸幽灵按钮（墨边 + 内金线 + 下唇） */
+  function classicGhostBtn(c: any, x: number, y: number, w: number, h: number, r: number, enabled = true): void {
+    if (!enabled) {
+      fillRRon(c, x, y, w, h, r, CL.paperDeep);
+      strokeRRon(c, x + 0.6, y + 0.6, w - 1.2, h - 1.2, Math.max(0, r - 0.6), '#b79a6c', 1.2);
+      return;
+    }
+    fillRRon(c, x, y + 1.6, w, h, r, 'rgba(60,40,20,.22)');
+    classicPaperFill(c, x, y, w, h, r, r, '#fcf6e6', '#f7edd6');
+    strokeRRon(c, x + 0.5, y + 0.5, w - 1, h - 1, Math.max(0, r - 0.5), CL.ink, 1.2);
+    if (w > 6 && h > 6) strokeRRon(c, x + 2.1, y + 2.1, w - 4.2, h - 4.2, Math.max(0, r - 2.1), 'rgba(251,243,223,.95)', 0.9);
+  }
+
+  /** 经典主题 · 绿色/可收录小方签（#3f7d4f，圆角 3，楷体） */
+  function classicTag(c: any, x: number, y: number, text: string, size: number, bg: string, color: string, r = 3, border?: string): number {
+    body(c, size, 900, kaitiFont());
+    const tw = c.measureText(text).width;
+    const w = tw + 9;
+    fillRRon(c, x, y, w, size + 5, r, bg);
+    if (border) strokeRRon(c, x + 0.5, y + 0.5, w - 1, size + 4, Math.max(0, r - 0.5), border, 1);
+    c.fillStyle = color;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(text, x + w / 2, y + (size + 5) / 2 + 0.4);
+    return w;
+  }
+
+  function kaitiFont(): string {
+    return FONT_CLASSIC;
+  }
+
+  /** 经典主题 · 纸面斜排线（铜版画图版纹理，近似 repeating-linear-gradient） */
+  function classicHatch(c: any, x: number, y: number, w: number, h: number, gap = 4, alpha = 0.07): void {
+    c.save();
+    c.beginPath();
+    c.rect(x, y, w, h);
+    c.clip();
+    c.strokeStyle = `rgba(51,38,26,${alpha})`;
+    c.lineWidth = 1;
+    c.beginPath();
+    for (let i = -h; i < w + h; i += gap) {
+      c.moveTo(x + i, y + h);
+      c.lineTo(x + i + h, y);
+    }
+    c.stroke();
+    c.restore();
+  }
+
+  /** 经典主题 · 圆角矩形内的斜排线（图版占位） */
+  function drawHatchRect(c: any, x: number, y: number, w: number, h: number, r: number): void {
+    c.save();
+    rrPathOn(c, x, y, w, h, r);
+    c.clip();
+    classicHatch(c, x, y, w, h, 4, 0.09);
+    c.restore();
+  }
+
+  /** 经典主题 · 朱红火漆圆印（分数 + 单位） */
+  function classicSeal(c: any, cx: number, cy: number, r: number, num: string, unit: string): void {
+    circle(c, cx, cy, r, CL.red, CL.gold, 1.5);
+    circle(c, cx, cy, r - 2.4, undefined, CL.redDeep, 2);
+    body(c, Math.max(8, r * 0.72), 900, kaitiFont());
+    c.fillStyle = '#fff2d8';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(num, cx, cy - (unit ? r * 0.14 : 0));
+    if (unit) {
+      body(c, Math.max(5.6, r * 0.36), 700, kaitiFont());
+      c.fillText(unit, cx, cy + r * 0.5);
+    }
+  }
+
+  /** 经典主题 · 朱红爪印点（已填=实心爪印，未填=空心细圈） */
+  function classicPawsRow(c: any, x: number, y: number, total: number, filled: number, size: number): void {
+    for (let i = 0; i < total; i++) {
+      const cx = x + i * (size + 2.4) + size / 2;
+      const cy = y + size / 2;
+      if (i < filled) {
+        drawIconOn(c, 'paw', cx, cy, size * 1.02, CL.red, true);
+      } else {
+        circle(c, cx, cy, size * 0.34, undefined, 'rgba(143,122,94,.55)', 1);
+      }
+    }
+  }
+
+  /** 圆角裁切 + cover 绘制图片（可指定垂直对齐 0..1） */
+  function drawRoundCover(c: any, img: any, x: number, y: number, w: number, h: number, r: number, alignY = 0.5): void {
+    if (!img) return;
+    c.save();
+    rrPathOn(c, x, y, w, h, r);
+    c.clip();
+    const iw = img.width || 1;
+    const ih = img.height || 1;
+    const sc = Math.max(w / iw, h / ih);
+    const dw = iw * sc;
+    const dh = ih * sc;
+    c.drawImage(img, x + (w - dw) / 2, y + (h - dh) * alignY, dw, dh);
+    c.restore();
+  }
+
+  /** 经典主题 · 细线/虚线圆角矩形 */
+  function classicDashed(c: any, x: number, y: number, w: number, h: number, r: number, stroke: string, dash: number[] = [4, 3], lw = 1.1): void {
+    c.save();
+    c.setLineDash(dash);
+    strokeRRon(c, x + 0.6, y + 0.6, w - 1.2, h - 1.2, Math.max(0, r - 0.6), stroke, lw);
+    c.restore();
+  }
+
   function drawScrim(c: any, k: Tok, vx: number, vy: number, vw: number, vh: number): void {
-    c.fillStyle = rgba(k.TEXT, 0.45);
+    if (k.CLASSIC) {
+      c.fillStyle = 'rgba(8,18,20,.55)';
+    } else {
+      c.fillStyle = rgba(k.TEXT, 0.45);
+    }
     c.fillRect(vx, vy, vw, vh);
   }
 
   function drawPanel(c: any, k: Tok, x: number, y: number, w: number, h: number, topR: number, botR: number): void {
+    if (k.CLASSIC) {
+      const r = Math.min(topR, 12);
+      const rb = Math.min(botR, 12);
+      c.save();
+      c.shadowColor = 'rgba(0,0,0,.35)';
+      c.shadowBlur = 18;
+      c.shadowOffsetX = 0;
+      c.shadowOffsetY = -6;
+      fillRRon(c, x, y, w, h, r, CL.paper, rb);
+      c.restore();
+      classicPaperFill(c, x, y, w, h, r, rb, '#fcf5e4', '#f3e6c9');
+      strokeRRon(c, x + 0.8, y + 0.8, w - 1.6, h - 1.6, Math.max(0, r - 0.8), CL.ink, 1.5, Math.max(0, rb - 0.8));
+      strokeRRon(c, x + 3, y + 3, w - 6, h - 6, Math.max(0, r - 3), 'rgba(176,106,51,.42)', 1.1, Math.max(0, rb - 3));
+      return;
+    }
     c.save();
     c.shadowColor = rgba(k.TEXT, 0.26);
     c.shadowBlur = 22;
@@ -1064,6 +1252,22 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
   }
 
   function drawBtn(c: any, k: Tok, x: number, y: number, w: number, h: number, label: string, variant: 'primary' | 'ghost' | 'soft', enabled: boolean, size = 12.5): void {
+    if (k.CLASSIC) {
+      const r = variant === 'primary' ? Math.min(10, h / 2) : Math.min(8, h / 2);
+      body(c, size, 900, kaitiFont());
+      const txt = ellipsize(c, label, w - 16);
+      if (variant === 'primary') {
+        classicRedBtn(c, x, y, w, h, r, enabled);
+        c.fillStyle = enabled ? k.ON : k.MUTED;
+      } else {
+        classicGhostBtn(c, x, y, w, h, r, enabled);
+        c.fillStyle = enabled ? CL.text : k.MUTED;
+      }
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(txt, x + w / 2, y + h / 2 + 0.4);
+      return;
+    }
     const r = h / 2;
     body(c, size, 900);
     const txt = ellipsize(c, label, w - 16);
@@ -1120,6 +1324,23 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
 
   /** 带副标题的主按钮（行动条正中）；与 drawBtn('primary') 同风格 */
   function drawMainBtn(c: any, k: Tok, x: number, y: number, w: number, h: number, label: string, sub: string, enabled: boolean, size = 15): void {
+    if (k.CLASSIC) {
+      const r = Math.min(10, h / 2);
+      classicRedBtn(c, x, y, w, h, r, enabled);
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillStyle = enabled ? k.ON : k.MUTED;
+      if (sub) {
+        body(c, size, 900, kaitiFont());
+        c.fillText(ellipsize(c, label, w - 20), x + w / 2, y + h / 2 - 7.2);
+        body(c, Math.max(8.2, size * 0.58), 700, kaitiFont());
+        c.fillText(ellipsize(c, sub, w - 24), x + w / 2, y + h / 2 + 8.6);
+      } else {
+        body(c, size, 900, kaitiFont());
+        c.fillText(ellipsize(c, label, w - 20), x + w / 2, y + h / 2 + 0.4);
+      }
+      return;
+    }
     const r = h / 2;
     if (enabled) {
       c.save();
@@ -1161,6 +1382,13 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
   }
 
   function drawCheckBtn(c: any, k: Tok, cx: number, cy: number, r: number, icon: string): void {
+    if (k.CLASSIC) {
+      circle(c, cx, cy + 1.4, r, 'rgba(60,40,20,.22)');
+      circle(c, cx, cy, r, CL.paper, CL.ink, 1.3);
+      circle(c, cx, cy, r - 2.2, undefined, 'rgba(176,106,51,.4)', 1);
+      drawIconOn(c, icon, cx, cy, r * 1.08, CL.text);
+      return;
+    }
     circle(c, cx, cy, r, rgba(k.ALT, 0.96), mixHex(k.MUTED, 18, k.S), 1.5);
     drawIconOn(c, icon, cx, cy, r * 1.05, k.TEXT);
   }
@@ -1189,6 +1417,14 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
   function drawBackCircle(c: any, k: Tok, y: number, api: GameSlotApi, id: string, fn: () => void): void {
     const cx = 27;
     const cy = y + 22;
+    if (k.CLASSIC) {
+      circle(c, cx, cy + 1.6, 15, 'rgba(60,40,20,.25)');
+      circle(c, cx, cy, 15, CL.paper, CL.ink, 1.3);
+      circle(c, cx, cy, 12.6, undefined, 'rgba(251,243,223,.95)', 1);
+      drawIconOn(c, 'chevronLeft', cx, cy, 17, CL.text);
+      hit(api, id, 6, y + 2, 44, 40, fn);
+      return;
+    }
     circle(c, cx, cy + 2, 17, rgba(k.MUTED, 0.16));
     circle(c, cx, cy, 17, k.S, mixHex(k.MUTED, 26, k.S), 2);
     drawIconOn(c, 'chevronLeft', cx, cy, 18, k.TEXT);
@@ -1196,6 +1432,44 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
   }
 
   function drawAvatarDisc(c: any, k: Tok, cx: number, cy: number, r: number, imgPath: string, name: string, soft: string, main: string): void {
+    if (k.CLASSIC) {
+      // 经典主题：羊皮纸圆底 + 铜版画动物头像（无头像的用户/机器人按名字取一张图版）
+      let img = imgPath ? images[imgPath] : null;
+      if (!img && gtheme.hasPlates) {
+        const keys = ['cat', 'bear', 'rabbit', 'fox', 'deer', 'squirrel', 'otter', 'dove'];
+        let h = 0;
+        const nm = String(name || '');
+        for (let i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) >>> 0;
+        img = images[gtheme.animalPlate(keys[h % keys.length])] || null;
+      }
+      c.save();
+      c.beginPath();
+      c.arc(cx, cy, r, 0, Math.PI * 2);
+      c.fillStyle = '#efe0c2';
+      c.fill();
+      c.clip();
+      if (img) {
+        const iw = img.width || 1;
+        const ih = img.height || 1;
+        const sc = Math.max((r * 2.36) / iw, (r * 2.36) / ih);
+        const dw = iw * sc;
+        const dh = ih * sc;
+        try {
+          c.drawImage(img, cx - dw / 2, cy - dh * 0.46, dw, dh);
+        } catch (e) {
+          drawContain(c, img, cx - r, cy - r, r * 2, r * 2);
+        }
+      } else {
+        body(c, Math.max(10, r * 0.86), 900, kaitiFont());
+        c.fillStyle = CL.red;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(Array.from(name || '?')[0] || '?', cx, cy + 0.5);
+      }
+      c.restore();
+      circle(c, cx, cy, r, undefined, CL.ink, Math.max(1.1, r * 0.09));
+      return;
+    }
     const img = imgPath ? images[imgPath] : null;
     c.save();
     c.beginPath();
@@ -1215,6 +1489,18 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
   }
 
   function drawTagChip(c: any, k: Tok, x: number, yc: number, text: string, primary: boolean, size = 9.4): number {
+    if (k.CLASSIC) {
+      body(c, size, 900, kaitiFont());
+      const tw = Math.min(76, c.measureText(text).width);
+      const w0 = tw + 10;
+      fillRRon(c, x, yc - 8.5, w0, 17, 3, primary ? CL.red : CL.paper);
+      strokeRRon(c, x + 0.5, yc - 8, w0 - 1, 16, 2.6, primary ? CL.gold : '#c6a677', 1);
+      c.fillStyle = primary ? k.ON : CL.inkDark;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(ellipsize(c, text, 72), x + w0 / 2, yc + 0.3);
+      return w0;
+    }
     body(c, size, 800);
     const tw = Math.min(76, c.measureText(text).width);
     const w0 = tw + 12;
@@ -1235,6 +1521,20 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
       const x0 = x + i * (cw + gap);
       out.push({ x: x0, w: cw });
       const on = i === selectedIdx;
+      if (k.CLASSIC) {
+        if (on) {
+          classicRedBtn(c, x0, y, cw, h, 6, enabled);
+          c.fillStyle = enabled ? k.ON : CL.muted;
+        } else {
+          classicGhostBtn(c, x0, y, cw, h, 6, enabled);
+          c.fillStyle = enabled ? CL.text : CL.muted;
+        }
+        body(c, 11, 900, kaitiFont());
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(ellipsize(c, labels[i], cw - 6), x0 + cw / 2, y + h / 2 + 0.4);
+        continue;
+      }
       if (on) {
         if (enabled) hardRR(c, x0, y, cw, h, 11, 2, mixHex(k.PRIMARY, 62, '#000000'));
         fillRRon(c, x0, y, cw, h, 11, k.PRIMARY);
@@ -1725,6 +2025,60 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
     const def = CARD_BY_ID[cardId];
     if (!def) return;
     const env = drawEnv(k);
+    if (k.CLASSIC) {
+      classicCard(c, x, y, w, h, 6, { fill0: canTake ? '#fbf6e3' : '#fcf5e4', fill1: '#f2e4c6', border: canTake ? CL.green : CL.ink, shadow: true });
+      if (canTake) {
+        c.save();
+        strokeRRon(c, x - 0.3, y - 0.3, w + 0.6, h + 0.6, 6.4, CL.green, 1.6);
+        c.restore();
+      }
+      // 左上：可收录 绿方签
+      if (canTake) {
+        body(c, 7.4, 900, kaitiFont());
+        const bt = th.t('market.canTake');
+        const tw = Math.min(w - 36, c.measureText(bt).width);
+        const bw = tw + 8;
+        fillRRon(c, x + 4, y + 4, bw, 12.5, 2.5, CL.green);
+        c.fillStyle = '#ffffff';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(ellipsize(c, bt, w - 36), x + 4 + bw / 2, y + 10.6);
+      }
+      // 右上：分值签（羊皮纸底 + 朱红字 + 单位）
+      const pts = String(def.points[0]);
+      const unit = th.scoreUnit;
+      body(c, 8.2, 900, kaitiFont());
+      const pw = c.measureText(pts).width + (unit ? c.measureText(unit).width * 0.72 + 3 : 0) + 9;
+      const px0 = x + w - 4 - pw;
+      fillRRon(c, px0, y + 4, pw, 13, 3, 'rgba(251,243,223,.96)');
+      strokeRRon(c, px0 + 0.5, y + 4.5, pw - 1, 12, 2.6, '#c6a677', 1);
+      c.fillStyle = CL.red;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(pts, px0 + 4, y + 11);
+      if (unit) {
+        body(c, 6.4, 800, kaitiFont());
+        c.fillText(unit, px0 + 5 + c.measureText(pts).width * 1.16 + 1, y + 11.4);
+      }
+      // 图版插图（圆角 4，cover 对齐 50% 36%）
+      const artX = x + 4;
+      const artY = y + 20;
+      const artW = w - 8;
+      const artH = 44;
+      const art = images[th.cardArt(def)];
+      if (art) drawRoundCover(c, art, artX, artY, artW, artH, 4, 0.36);
+      else {
+        fillRRon(c, artX, artY, artW, artH, 4, '#f6ecd4');
+        drawHatchRect(c, artX, artY, artW, artH, 4);
+      }
+      // 小号栖息地图案（铜版画六边形）
+      drawPattern(c, env, patternCellsOf(def), x + 6, y + 66, w - 12, Math.max(20, h - 66 - 13), { showPaw: true });
+      // 朱红爪印点
+      const pawSize = 8;
+      const rowW = def.cubes * (pawSize + 2.4) - 2.4;
+      classicPawsRow(c, x + (w - rowW) / 2, y + h - 11.5, def.cubes, def.cubes, pawSize);
+      return;
+    }
     const r = 11;
     c.save();
     if (canTake) {
@@ -1780,6 +2134,45 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
     const th = gtheme;
     const def = CARD_BY_ID[cardId];
     if (!def) return;
+    if (k.CLASSIC) {
+      classicCard(c, x, y, w, h, 4, { fill0: '#fcf5e4', fill1: '#f2e4c6', border: canPlace ? CL.green : CL.ink, shadow: true });
+      if (canPlace) {
+        c.save();
+        strokeRRon(c, x - 0.3, y - 0.3, w + 0.6, h + 0.6, 4.3, CL.green, 1.5);
+        c.restore();
+      }
+      const art = images[th.cardArt(def)];
+      if (art) drawRoundCover(c, art, x + 3, y + 3, w - 6, 37, 3, 0.36);
+      // 底部：剩余爪印 / 已完成见闻
+      if (cubesLeft <= 0) {
+        body(c, 8.2, 900, kaitiFont());
+        const dt = `${def.points[0]} ${th.scoreUnit}`;
+        const dw = c.measureText(dt).width + 10;
+        fillRRon(c, x + (w - dw) / 2, y + h - 15, dw, 12, 2.5, CL.red);
+        c.fillStyle = k.ON;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(dt, x + w / 2, y + h - 8.6);
+      } else {
+        const pawSize = 7.6;
+        const rowW = def.cubes * (pawSize + 2.2) - 2.2;
+        classicPawsRow(c, x + (w - rowW) / 2, y + h - 14.5, def.cubes, Math.max(0, cubesLeft), pawSize);
+      }
+      if (canPlace) {
+        // 右上绿角签（可放）
+        c.save();
+        c.beginPath();
+        c.moveTo(x + w - 17, y + 0.5);
+        c.lineTo(x + w - 0.5, y + 0.5);
+        c.lineTo(x + w - 0.5, y + 17);
+        c.closePath();
+        c.fillStyle = CL.green;
+        c.fill();
+        c.restore();
+        drawIconOn(c, 'paw', x + w - 7.5, y + 7.5, 8.5, '#ffffff', true);
+      }
+      return;
+    }
     const r = 11;
     c.save();
     if (canPlace) {
@@ -1891,24 +2284,48 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
     const rect = opts.rect;
     const side = opts.side;
     const isBoard = opts.interactive || true;
-    // 底板：按当前地图面铺主题专属背景（奶油河 / 布丁岛 / 河流 / 岛屿），cover 裁切 + 圆角裁切；缺图回退纯色
-    c.save();
-    rrPathOn(c, rect.x, rect.y, rect.w, rect.h, 20);
-    c.clip();
-    const bgImg = images[th.boardBgPath(side)];
-    const bgW = bgImg && bgImg.width ? bgImg.width : 0;
-    const bgH = bgImg && bgImg.height ? bgImg.height : 0;
-    if (bgW > 0 && bgH > 0) {
-      const bgScale = Math.max(rect.w / bgW, rect.h / bgH);
-      const bgDw = bgW * bgScale;
-      const bgDh = bgH * bgScale;
-      c.drawImage(bgImg, rect.x + (rect.w - bgDw) / 2, rect.y + (rect.h - bgDh) / 2, bgDw, bgDh);
-    } else {
-      c.fillStyle = k.CLASSIC ? '#F8EFDB' : '#FFF9F2';
+    if (k.CLASSIC) {
+      // 经典主题：羊皮纸径向渐变 + 墨线圆角 + 内双线 + 内晕影 + 底部硬边
+      c.save();
+      rrPathOn(c, rect.x, rect.y, rect.w, rect.h, 7);
+      c.clip();
+      const pg = c.createRadialGradient(rect.x + rect.w * 0.3, rect.y + rect.h * 0.2, 4, rect.x + rect.w * 0.3, rect.y + rect.h * 0.2, Math.max(rect.w, rect.h) * 1.05);
+      pg.addColorStop(0, '#fbf3df');
+      pg.addColorStop(0.55, '#f3e7cd');
+      pg.addColorStop(1, '#e9d8b4');
+      c.fillStyle = pg;
       c.fillRect(rect.x, rect.y, rect.w, rect.h);
+      const halfD = Math.max(rect.w, rect.h) * 0.5;
+      const vg = c.createRadialGradient(rect.x + rect.w / 2, rect.y + rect.h / 2, Math.min(rect.w, rect.h) * 0.34, rect.x + rect.w / 2, rect.y + rect.h / 2, halfD * 1.02);
+      vg.addColorStop(0, 'rgba(110,76,34,0)');
+      vg.addColorStop(1, 'rgba(110,76,34,.28)');
+      c.fillStyle = vg;
+      c.fillRect(rect.x, rect.y, rect.w, rect.h);
+      c.restore();
+      strokeRRon(c, rect.x + 0.5, rect.y + 2.2, rect.w - 1, rect.h - 1, 6.5, 'rgba(60,40,20,.22)', 1.4);
+      strokeRRon(c, rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1, 6.5, CL.ink, 1.1);
+      strokeRRon(c, rect.x + 2.6, rect.y + 2.6, rect.w - 5.2, rect.h - 5.2, 4.4, CL.paper, 1.7);
+      strokeRRon(c, rect.x + 4.3, rect.y + 4.3, rect.w - 8.6, rect.h - 8.6, 2.8, 'rgba(176,106,51,.5)', 1.4);
+    } else {
+      // 底板：按当前地图面铺主题专属背景（奶油河 / 布丁岛），cover 裁切 + 圆角裁切；缺图回退纯色
+      c.save();
+      rrPathOn(c, rect.x, rect.y, rect.w, rect.h, 20);
+      c.clip();
+      const bgImg = images[th.boardBgPath(side)];
+      const bgW = bgImg && bgImg.width ? bgImg.width : 0;
+      const bgH = bgImg && bgImg.height ? bgImg.height : 0;
+      if (bgW > 0 && bgH > 0) {
+        const bgScale = Math.max(rect.w / bgW, rect.h / bgH);
+        const bgDw = bgW * bgScale;
+        const bgDh = bgH * bgScale;
+        c.drawImage(bgImg, rect.x + (rect.w - bgDw) / 2, rect.y + (rect.h - bgDh) / 2, bgDw, bgDh);
+      } else {
+        c.fillStyle = '#FFF9F2';
+        c.fillRect(rect.x, rect.y, rect.w, rect.h);
+      }
+      c.restore();
+      strokeRRon(c, rect.x + 0.8, rect.y + 0.8, rect.w - 1.6, rect.h - 1.6, 19.2, mixHex(k.ACCENT, 30, k.S), 1.6);
     }
-    c.restore();
-    strokeRRon(c, rect.x + 0.8, rect.y + 0.8, rect.w - 1.6, rect.h - 1.6, 19.2, mixHex(k.ACCENT, 30, k.S), 1.6);
 
     const nodes = boardCellPos(side);
     const ids = BOARD_CELL_IDS[side].slice();
@@ -1960,7 +2377,27 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
       const stack: string[] = stackFromSummary(cs).concat(staged);
       const legalHere = opts.interactive && opts.canPlaceNow && !cs.cube && !!opts.selTerr && habitatCoreInternals.canStackOn(stack, opts.selTerr);
       if (isEmpty) {
-        if (legalHere) {
+        if (k.CLASSIC) {
+          if (legalHere) {
+            hexPath(c, cx, cy, rDraw * 0.95);
+            c.strokeStyle = 'rgba(63,125,79,.24)';
+            c.lineWidth = Math.max(3.4, rDraw * 0.2);
+            c.lineJoin = 'round';
+            c.stroke();
+            fillHex(c, cx, cy, rDraw * 0.9, 'rgba(63,125,79,.25)', CL.green, Math.max(1.9, rDraw * 0.08));
+            circle(c, cx, cy, Math.max(7, rDraw * 0.25), 'rgba(255,255,255,.9)');
+            drawIconOn(c, 'plus', cx, cy, Math.max(9, rDraw * 0.32), CL.green);
+          } else {
+            fillHex(c, cx, cy, rDraw * 0.9, 'rgba(251,243,223,.35)');
+            c.save();
+            c.setLineDash([Math.max(2.6, rDraw * 0.1), Math.max(2.4, rDraw * 0.09)]);
+            hexPath(c, cx, cy, rDraw * 0.9);
+            c.strokeStyle = 'rgba(143,122,94,.55)';
+            c.lineWidth = Math.max(1.1, rDraw * 0.05);
+            c.stroke();
+            c.restore();
+          }
+        } else if (legalHere) {
           fillHex(c, cx, cy, rDraw * 0.9, rgba(k.SUCCESS, 0.2 + 0.08 * pulse), k.SUCCESS, Math.max(1.4, rDraw * 0.055));
           // 加号
           body(c, Math.max(12, rDraw * 0.62), 900);
@@ -1969,7 +2406,7 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
           c.textBaseline = 'middle';
           c.fillText('+', cx, cy + 0.5);
         } else {
-          fillHex(c, cx, cy, rDraw * 0.9, k.CLASSIC ? rgba(k.MUTED, 0.07) : rgba(k.S, 0.72));
+          fillHex(c, cx, cy, rDraw * 0.9, rgba(k.S, 0.72));
           c.save();
           c.setLineDash([Math.max(3, rDraw * 0.12), Math.max(2.5, rDraw * 0.1)]);
           hexPath(c, cx, cy, rDraw * 0.9);
@@ -1997,33 +2434,64 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
           off += 1;
         }
         // 橙色虚线六边形 + 撤回徽章
+        const stageLine = k.CLASSIC ? '#e08a2e' : STAGED_ORANGE;
+        if (k.CLASSIC) {
+          hexPath(c, cx, cy, rDraw * 0.99);
+          c.strokeStyle = 'rgba(224,138,46,.24)';
+          c.lineWidth = Math.max(3.2, rDraw * 0.2);
+          c.lineJoin = 'round';
+          c.stroke();
+        }
         c.save();
         c.setLineDash([Math.max(4, rDraw * 0.14), Math.max(3, rDraw * 0.1)]);
         hexPath(c, cx, cy, rDraw * 0.98);
-        c.strokeStyle = STAGED_ORANGE;
-        c.lineWidth = Math.max(1.8, rDraw * 0.07);
+        c.strokeStyle = stageLine;
+        c.lineWidth = Math.max(1.8, rDraw * 0.08);
         c.stroke();
         c.restore();
         const bx = cx - rDraw * 0.72;
         const by = cy - rDraw * 0.72;
-        circle(c, bx, by, Math.max(7.5, rDraw * 0.27), STAGED_ORANGE, '#FFFFFF', 1.4);
-        drawIconOn(c, 'refresh', bx, by, Math.max(8, rDraw * 0.34), '#FFFFFF');
+        if (k.CLASSIC) {
+          const br0 = Math.max(7.5, rDraw * 0.28);
+          circle(c, bx, by, br0, CL.paper, CL.goldDeep, 1.5);
+          drawIconOn(c, 'refresh', bx, by, br0 * 1.1, '#9a3324');
+        } else {
+          circle(c, bx, by, Math.max(7.5, rDraw * 0.27), STAGED_ORANGE, '#FFFFFF', 1.4);
+          drawIconOn(c, 'refresh', bx, by, Math.max(8, rDraw * 0.34), '#FFFFFF');
+        }
       } else if (cs.top) {
         drawTerrainHex(c, env, cs.top, cx, cy, rDraw * 0.92);
       }
       // 高度角标
       if (layers > 1) {
-        const bw2 = Math.max(15, rDraw * 0.52);
-        const bh2 = Math.max(11, rDraw * 0.36);
-        const bx = cx + rDraw * 0.3;
-        const by = cy - rDraw * 1.04;
-        fillRRon(c, bx, by, bw2, bh2, bh2 / 2, k.S);
-        strokeRRon(c, bx + 0.6, by + 0.6, bw2 - 1.2, bh2 - 1.2, bh2 / 2 - 0.6, accentDark(k), 1.2);
-        body(c, Math.max(7.4, bh2 * 0.72), 900);
-        c.fillStyle = accentDark(k);
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.fillText(`×${layers}`, bx + bw2 / 2, by + bh2 / 2 + 0.3);
+        if (k.CLASSIC) {
+          const br = Math.max(6.8, rDraw * 0.27);
+          const bx = cx + rDraw * 0.56;
+          const by = cy - rDraw * 0.8;
+          circle(c, bx, by + 1, br, 'rgba(60,40,20,.2)');
+          const hg = c.createLinearGradient(0, by - br, 0, by + br);
+          hg.addColorStop(0, '#e8cf94');
+          hg.addColorStop(1, '#c9a55d');
+          circle(c, bx, by, br, hg, '#6b4c22', 1.1);
+          circle(c, bx, by, br - 1.8, undefined, '#f7ecd2', 1);
+          body(c, Math.max(7, br * 1.06), 800, kaitiFont());
+          c.fillStyle = CL.text;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(`×${layers}`, bx, by + 0.4);
+        } else {
+          const bw2 = Math.max(15, rDraw * 0.52);
+          const bh2 = Math.max(11, rDraw * 0.36);
+          const bx = cx + rDraw * 0.3;
+          const by = cy - rDraw * 1.04;
+          fillRRon(c, bx, by, bw2, bh2, bh2 / 2, k.S);
+          strokeRRon(c, bx + 0.6, by + 0.6, bw2 - 1.2, bh2 - 1.2, bh2 / 2 - 0.6, accentDark(k), 1.2);
+          body(c, Math.max(7.4, bh2 * 0.72), 900);
+          c.fillStyle = accentDark(k);
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(`×${layers}`, bx + bw2 / 2, by + bh2 / 2 + 0.3);
+        }
       }
       // 方块（已放动物）
       if (cs.cube) {
@@ -2032,10 +2500,22 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
       }
       // 非空格但可继续叠放 → 绿色描边提示
       if (legalHere && !staged.length) {
-        hexPath(c, cx, cy, rDraw * 0.95);
-        c.strokeStyle = k.SUCCESS;
-        c.lineWidth = Math.max(1.6, rDraw * 0.06);
-        c.stroke();
+        if (k.CLASSIC) {
+          hexPath(c, cx, cy, rDraw * 0.97);
+          c.strokeStyle = 'rgba(63,125,79,.24)';
+          c.lineWidth = Math.max(3.2, rDraw * 0.2);
+          c.lineJoin = 'round';
+          c.stroke();
+          hexPath(c, cx, cy, rDraw * 0.95);
+          c.strokeStyle = CL.green;
+          c.lineWidth = Math.max(1.8, rDraw * 0.08);
+          c.stroke();
+        } else {
+          hexPath(c, cx, cy, rDraw * 0.95);
+          c.strokeStyle = k.SUCCESS;
+          c.lineWidth = Math.max(1.6, rDraw * 0.06);
+          c.stroke();
+        }
       }
     }
     // 可居住爪印格高亮（手牌可放时）
@@ -2045,7 +2525,9 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
         if (!ctr) continue;
         hexPath(c, ctr.x, ctr.y, rDraw * 0.98);
         c.save();
-        c.strokeStyle = rgba(k.PRIMARY, 0.55 + 0.4 * pulse);
+        c.strokeStyle = k.CLASSIC
+          ? `rgba(169,60,44,${(0.55 + 0.4 * pulse).toFixed(3)})`
+          : rgba(k.PRIMARY, 0.55 + 0.4 * pulse);
         c.lineWidth = Math.max(2, rDraw * 0.075);
         c.stroke();
         c.restore();
@@ -2066,6 +2548,22 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
       { key: 'minus', cy: by - 60, label: '−' },
     ];
     for (const b of btns) {
+      if (k.CLASSIC) {
+        const dis = b.key === 'plus' ? zoom >= ZOOM_MAX : b.key === 'minus' ? zoom <= ZOOM_MIN : false;
+        circle(c, cx, b.cy + 1.4, r, 'rgba(60,40,20,.22)');
+        circle(c, cx, b.cy, r, CL.paper, CL.ink, 1.2);
+        circle(c, cx, b.cy, r - 2, undefined, 'rgba(176,106,51,.4)', 0.9);
+        if (b.key === 'reset') {
+          drawIconOn(c, 'refresh', cx, b.cy, 12, dis ? 'rgba(51,38,26,.4)' : CL.text);
+        } else {
+          body(c, 15, 800, kaitiFont());
+          c.fillStyle = dis ? 'rgba(51,38,26,.4)' : CL.text;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(b.key === 'plus' ? '＋' : '−', cx, b.cy + 0.4);
+        }
+        continue;
+      }
       circle(c, cx, b.cy + 1.5, r, rgba(k.MUTED, 0.16));
       circle(c, cx, b.cy, r, k.S, mixHex(k.MUTED, 22, k.S), 1.4);
       if (b.key === 'reset') {
@@ -2157,79 +2655,161 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
     const activeName = v.activePlayerId ? session.playerName(v.activePlayerId) : '';
 
     /* ---------- 顶栏 ---------- */
-    const barH = 30;
-    const barY = tb.y + 7;
-    drawAvatarDisc(c, k, 24, tb.y + 22, 14, selfAvatarId ? `images/avatars/${selfAvatarId}.png` : th.paperPath('avatar'), selfName, accentSoft(k), accentDark(k));
-    // 昵称胶囊
-    const nameX = 42;
-    const nameW = 88;
-    fillRRon(c, nameX, barY, nameW, barH, 15, rgba(k.S, 0.94));
-    strokeRRon(c, nameX + 0.7, barY + 0.7, nameW - 1.4, barH - 1.4, 14.3, mixHex(k.MUTED, 18, k.S), 1.2);
-    body(c, 11.2, 900);
-    c.fillStyle = k.TEXT;
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    c.fillText(ellipsize(c, selfName, nameW - 16), nameX + 9, barY + 11);
-    body(c, 8.2, 700);
-    c.fillStyle = k.MUTED;
-    c.fillText(ellipsize(c, th.t('top.round', { round: v.round }), nameW - 16), nameX + 9, barY + 22.4);
-    // 得分胶囊
-    const scX = nameX + nameW + 4;
-    const scW = 44;
-    fillRRon(c, scX, barY, scW, barH, 15, rgba(k.S, 0.94));
-    strokeRRon(c, scX + 0.7, barY + 0.7, scW - 1.4, barH - 1.4, 14.3, mixHex(k.ACCENT, 34, k.S), 1.2);
-    drawIconOn(c, 'star', scX + 11, barY + barH / 2, 10, goldColor());
-    body(c, 11, 900);
-    c.fillStyle = k.TEXT;
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    c.fillText(String(myScore), scX + 18, barY + barH / 2 + 0.4);
-    // 布袋余量胶囊
-    const bgX = scX + scW + 4;
-    const bgW = 44;
-    fillRRon(c, bgX, barY, bgW, barH, 15, rgba(k.S, 0.94));
-    strokeRRon(c, bgX + 0.7, barY + 0.7, bgW - 1.4, barH - 1.4, 14.3, mixHex(k.MUTED, 18, k.S), 1.2);
-    const pouchImg = images[th.paperPath('pouch')];
-    if (pouchImg) drawContain(c, pouchImg, bgX + 5, barY + 7, 10, 16);
-    else drawIconOn(c, 'layers', bgX + 10, barY + barH / 2, 10, accentDark(k));
-    body(c, 10.6, 900);
-    c.fillStyle = k.TEXT;
-    c.textAlign = 'left';
-    c.fillText(String(v.bagCount), bgX + 18, barY + barH / 2 + 0.4);
-    hit(api, 'sheet:bag', bgX, barY, bgW, barH, () => showToast(th.t('top.bagLeft', { n: v.bagCount })));
-    // 聊天圆钮 + 菜单圆钮
-    const chatCx = 243;
-    const menuCx = 268;
-    const btnCy = tb.y + 22;
-    const btnR = 13.5;
-    drawCheckBtn(c, k, chatCx, btnCy, btnR, 'chat');
-    hit(api, 'sheet:chat', chatCx - btnR, btnCy - btnR, btnR * 2, btnR * 2, () => openChatSheet());
-    if (chatUnread > 0) {
-      circle(c, chatCx + 9, btnCy - 9, 7.5, k.DANGER, k.S, 1.4);
-      body(c, 8, 900);
-      c.fillStyle = '#FFFFFF';
-      c.textAlign = 'center';
+    if (k.CLASSIC) {
+      // 经典主题：羊皮纸昵称胶囊（圆铜版画头像 + 昵称 + 领队·第 N 轮）+ 金渐变得分胶囊 + 采集袋胶囊 + 羊皮纸圆钮
+      const pillX = 14;
+      const pillY = tb.y + 4;
+      const pillW = 146;
+      const pillH = 36;
+      classicCard(c, pillX, pillY, pillW, pillH, 18, { fill0: '#fcf6e6', fill1: '#f7edd6', shadow: true });
+      drawAvatarDisc(c, k, pillX + 3 + 15, pillY + pillH / 2, 15, selfAvatarId ? `images/avatars/${selfAvatarId}.png` : th.paperPath('avatar'), selfName, accentSoft(k), accentDark(k));
+      const tx = pillX + 3 + 30 + 6;
+      body(c, 11.4, 800);
+      c.fillStyle = CL.text;
+      c.textAlign = 'left';
       c.textBaseline = 'middle';
-      c.fillText(String(chatUnread), chatCx + 9, btnCy - 8.6);
+      c.fillText(ellipsize(c, selfName, pillW - 42), tx, pillY + 13);
+      body(c, 8, 700);
+      c.fillStyle = CL.muted;
+      const subTxt = th.has('top.roleRound')
+        ? th.t('top.roleRound', { round: v.round })
+        : th.t('top.round', { round: v.round });
+      c.fillText(ellipsize(c, subTxt, pillW - 42), tx, pillY + 26);
+      // 金渐变得分胶囊
+      const scX = pillX + pillW + 6;
+      const scW = 46;
+      const scH = 28;
+      const scY = tb.y + 8;
+      fillRRon(c, scX, scY + 1.4, scW, scH, 14, 'rgba(50,32,12,.3)');
+      const sg = c.createLinearGradient(0, scY, 0, scY + scH);
+      sg.addColorStop(0, '#e8cf94');
+      sg.addColorStop(1, '#d3b169');
+      fillRRon(c, scX, scY, scW, scH, 14, sg);
+      strokeRRon(c, scX + 0.5, scY + 0.5, scW - 1, scH - 1, 13.5, '#7a5a2a', 1.1);
+      strokeRRon(c, scX + 2, scY + 2, scW - 4, scH - 4, 12, '#f7ecd2', 1.2);
+      drawIconOn(c, 'star', scX + 14, scY + scH / 2, 12, '#6b4a2a');
+      body(c, 12, 800);
+      c.fillStyle = '#3a2a16';
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(String(myScore), scX + 22, scY + scH / 2 + 0.4);
+      // 采集袋胶囊
+      const bgX = scX + scW + 6;
+      const bgW = 74;
+      const bgH = 26;
+      const bgY = tb.y + 9;
+      fillRRon(c, bgX, bgY, bgW, bgH, 13, 'rgba(236,220,185,.78)');
+      strokeRRon(c, bgX + 0.5, bgY + 0.5, bgW - 1, bgH - 1, 12.5, '#8a6436', 1.1);
+      // 小手绘采集袋
+      c.save();
+      c.strokeStyle = CL.inkDark;
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.arc(bgX + 13, bgY + 11, 3.2, Math.PI, 0);
+      c.stroke();
+      fillRRon(c, bgX + 7, bgY + 10, 12, 10, 2, 'rgba(251,243,223,.9)');
+      strokeRRon(c, bgX + 7.4, bgY + 10.4, 11.2, 9.2, 1.8, CL.inkDark, 1);
+      c.restore();
+      body(c, 8.6, 700);
+      c.fillStyle = CL.text;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      const bagTxt = th.t('top.bagLeft', { n: v.bagCount });
+      c.fillText(ellipsize(c, bagTxt, bgW - 23), bgX + 22, bgY + bgH / 2 + 0.4);
+      hit(api, 'sheet:bag', bgX, bgY, bgW, bgH, () => showToast(th.t('top.bagLeft', { n: v.bagCount })));
+      // 聊天圆钮 + 菜单圆钮
+      const chatCx = 328;
+      const menuCx = 361;
+      const btnCy = tb.y + 22;
+      const btnR = 14;
+      drawCheckBtn(c, k, chatCx, btnCy, btnR, 'chat');
+      hit(api, 'sheet:chat', chatCx - btnR, btnCy - btnR, btnR * 2, btnR * 2, () => openChatSheet());
+      if (chatUnread > 0) {
+        const btxt = String(chatUnread);
+        body(c, 8, 800);
+        const bw0 = Math.max(15, c.measureText(btxt).width + 7);
+        fillRRon(c, chatCx + 7, btnCy - 12, bw0, 15, 3, CL.red);
+        strokeRRon(c, chatCx + 7.4, btnCy - 11.6, bw0 - 0.8, 14.2, 2.6, CL.gold, 1);
+        c.fillStyle = '#fff2d8';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(btxt, chatCx + 7 + bw0 / 2, btnCy - 4.2);
+      }
+      drawCheckBtn(c, k, menuCx, btnCy, btnR, 'menu');
+      hit(api, 'sheet:menu', menuCx - btnR, btnCy - btnR, btnR * 2, btnR * 2, () => {
+        overlay = { kind: 'menu' };
+        host.requestRender();
+      });
+    } else {
+      const barH = 30;
+      const barY = tb.y + 7;
+      drawAvatarDisc(c, k, 24, tb.y + 22, 14, selfAvatarId ? `images/avatars/${selfAvatarId}.png` : th.paperPath('avatar'), selfName, accentSoft(k), accentDark(k));
+      // 昵称胶囊
+      const nameX = 42;
+      const nameW = 88;
+      fillRRon(c, nameX, barY, nameW, barH, 15, rgba(k.S, 0.94));
+      strokeRRon(c, nameX + 0.7, barY + 0.7, nameW - 1.4, barH - 1.4, 14.3, mixHex(k.MUTED, 18, k.S), 1.2);
+      body(c, 11.2, 900);
+      c.fillStyle = k.TEXT;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(ellipsize(c, selfName, nameW - 16), nameX + 9, barY + 11);
+      body(c, 8.2, 700);
+      c.fillStyle = k.MUTED;
+      c.fillText(ellipsize(c, th.t('top.round', { round: v.round }), nameW - 16), nameX + 9, barY + 22.4);
+      // 得分胶囊
+      const scX = nameX + nameW + 4;
+      const scW = 44;
+      fillRRon(c, scX, barY, scW, barH, 15, rgba(k.S, 0.94));
+      strokeRRon(c, scX + 0.7, barY + 0.7, scW - 1.4, barH - 1.4, 14.3, mixHex(k.ACCENT, 34, k.S), 1.2);
+      drawIconOn(c, 'star', scX + 11, barY + barH / 2, 10, goldColor());
+      body(c, 11, 900);
+      c.fillStyle = k.TEXT;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(String(myScore), scX + 18, barY + barH / 2 + 0.4);
+      // 布袋余量胶囊
+      const bgX = scX + scW + 4;
+      const bgW = 44;
+      fillRRon(c, bgX, barY, bgW, barH, 15, rgba(k.S, 0.94));
+      strokeRRon(c, bgX + 0.7, barY + 0.7, bgW - 1.4, barH - 1.4, 14.3, mixHex(k.MUTED, 18, k.S), 1.2);
+      const pouchImg = images[th.paperPath('pouch')];
+      if (pouchImg) drawContain(c, pouchImg, bgX + 5, barY + 7, 10, 16);
+      else drawIconOn(c, 'layers', bgX + 10, barY + barH / 2, 10, accentDark(k));
+      body(c, 10.6, 900);
+      c.fillStyle = k.TEXT;
+      c.textAlign = 'left';
+      c.fillText(String(v.bagCount), bgX + 18, barY + barH / 2 + 0.4);
+      hit(api, 'sheet:bag', bgX, barY, bgW, barH, () => showToast(th.t('top.bagLeft', { n: v.bagCount })));
+      // 聊天圆钮 + 菜单圆钮
+      const chatCx = 243;
+      const menuCx = 268;
+      const btnCy = tb.y + 22;
+      const btnR = 13.5;
+      drawCheckBtn(c, k, chatCx, btnCy, btnR, 'chat');
+      hit(api, 'sheet:chat', chatCx - btnR, btnCy - btnR, btnR * 2, btnR * 2, () => openChatSheet());
+      if (chatUnread > 0) {
+        circle(c, chatCx + 9, btnCy - 9, 7.5, k.DANGER, k.S, 1.4);
+        body(c, 8, 900);
+        c.fillStyle = '#FFFFFF';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(String(chatUnread), chatCx + 9, btnCy - 8.6);
+      }
+      drawCheckBtn(c, k, menuCx, btnCy, btnR, 'menu');
+      hit(api, 'sheet:menu', menuCx - btnR, btnCy - btnR, btnR * 2, btnR * 2, () => {
+        overlay = { kind: 'menu' };
+        host.requestRender();
+      });
     }
-    drawCheckBtn(c, k, menuCx, btnCy, btnR, 'menu');
-    hit(api, 'sheet:menu', menuCx - btnR, btnCy - btnR, btnR * 2, btnR * 2, () => {
-      overlay = { kind: 'menu' };
-      host.requestRender();
-    });
 
     /* ---------- 阶段条 PhaseRibbon ---------- */
     let y = tb.y + 44 + 5;
     const rib: Rect = { x: 14, y, w: 362, h: 30 };
-    fillRRon(c, rib.x, rib.y, rib.w, rib.h, 15, myTurn ? accentSoft(k) : mixHex(k.S, 92, k.ALT));
-    strokeRRon(c, rib.x + 0.75, rib.y + 0.75, rib.w - 1.5, rib.h - 1.5, 14.25, myTurn ? mixHex(k.ACCENT, 56, k.S) : mixHex(k.MUTED, 22, k.S), myTurn ? 1.7 : 1.3);
     const dotCol = v.activePlayerId ? th.playerColor((v.players.find((p) => p.id === v.activePlayerId) || me).seat) : k.MUTED;
-    circle(c, rib.x + 15, rib.y + rib.h / 2, 4.6, dotCol, rgba(k.S, 0.9), 1.2);
-
-    // 右侧内容宽度：自己的回合显示倒计时 + 暂存区小地形片；他人回合显示等待文案
     const pend = me.pending || [];
-    const chipW = 15;
-    const chipH = 19;
+    const chipW = k.CLASSIC ? 16 : 15;
+    const chipH = k.CLASSIC ? 18 : 19;
     const chipGap = 3;
     const showChips = myTurn && (v.phase === 'TOKEN_PLACE' || v.phase === 'TOKEN_TAKE' || v.phase === 'TURN_END');
     const chipsW = showChips && pend.length ? pend.length * chipW + (pend.length - 1) * chipGap : 0;
@@ -2238,71 +2818,160 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
     body(c, 9.6, 900);
     const timerW = timerOn ? c.measureText(timerTxt).width + 22 : 0;
     const rightW = myTurn ? chipsW + (pend.length && timerOn ? 6 : 0) + (timerOn && pend.length ? 0 : timerW) + (timerOn && pend.length ? timerW : 0) : 104;
-    const leftMaxW = rib.w - 30 - rightW - 8;
-    body(c, 11.4, 900);
-    c.fillStyle = myTurn ? accentDark(k) : k.TEXT;
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    const ribTxt = `${th.t('top.round', { round: v.round })} · ${phaseLabelOf(v, me)}`;
-    c.fillText(ellipsize(c, ribTxt, leftMaxW), rib.x + 25, rib.y + rib.h / 2 + 0.4);
-
-    if (myTurn) {
-      // 倒计时 + 暂存区地形片从右往左排
-      let rx = rib.x + rib.w - 8;
-      if (timerOn) {
-        const urgent = selfSecondsLeft() <= 15 && v.phase !== 'TURN_END' && myTurnActive;
-        const tw = timerW;
-        rx -= tw;
-        if (pend.length) {
-          // 有地形片时只显示紧凑倒计时
-          drawIconOn(c, 'clock', rx + 6, rib.y + rib.h / 2, 9, urgent ? k.DANGER : k.MUTED);
-          body(c, 9.6, 900);
-          c.fillStyle = urgent ? dangerDark(k) : k.MUTED;
-          c.textAlign = 'left';
-          c.fillText(timerTxt, rx + 12, rib.y + rib.h / 2 + 0.4);
-        } else {
-          fillRRon(c, rx, rib.y + 5, tw, rib.h - 10, (rib.h - 10) / 2, urgent ? dangerSoft(k) : rgba(k.S, 0.7));
-          drawIconOn(c, 'clock', rx + 11, rib.y + rib.h / 2, 9, urgent ? k.DANGER : k.MUTED);
-          body(c, 9.8, 900);
-          c.fillStyle = urgent ? dangerDark(k) : k.TEXT;
-          c.textAlign = 'left';
-          c.fillText(timerTxt, rx + 17, rib.y + rib.h / 2 + 0.4);
-        }
-        rx -= 6;
+    const leftMaxW = rib.w - 30 - rightW - (k.CLASSIC ? 18 : 8);
+    if (k.CLASSIC) {
+      // 经典主题：砖红纸封阶段条（金色内线 + 下唇）；非自己回合改羊皮纸；右侧倒计时/暂存地形片放羊皮纸胶囊
+      if (myTurn) {
+        fillRRon(c, rib.x, rib.y + 2, rib.w, rib.h, 6, '#5c1e15');
+        const rg = c.createLinearGradient(0, rib.y, 0, rib.y + rib.h);
+        rg.addColorStop(0, '#b8483a');
+        rg.addColorStop(1, '#9a3324');
+        fillRRon(c, rib.x, rib.y, rib.w, rib.h, 6, rg);
+        strokeRRon(c, rib.x + 0.6, rib.y + 0.6, rib.w - 1.2, rib.h - 1.2, 5.4, 'rgba(92,30,21,.9)', 1);
+        strokeRRon(c, rib.x + 1.8, rib.y + 1.6, rib.w - 3.6, rib.h - 3.4, 4.4, 'rgba(233,192,143,.85)', 1);
+      } else {
+        classicPaperFill(c, rib.x, rib.y, rib.w, rib.h, 6, 6, '#fbf3df', '#f1e6cc');
+        strokeRRon(c, rib.x + 0.6, rib.y + 0.6, rib.w - 1.2, rib.h - 1.2, 5.4, '#8a6436', 1.1);
       }
-      if (showChips && pend.length) {
-        for (let i = 0; i < pend.length; i++) {
-          rx -= chipW;
-          const cy0 = rib.y + (rib.h - chipH) / 2;
-          const selected = i === Math.min(selIdx, pend.length - 1);
-          if (selected) {
-            fillRRon(c, rx - 2, cy0 - 2, chipW + 4, chipH + 4, 6, rgba(k.S, 0.95));
-            strokeRRon(c, rx - 1.4, cy0 - 1.4, chipW + 2.8, chipH + 2.8, 5.4, k.PRIMARY, 1.6);
-          }
-          drawTerrainChip(c, drawEnv(k), pend[i], rx, cy0, chipW, chipH);
-          const zi: TapZone = {
-            id: `cell:chip:${i}`,
-            x: rx - 2,
-            y: cy0 - 3,
-            w: chipW + 4,
-            h: chipH + 6,
-            fn: () => {
-              selIdx = i;
-              host.requestRender();
-            },
-          };
-          tapZones.push(zi);
-          if (DEBUG) debugHits.push({ id: zi.id, x: zi.x, y: zi.y, w: zi.w, h: zi.h });
-          rx -= chipGap;
-        }
-      }
-    } else if (activeName) {
-      body(c, 9.8, 800);
-      c.fillStyle = k.MUTED;
-      c.textAlign = 'right';
+      circle(c, rib.x + 15, rib.y + rib.h / 2, 4.4, myTurn ? 'rgba(255,242,216,.95)' : dotCol, myTurn ? 'rgba(255,242,216,.35)' : rgba(k.S, 0.9), myTurn ? 2 : 1.2);
+      body(c, 11.4, 700, kaitiFont());
+      c.fillStyle = myTurn ? '#fff2d8' : CL.text;
+      c.textAlign = 'left';
       c.textBaseline = 'middle';
-      const waitTxt = session.isBotTurn() ? th.t('top.waitingBot', { player: activeName }) : th.t('top.waiting', { player: activeName });
-      c.fillText(ellipsize(c, waitTxt, rightW), rib.x + rib.w - 12, rib.y + rib.h / 2 + 0.4);
+      const ribTxt = `${th.t('top.round', { round: v.round })} · ${phaseLabelOf(v, me)}`;
+      c.fillText(ellipsize(c, ribTxt, leftMaxW), rib.x + 25, rib.y + rib.h / 2 + 0.4);
+      if (myTurn) {
+        let rx = rib.x + rib.w - 6;
+        if (timerOn) {
+          const urgent = selfSecondsLeft() <= 15 && v.phase !== 'TURN_END' && myTurnActive;
+          const tw = timerW;
+          if (pend.length) {
+            rx -= tw;
+            drawIconOn(c, 'clock', rx + 6, rib.y + rib.h / 2, 9, urgent ? '#ffd9a0' : '#f7e3b8');
+            body(c, 9.6, 800, kaitiFont());
+            c.fillStyle = urgent ? '#ffd9a0' : '#fff2d8';
+            c.textAlign = 'left';
+            c.textBaseline = 'middle';
+            c.fillText(timerTxt, rx + 12, rib.y + rib.h / 2 + 0.4);
+          } else {
+            rx -= tw;
+            fillRRon(c, rx, rib.y + 5, tw, rib.h - 10, (rib.h - 10) / 2, urgent ? 'rgba(255,224,214,.96)' : 'rgba(251,243,223,.94)');
+            strokeRRon(c, rx + 0.5, rib.y + 5.5, tw - 1, rib.h - 11, (rib.h - 10) / 2 - 0.5, urgent ? CL.red : '#8a6436', 1);
+            drawIconOn(c, 'clock', rx + 11, rib.y + rib.h / 2, 9, urgent ? CL.red : CL.inkDark);
+            body(c, 9.8, 800, kaitiFont());
+            c.fillStyle = urgent ? CL.red : CL.text;
+            c.textAlign = 'left';
+            c.textBaseline = 'middle';
+            c.fillText(timerTxt, rx + 17, rib.y + rib.h / 2 + 0.4);
+          }
+          rx -= 6;
+        }
+        if (showChips && pend.length) {
+          const padX = 5;
+          const pillX = rx - chipsW - padX * 2;
+          fillRRon(c, pillX, rib.y + 3.5, chipsW + padX * 2, rib.h - 7, 11, 'rgba(251,243,223,.74)');
+          strokeRRon(c, pillX + 0.5, rib.y + 4, chipsW + padX * 2 - 1, rib.h - 8, 10.5, '#8a6436', 1);
+          let cxr = pillX + padX;
+          for (let i = 0; i < pend.length; i++) {
+            const cy0 = rib.y + (rib.h - chipH) / 2;
+            const selected = i === Math.min(selIdx, pend.length - 1);
+            if (selected) {
+              fillRRon(c, cxr - 2, cy0 - 2, chipW + 4, chipH + 4, 5, 'rgba(251,243,223,.96)');
+              strokeRRon(c, cxr - 1, cy0 - 1, chipW + 2, chipH + 2, 4, CL.red, 1.6);
+            }
+            drawTerrainChip(c, drawEnv(k), pend[i], cxr, cy0, chipW, chipH);
+            const zi: TapZone = {
+              id: `cell:chip:${i}`,
+              x: cxr - 2,
+              y: cy0 - 3,
+              w: chipW + 4,
+              h: chipH + 6,
+              fn: () => {
+                selIdx = i;
+                host.requestRender();
+              },
+            };
+            tapZones.push(zi);
+            if (DEBUG) debugHits.push({ id: zi.id, x: zi.x, y: zi.y, w: zi.w, h: zi.h });
+            cxr += chipW + chipGap;
+          }
+        }
+      } else if (activeName) {
+        body(c, 9.8, 700, kaitiFont());
+        c.fillStyle = CL.muted;
+        c.textAlign = 'right';
+        c.textBaseline = 'middle';
+        const waitTxt = session.isBotTurn() ? th.t('top.waitingBot', { player: activeName }) : th.t('top.waiting', { player: activeName });
+        c.fillText(ellipsize(c, waitTxt, rightW), rib.x + rib.w - 12, rib.y + rib.h / 2 + 0.4);
+      }
+    } else {
+      fillRRon(c, rib.x, rib.y, rib.w, rib.h, 15, myTurn ? accentSoft(k) : mixHex(k.S, 92, k.ALT));
+      strokeRRon(c, rib.x + 0.75, rib.y + 0.75, rib.w - 1.5, rib.h - 1.5, 14.25, myTurn ? mixHex(k.ACCENT, 56, k.S) : mixHex(k.MUTED, 22, k.S), myTurn ? 1.7 : 1.3);
+      circle(c, rib.x + 15, rib.y + rib.h / 2, 4.6, dotCol, rgba(k.S, 0.9), 1.2);
+      body(c, 11.4, 900);
+      c.fillStyle = myTurn ? accentDark(k) : k.TEXT;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      const ribTxt = `${th.t('top.round', { round: v.round })} · ${phaseLabelOf(v, me)}`;
+      c.fillText(ellipsize(c, ribTxt, leftMaxW), rib.x + 25, rib.y + rib.h / 2 + 0.4);
+      if (myTurn) {
+        // 倒计时 + 暂存区地形片从右往左排
+        let rx = rib.x + rib.w - 8;
+        if (timerOn) {
+          const urgent = selfSecondsLeft() <= 15 && v.phase !== 'TURN_END' && myTurnActive;
+          const tw = timerW;
+          rx -= tw;
+          if (pend.length) {
+            // 有地形片时只显示紧凑倒计时
+            drawIconOn(c, 'clock', rx + 6, rib.y + rib.h / 2, 9, urgent ? k.DANGER : k.MUTED);
+            body(c, 9.6, 900);
+            c.fillStyle = urgent ? dangerDark(k) : k.MUTED;
+            c.textAlign = 'left';
+            c.fillText(timerTxt, rx + 12, rib.y + rib.h / 2 + 0.4);
+          } else {
+            fillRRon(c, rx, rib.y + 5, tw, rib.h - 10, (rib.h - 10) / 2, urgent ? dangerSoft(k) : rgba(k.S, 0.7));
+            drawIconOn(c, 'clock', rx + 11, rib.y + rib.h / 2, 9, urgent ? k.DANGER : k.MUTED);
+            body(c, 9.8, 900);
+            c.fillStyle = urgent ? dangerDark(k) : k.TEXT;
+            c.textAlign = 'left';
+            c.fillText(timerTxt, rx + 17, rib.y + rib.h / 2 + 0.4);
+          }
+          rx -= 6;
+        }
+        if (showChips && pend.length) {
+          for (let i = 0; i < pend.length; i++) {
+            rx -= chipW;
+            const cy0 = rib.y + (rib.h - chipH) / 2;
+            const selected = i === Math.min(selIdx, pend.length - 1);
+            if (selected) {
+              fillRRon(c, rx - 2, cy0 - 2, chipW + 4, chipH + 4, 6, rgba(k.S, 0.95));
+              strokeRRon(c, rx - 1.4, cy0 - 1.4, chipW + 2.8, chipH + 2.8, 5.4, k.PRIMARY, 1.6);
+            }
+            drawTerrainChip(c, drawEnv(k), pend[i], rx, cy0, chipW, chipH);
+            const zi: TapZone = {
+              id: `cell:chip:${i}`,
+              x: rx - 2,
+              y: cy0 - 3,
+              w: chipW + 4,
+              h: chipH + 6,
+              fn: () => {
+                selIdx = i;
+                host.requestRender();
+              },
+            };
+            tapZones.push(zi);
+            if (DEBUG) debugHits.push({ id: zi.id, x: zi.x, y: zi.y, w: zi.w, h: zi.h });
+            rx -= chipGap;
+          }
+        }
+      } else if (activeName) {
+        body(c, 9.8, 800);
+        c.fillStyle = k.MUTED;
+        c.textAlign = 'right';
+        c.textBaseline = 'middle';
+        const waitTxt = session.isBotTurn() ? th.t('top.waitingBot', { player: activeName }) : th.t('top.waiting', { player: activeName });
+        c.fillText(ellipsize(c, waitTxt, rightW), rib.x + rib.w - 12, rib.y + rib.h / 2 + 0.4);
+      }
     }
     y += 34;
 
@@ -2316,20 +2985,48 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
         const p = others[i];
         const x0 = strip.x + i * (cw + gap);
         const active = v.activePlayerId === p.id;
-        fillRRon(c, x0, strip.y, cw, strip.h, 14, active ? accentSoft(k) : rgba(k.S, 0.86));
-        strokeRRon(c, x0 + 0.7, strip.y + 0.7, cw - 1.4, strip.h - 1.4, 13.3, active ? mixHex(k.ACCENT, 52, k.S) : mixHex(k.MUTED, 18, k.S), active ? 1.6 : 1.2);
-        drawAvatarDisc(c, k, x0 + 15, strip.y + 14, 9.5, '', p.nickname, th.playerSoft(p.seat), th.playerColor(p.seat));
-        body(c, 9.8, 900);
-        c.fillStyle = k.TEXT;
-        c.textAlign = 'left';
-        c.textBaseline = 'middle';
         const sc = scoreOf(p, side).total;
-        const scTxt = `★${sc}`;
-        const scW = c.measureText(scTxt).width;
-        c.fillText(ellipsize(c, p.nickname, cw - 34 - scW - 8), x0 + 28, strip.y + 14.4);
-        c.fillStyle = accentDark(k);
-        c.textAlign = 'right';
-        c.fillText(scTxt, x0 + cw - 8, strip.y + 14.4);
+        if (k.CLASSIC) {
+          fillRRon(c, x0, strip.y, cw, strip.h, 14, 'rgba(251,243,223,.82)');
+          strokeRRon(c, x0 + 0.6, strip.y + 0.6, cw - 1.2, strip.h - 1.2, 13.4, active ? CL.red : '#8a6436', active ? 1.5 : 1.1);
+          if (active) strokeRRon(c, x0 - 0.7, strip.y - 0.7, cw + 1.4, strip.h + 1.4, 14.7, 'rgba(169,60,44,.55)', 1);
+          drawAvatarDisc(c, k, x0 + 15, strip.y + 14, 10.5, '', p.nickname, th.playerSoft(p.seat), th.playerColor(p.seat));
+          body(c, 7.6, 800, kaitiFont());
+          const unitTxt = th.scoreUnit;
+          const scTxt = String(sc);
+          const uw = unitTxt ? c.measureText(unitTxt).width + 2 : 0;
+          body(c, 11, 800, kaitiFont());
+          const sw = c.measureText(scTxt).width;
+          body(c, 9.8, 800, kaitiFont());
+          c.fillStyle = CL.text;
+          c.textAlign = 'left';
+          c.textBaseline = 'middle';
+          c.fillText(ellipsize(c, p.nickname, cw - 34 - sw - uw - 8), x0 + 29, strip.y + 14.4);
+          body(c, 11, 800, kaitiFont());
+          c.fillStyle = '#9c5226';
+          c.textAlign = 'right';
+          c.fillText(scTxt, x0 + cw - 8 - uw, strip.y + 14.4);
+          if (unitTxt) {
+            body(c, 7.4, 700, kaitiFont());
+            c.fillStyle = CL.muted;
+            c.textAlign = 'right';
+            c.fillText(unitTxt, x0 + cw - 7, strip.y + 15);
+          }
+        } else {
+          fillRRon(c, x0, strip.y, cw, strip.h, 14, active ? accentSoft(k) : rgba(k.S, 0.86));
+          strokeRRon(c, x0 + 0.7, strip.y + 0.7, cw - 1.4, strip.h - 1.4, 13.3, active ? mixHex(k.ACCENT, 52, k.S) : mixHex(k.MUTED, 18, k.S), active ? 1.6 : 1.2);
+          drawAvatarDisc(c, k, x0 + 15, strip.y + 14, 9.5, '', p.nickname, th.playerSoft(p.seat), th.playerColor(p.seat));
+          body(c, 9.8, 900);
+          c.fillStyle = k.TEXT;
+          c.textAlign = 'left';
+          c.textBaseline = 'middle';
+          const scTxt = `★${sc}`;
+          const scW = c.measureText(scTxt).width;
+          c.fillText(ellipsize(c, p.nickname, cw - 34 - scW - 8), x0 + 28, strip.y + 14.4);
+          c.fillStyle = accentDark(k);
+          c.textAlign = 'right';
+          c.fillText(scTxt, x0 + cw - 8, strip.y + 14.4);
+        }
         hit(api, `sheet:opp:${p.id}`, x0, strip.y, cw, strip.h, () => {
           overlay = { kind: 'opp', playerId: p.id };
           host.requestRender();
@@ -2340,38 +3037,99 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
 
     /* ---------- 明卡行 ---------- */
     const mh: Rect = { x: 14, y, w: 362, h: 18 };
-    body(c, 11.2, 900);
-    c.fillStyle = accentDark(k);
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
     const mTitle = th.t('market.title');
-    c.fillText(mTitle, mh.x, mh.y + 9);
-    body(c, 9.6, 700);
-    c.fillStyle = k.MUTED;
-    const mSub = th.t('market.sub', { n: v.market.length });
-    c.fillText(mSub, mh.x + c.measureText(mTitle).width + 6, mh.y + 9.4);
-    if (others.length === 1) {
-      // 2 人局：对手胶囊放在明卡行标题右侧
-      const p = others[0];
-      const active = v.activePlayerId === p.id;
-      const sc = scoreOf(p, side).total;
-      const chipTxt = p.nickname;
-      body(c, 9.6, 900);
-      const cw = Math.min(104, c.measureText(chipTxt).width + 44);
-      const x0 = mh.x + mh.w - cw;
-      fillRRon(c, x0, mh.y - 2, cw, 22, 11, active ? accentSoft(k) : rgba(k.S, 0.9));
-      strokeRRon(c, x0 + 0.7, mh.y - 1.3, cw - 1.4, 20.6, 10.3, active ? mixHex(k.ACCENT, 52, k.S) : mixHex(k.MUTED, 18, k.S), active ? 1.5 : 1.1);
-      drawAvatarDisc(c, k, x0 + 11, mh.y + 9, 8, '', p.nickname, th.playerSoft(p.seat), th.playerColor(p.seat));
-      c.fillStyle = k.TEXT;
+    const mSubRaw = th.has('market.sub') ? th.t('market.sub', { n: v.market.length }) : th.t('market.sub', { n: v.market.length });
+    if (k.CLASSIC) {
+      body(c, 11.4, 800, kaitiFont());
+      c.fillStyle = CL.text;
       c.textAlign = 'left';
-      c.fillText(ellipsize(c, chipTxt, cw - 44), x0 + 22, mh.y + 9.4);
+      c.textBaseline = 'middle';
+      c.fillText(mTitle, mh.x, mh.y + 9);
+      const tw0 = c.measureText(mTitle).width;
+      body(c, 8.6, 600, kaitiFont());
+      c.fillStyle = CL.muted;
+      c.fillText(mSubRaw, mh.x + tw0 + 6, mh.y + 9.4);
+      const lineX = mh.x + tw0 + 6 + c.measureText(mSubRaw).width + 6;
+      const lineEnd = others.length === 1 ? mh.x + mh.w - 112 : mh.x + mh.w;
+      if (lineEnd > lineX + 6) {
+        const lg = c.createLinearGradient(lineX, 0, lineEnd, 0);
+        lg.addColorStop(0, CL.line);
+        lg.addColorStop(1, 'rgba(177,140,88,0)');
+        c.strokeStyle = lg;
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(lineX, mh.y + 9.5);
+        c.lineTo(lineEnd, mh.y + 9.5);
+        c.stroke();
+      }
+      if (others.length === 1) {
+        // 2 人局：对手羊皮纸胶囊放在明卡行标题右侧
+        const p = others[0];
+        const active = v.activePlayerId === p.id;
+        const sc = scoreOf(p, side).total;
+        body(c, 9.4, 800, kaitiFont());
+        const cw = Math.min(118, Math.max(96, c.measureText(p.nickname).width + 64));
+        const x0 = mh.x + mh.w - cw;
+        fillRRon(c, x0, mh.y - 3, cw, 24, 12, 'rgba(251,243,223,.84)');
+        strokeRRon(c, x0 + 0.6, mh.y - 2.4, cw - 1.2, 22.8, 11.4, active ? CL.red : '#8a6436', active ? 1.5 : 1.1);
+        drawAvatarDisc(c, k, x0 + 12, mh.y + 9, 9.5, '', p.nickname, th.playerSoft(p.seat), th.playerColor(p.seat));
+        body(c, 7.6, 700, kaitiFont());
+        const unitTxt = th.scoreUnit;
+        const uw = unitTxt ? c.measureText(unitTxt).width + 2 : 0;
+        body(c, 10.6, 800, kaitiFont());
+        const sw = c.measureText(String(sc)).width;
+        body(c, 9.6, 800, kaitiFont());
+        c.fillStyle = CL.text;
+        c.textAlign = 'left';
+        c.textBaseline = 'middle';
+        c.fillText(ellipsize(c, p.nickname, cw - 30 - sw - uw - 8), x0 + 24, mh.y + 9.4);
+        body(c, 10.6, 800, kaitiFont());
+        c.fillStyle = '#9c5226';
+        c.textAlign = 'right';
+        c.fillText(String(sc), x0 + cw - 7 - uw, mh.y + 9.4);
+        if (unitTxt) {
+          body(c, 7.2, 700, kaitiFont());
+          c.fillStyle = CL.muted;
+          c.textAlign = 'right';
+          c.fillText(unitTxt, x0 + cw - 6, mh.y + 10);
+        }
+        hit(api, `sheet:opp:${p.id}`, x0, mh.y - 3, cw, 24, () => {
+          overlay = { kind: 'opp', playerId: p.id };
+          host.requestRender();
+        });
+      }
+    } else {
+      body(c, 11.2, 900);
       c.fillStyle = accentDark(k);
-      c.textAlign = 'right';
-      c.fillText(`★${sc}`, x0 + cw - 7, mh.y + 9.4);
-      hit(api, `sheet:opp:${p.id}`, x0, mh.y - 2, cw, 22, () => {
-        overlay = { kind: 'opp', playerId: p.id };
-        host.requestRender();
-      });
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(mTitle, mh.x, mh.y + 9);
+      body(c, 9.6, 700);
+      c.fillStyle = k.MUTED;
+      c.fillText(mSubRaw, mh.x + c.measureText(mTitle).width + 6, mh.y + 9.4);
+      if (others.length === 1) {
+        // 2 人局：对手胶囊放在明卡行标题右侧
+        const p = others[0];
+        const active = v.activePlayerId === p.id;
+        const sc = scoreOf(p, side).total;
+        const chipTxt = p.nickname;
+        body(c, 9.6, 900);
+        const cw = Math.min(104, c.measureText(chipTxt).width + 44);
+        const x0 = mh.x + mh.w - cw;
+        fillRRon(c, x0, mh.y - 2, cw, 22, 11, active ? accentSoft(k) : rgba(k.S, 0.9));
+        strokeRRon(c, x0 + 0.7, mh.y - 1.3, cw - 1.4, 20.6, 10.3, active ? mixHex(k.ACCENT, 52, k.S) : mixHex(k.MUTED, 18, k.S), active ? 1.5 : 1.1);
+        drawAvatarDisc(c, k, x0 + 11, mh.y + 9, 8, '', p.nickname, th.playerSoft(p.seat), th.playerColor(p.seat));
+        c.fillStyle = k.TEXT;
+        c.textAlign = 'left';
+        c.fillText(ellipsize(c, chipTxt, cw - 44), x0 + 22, mh.y + 9.4);
+        c.fillStyle = accentDark(k);
+        c.textAlign = 'right';
+        c.fillText(`★${sc}`, x0 + cw - 7, mh.y + 9.4);
+        hit(api, `sheet:opp:${p.id}`, x0, mh.y - 2, cw, 22, () => {
+          overlay = { kind: 'opp', playerId: p.id };
+          host.requestRender();
+        });
+      }
     }
     y += 20;
     const marketY = y;
@@ -2395,7 +3153,7 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
     const footH = 46;
     const footY = usableBottom - 10 - footH;
     const zoneH = 81;
-    const zoneLblH = 16;
+    const zoneLblH = k.CLASSIC ? 0 : 16;
     const zoneY = footY - 8 - zoneH;
     const zoneLblY = zoneY - zoneLblH;
     const handH = 58;
@@ -2448,16 +3206,43 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
     });
 
     /* ---------- 待客栏 ---------- */
-    body(c, 11.2, 900);
-    c.fillStyle = accentDark(k);
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    c.fillText(th.t('hand.title'), 16, handLblY + 8);
-    if (me.completed.length) {
-      body(c, 9.4, 700);
-      c.fillStyle = k.MUTED;
-      const hw = c.measureText(th.t('hand.title')).width;
-      c.fillText(`${th.t('hand.done')} ${me.completed.length}`, 16 + hw + 6, handLblY + 8.4);
+    if (k.CLASSIC) {
+      body(c, 11.4, 800, kaitiFont());
+      c.fillStyle = CL.text;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      const hTitle = th.t('hand.title');
+      c.fillText(hTitle, 16, handLblY + 8);
+      const htw = c.measureText(hTitle).width;
+      let hlx = 16 + htw + 6;
+      if (me.completed.length) {
+        body(c, 8.8, 600, kaitiFont());
+        c.fillStyle = CL.muted;
+        const doneTxt = `${th.t('hand.done')} ${me.completed.length}`;
+        c.fillText(doneTxt, hlx, handLblY + 8.4);
+        hlx += c.measureText(doneTxt).width + 6;
+      }
+      const lg = c.createLinearGradient(hlx, 0, 14 + 362, 0);
+      lg.addColorStop(0, CL.line);
+      lg.addColorStop(1, 'rgba(177,140,88,0)');
+      c.strokeStyle = lg;
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(hlx, handLblY + 8.5);
+      c.lineTo(14 + 362, handLblY + 8.5);
+      c.stroke();
+    } else {
+      body(c, 11.2, 900);
+      c.fillStyle = accentDark(k);
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(th.t('hand.title'), 16, handLblY + 8);
+      if (me.completed.length) {
+        body(c, 9.4, 700);
+        c.fillStyle = k.MUTED;
+        const hw = c.measureText(th.t('hand.title')).width;
+        c.fillText(`${th.t('hand.done')} ${me.completed.length}`, 16 + hw + 6, handLblY + 8.4);
+      }
     }
     const slotN = HAND_LIMIT;
     const slotGap = 6;
@@ -2472,8 +3257,18 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
           overlay = { kind: 'card', cardId: hc.cardId, from: 'hand' };
           host.requestRender();
         });
+      } else if (k.CLASSIC) {
+        fillRRon(c, sx0, handY, slotW, handH, 4, 'rgba(251,243,223,.3)');
+        classicDashed(c, sx0, handY, slotW, handH, 4, 'rgba(143,122,94,.7)', [4, 3], 1.1);
+        if (i === me.hand.length) {
+          body(c, 16, 700, kaitiFont());
+          c.fillStyle = 'rgba(143,122,94,.8)';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText('＋', sx0 + slotW / 2, handY + handH / 2);
+        }
       } else {
-        fillRRon(c, sx0, handY, slotW, handH, 11, k.CLASSIC ? rgba(k.MUTED, 0.07) : rgba(k.S, 0.55));
+        fillRRon(c, sx0, handY, slotW, handH, 11, rgba(k.S, 0.55));
         c.save();
         c.setLineDash([4, 3]);
         strokeRRon(c, sx0 + 0.75, handY + 0.75, slotW - 1.5, handH - 1.5, 10.25, mixHex(k.MUTED, 28, k.S), 1.3);
@@ -2493,19 +3288,75 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
       const zid = ZONE_IDS[i];
       const toks = v.zones[zid] || [];
       const bx0 = 14 + i * (binW + binGap);
+      const takeable = canTakeMode && toks.length === TOKENS_PER_TURN;
+      if (k.CLASSIC) {
+        // 经典主题：羊皮纸采集卡（可采 → 砖红框外环 + 上浮 2px + 阴影），标签行在卡内顶部：红方签「可采」+ 第 N 区
+        const zy = takeable ? zoneY - 2 : zoneY;
+        c.save();
+        if (takeable) {
+          c.shadowColor = 'rgba(0,0,0,.28)';
+          c.shadowBlur = 10;
+          c.shadowOffsetY = 4;
+        }
+        classicCard(c, bx0, zy, binW, zoneH, 5, { fill0: '#f6ead0', fill1: '#ead8b2', border: takeable ? CL.red : CL.ink });
+        c.restore();
+        if (takeable) strokeRRon(c, bx0 - 1.4, zy - 1.4, binW + 2.8, zoneH + 2.8, 6.4, CL.red, 1.5);
+        const zlab = th.zoneLabel(zid);
+        body(c, 8.6, 800, kaitiFont());
+        const zlW = c.measureText(zlab).width;
+        if (takeable) {
+          const zt = th.t('zone.canTake');
+          body(c, 7, 800, kaitiFont());
+          const ztW = c.measureText(zt).width + 11;
+          const totW = ztW + 3 + zlW;
+          const lx = bx0 + (binW - totW) / 2;
+          fillRRon(c, lx, zy + 4.2, ztW, 12, 2, CL.red);
+          strokeRRon(c, lx + 0.5, zy + 4.7, ztW - 1, 11, 1.6, CL.gold, 0.9);
+          body(c, 7, 800, kaitiFont());
+          c.fillStyle = '#fff2d8';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(zt, lx + ztW / 2, zy + 10.7);
+          body(c, 8.6, 800, kaitiFont());
+          c.fillStyle = CL.muted;
+          c.textAlign = 'left';
+          c.fillText(zlab, lx + ztW + 3, zy + 10.9);
+        } else {
+          c.fillStyle = CL.muted;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(ellipsize(c, zlab, binW - 6), bx0 + binW / 2, zy + 10.6);
+        }
+        if (!toks.length) {
+          body(c, 9, 700, kaitiFont());
+          c.fillStyle = 'rgba(143,122,94,.7)';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(th.t('zone.empty'), bx0 + binW / 2, zy + 42);
+        } else {
+          const sw = 60;
+          const ox = bx0 + (binW - sw) / 2;
+          const oy = zy + 15;
+          const pos: Array<[number, number]> = [[13, 0], [0, 20], [26, 20]];
+          for (let ti = 0; ti < toks.length && ti < 3; ti++) {
+            drawTerrainChip(c, drawEnv(k), toks[ti], ox + pos[ti][0], oy + pos[ti][1], 34, 37);
+          }
+        }
+        hit(api, `act:zone:${zid}`, bx0, takeable ? zoneY - 2 : zoneY, binW, takeable ? zoneH + 2 : zoneH, () => onZoneTap(zid));
+        continue;
+      }
       body(c, 9.2, 900);
       c.fillStyle = canTakeMode && toks.length ? accentDark(k) : k.MUTED;
       c.textAlign = 'left';
       c.textBaseline = 'middle';
       c.fillText(ellipsize(c, th.zoneLabel(zid), binW - 2), bx0 + 2, zoneLblY + 8);
-      const takeable = canTakeMode && toks.length === TOKENS_PER_TURN;
       c.save();
       if (takeable) {
         c.shadowColor = rgba(k.PRIMARY, 0.35);
         c.shadowBlur = 8;
         c.shadowOffsetY = 2;
       }
-      fillRRon(c, bx0, zoneY, binW, zoneH, 13, k.CLASSIC ? '#F9F0DB' : '#FFFDF9');
+      fillRRon(c, bx0, zoneY, binW, zoneH, 13, '#FFFDF9');
       c.restore();
       strokeRRon(c, bx0 + 0.8, zoneY + 0.8, binW - 1.6, zoneH - 1.6, 12.2, takeable ? k.PRIMARY : mixHex(k.MUTED, 20, k.S), takeable ? 1.8 : 1.2);
       if (!toks.length) {
@@ -2546,14 +3397,15 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
     }
 
     /* ---------- 行动条 ---------- */
-    const leftB: Rect = { x: 14, y: footY, w: 56, h: footH };
-    const rightB: Rect = { x: DESIGN_W - 14 - 56, y: footY, w: 56, h: footH };
+    const sideW = k.CLASSIC ? 64 : 56;
+    const leftB: Rect = { x: 14, y: footY, w: sideW, h: footH };
+    const rightB: Rect = { x: DESIGN_W - 14 - sideW, y: footY, w: sideW, h: footH };
     drawSideBtn(c, k, leftB, 'layers', th.t('game.atlas.btn'));
     hit(api, 'sheet:atlas', leftB.x, leftB.y, leftB.w, leftB.h, () => {
       overlay = { kind: 'atlas' };
       host.requestRender();
     });
-    drawSideBtn(c, k, rightB, 'edit', th.t('game.log.title'));
+    drawSideBtn(c, k, rightB, 'edit', th.has('game.log.btn') ? th.t('game.log.btn') : th.t('game.log.title'));
     hit(api, 'sheet:log', rightB.x, rightB.y, rightB.w, rightB.h, () => {
       overlay = { kind: 'log' };
       logScroll = 0;
@@ -2668,6 +3520,22 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
   }
 
   function drawSideBtn(c: any, k: Tok, r: Rect, icon: string, label: string): void {
+    if (k.CLASSIC) {
+      const h = 34;
+      const y = r.y + (r.h - h) / 2;
+      classicGhostBtn(c, r.x, y, r.w, h, h / 2);
+      body(c, 10, 800, kaitiFont());
+      const tw = c.measureText(label).width;
+      const iw = 13;
+      const total = iw + 3 + tw;
+      const sx = r.x + (r.w - total) / 2;
+      drawIconOn(c, icon, sx + iw / 2, y + h / 2, iw, CL.text);
+      c.fillStyle = CL.text;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(ellipsize(c, label, r.w - iw - 10), sx + iw + 3, y + h / 2 + 0.4);
+      return;
+    }
     c.save();
     c.shadowColor = rgba(k.TEXT, 0.12);
     c.shadowBlur = 8;
@@ -2780,6 +3648,10 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
     const c = api.ctx;
     const th = gtheme;
     const k = tok(api.theme);
+    if (k.CLASSIC) {
+      renderResultClassic(api, vx, vy, vw, vh);
+      return;
+    }
     const p = rkOf(api.theme);
     const v = session.view;
     const tb = api.layout.topbar;
@@ -2964,7 +3836,7 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
    * 抽屉 / 弹层
    * ====================================================================== */
 
-  function openSheet(api: GameSlotApi, k: Tok, h: number, onClose: () => void): number {
+  function openSheet(api: GameSlotApi, k: Tok, h: number, onClose: () => void, seal = true): number {
     const c = api.ctx;
     const vp = host.getViewport();
     const f = api.layout.frame;
@@ -2976,11 +3848,64 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
     hit(api, 'ov:scrim', vx, vy, vw, vh, onClose);
     const top = DESIGN_H - h;
     drawPanel(c, k, 0, top, DESIGN_W, h, 22, 0);
+    if (k.CLASSIC && seal) {
+      // 右上角朱红「栖」方印（rotate 3deg）
+      c.save();
+      c.translate(DESIGN_W - 18 - 15, top - 11 + 15);
+      c.rotate((3 * Math.PI) / 180);
+      c.shadowColor = 'rgba(0,0,0,.25)';
+      c.shadowBlur = 3;
+      c.shadowOffsetY = 2;
+      fillRRon(c, -15, -15, 30, 30, 4, CL.red);
+      c.restore();
+      c.save();
+      c.translate(DESIGN_W - 18 - 15, top - 11 + 15);
+      c.rotate((3 * Math.PI) / 180);
+      strokeRRon(c, -14.4, -14.4, 28.8, 28.8, 3.6, CL.gold, 1.5);
+      strokeRRon(c, -11.4, -11.4, 22.8, 22.8, 2, CL.redDeep, 1.8);
+      body(c, 17, 900, kaitiFont());
+      c.fillStyle = k.ON;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('栖', 0, 1);
+      c.restore();
+    }
     hit(api, 'ov:panel', 0, top, DESIGN_W, h, noop);
     return top;
   }
 
   function drawSheetHeader(c: any, k: Tok, top: number, title: string, api: GameSlotApi, onClose: () => void): void {
+    if (k.CLASSIC) {
+      body(c, 14.5, 900, kaitiFont());
+      const tw = Math.min(DESIGN_W - 118, c.measureText(title).width + 24);
+      const hx = 18;
+      const hy = top + 12;
+      const hh = 28;
+      fillRRon(c, hx, hy, tw, hh, 2, 'rgba(176,106,51,.10)');
+      c.fillStyle = CL.red;
+      c.fillRect(hx, hy, 3, hh);
+      c.strokeStyle = 'rgba(122,77,40,.45)';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(hx + 3, hy + 0.5);
+      c.lineTo(hx + tw, hy + 0.5);
+      c.moveTo(hx + tw - 0.5, hy);
+      c.lineTo(hx + tw - 0.5, hy + hh);
+      c.moveTo(hx + 3, hy + hh - 0.5);
+      c.lineTo(hx + tw, hy + hh - 0.5);
+      c.stroke();
+      c.fillStyle = CL.text;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(ellipsize(c, title, tw - 20), hx + 11, hy + hh / 2 + 0.5);
+      // 方形关闭钮
+      const bx = DESIGN_W - 18 - 28;
+      fillRRon(c, bx, hy + 1, 28, 28, 4, '#f2e4c7');
+      strokeRRon(c, bx + 0.5, hy + 1.5, 27, 27, 3.6, CL.ink, 1.1);
+      drawIconOn(c, 'close', bx + 14, hy + 15, 12, CL.inkDark);
+      hit(api, 'ov:close', DESIGN_W - 46, top + 8, 32, 32, onClose);
+      return;
+    }
     body(c, 14.5, 900);
     c.fillStyle = k.TEXT;
     c.textAlign = 'left';
@@ -3035,6 +3960,10 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
     const def = CARD_BY_ID[cardId];
     if (!def) {
       overlay = null;
+      return;
+    }
+    if (k.CLASSIC) {
+      drawCardSheetClassic(api, k, v, me, cardId, def, from);
       return;
     }
     const env = drawEnv(k);
@@ -3123,7 +4052,7 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
     body(c, 8.2, 700);
     c.fillStyle = k.MUTED;
     const noteTexts: string[] = [];
-    if (def.pattern.some((p) => p.building)) noteTexts.push(th.t('sheet.buildingNote'));
+    if (def.pattern.some((p) => p.building)) noteTexts.push(th.t('sheet.buildingNote', { terr: th.terrLabel('terr_red') }));
     noteTexts.push(th.t('sheet.note'));
     for (const nt of noteTexts) {
       const lines = wrapText(c, nt, rw);
@@ -3216,9 +4145,316 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
     }
   }
 
-  /* ---------- 局内聊天抽屉 ---------- */
+  /* ---------- 经典主题（自然和弦）· 物种卡详情抽屉：写实图版 + 火漆印 + 虚线栖息条件面板 ---------- */
 
-  function drawChatSheet(api: GameSlotApi, k: Tok, _vx: number, _vy: number, _vw: number, _vh: number): void {
+  function drawCardSheetClassic(api: GameSlotApi, k: Tok, v: HabitatPlayerViewData, me: HabitatPlayerView, cardId: string, def: AnimalCardDef, from: 'market' | 'hand'): void {
+    const c = api.ctx;
+    const th = gtheme;
+    const env = drawEnv(k);
+    const close = (): void => {
+      overlay = null;
+      host.requestRender();
+    };
+    const handCard = me.hand.find((h) => h.cardId === cardId);
+    const cubesLeft = handCard ? handCard.cubesLeft : def.cubes;
+    const filledPaws = handCard ? cubesLeft : def.cubes;
+    const pawNote = handCard
+      ? cubesLeft > 0
+        ? th.t('sheet.pawLeft', { n: cubesLeft })
+        : th.t('sheet.pawDone')
+      : th.t('sheet.pawNeed', { n: def.cubes });
+    const anchorCell = def.habitat[def.anchor];
+    const homeTerr = anchorCell.terr === 'red_top' ? 'terr_red' : anchorCell.terr;
+    const homeLabelTerr = homeTerr;
+    const dotMap: Record<string, string> = {
+      terr_grey: '#c9b596',
+      terr_blue: '#aebfc7',
+      terr_brown: '#c9a784',
+      terr_green: '#a9c79e',
+      terr_yellow: '#e3cd92',
+      terr_red: '#dd9c8e',
+    };
+    // 栖息条件分组（同地形同高度计数）
+    const groups: Record<string, { terr: string; h: number; n: number }> = {};
+    for (const hcell of def.habitat) {
+      const key = `${hcell.terr}|${hcell.h}`;
+      if (!groups[key]) groups[key] = { terr: hcell.terr, h: hcell.h, n: 0 };
+      groups[key].n += 1;
+    }
+    const chipItems: Array<{ terr: string; label: string }> = Object.keys(groups).map((key) => {
+      const g = groups[key];
+      const isRedTop = g.terr === 'red_top';
+      const label = g.n > 1 && !isRedTop
+        ? th.t('sheet.chipN', { terr: th.terrLabel(g.terr), h: g.h, n: g.n })
+        : isRedTop
+          ? th.t('sheet.redTop')
+          : th.t('sheet.chip', { terr: th.terrLabel(g.terr), h: g.h });
+      return { terr: isRedTop ? 'terr_red' : g.terr, label };
+    });
+    const hx = 16;
+    const hw = DESIGN_W - 32;
+    const rw = 222;
+    // 量算 chips 换行
+    body(c, 10, 900, kaitiFont());
+    const chipRows: Array<Array<{ terr: string; label: string; w: number }>> = [];
+    let curRow: Array<{ terr: string; label: string; w: number }> = [];
+    let curW = 0;
+    for (const ch of chipItems) {
+      const w = Math.min(rw, c.measureText(ch.label).width + 27);
+      if (curRow.length && curW + w > rw) {
+        chipRows.push(curRow);
+        curRow = [];
+        curW = 0;
+      }
+      curRow.push({ terr: ch.terr, label: ch.label, w });
+      curW += w + 4;
+    }
+    if (curRow.length) chipRows.push(curRow);
+    const chipsBlockH = chipRows.length * 18 + Math.max(0, chipRows.length - 1) * 4;
+    // 爪印格说明 + 小注
+    const homeFull = `${th.t('sheet.home')}：${th.terrLabel(homeLabelTerr)} ${anchorCell.h}层${def.habitat.length > 1 ? `（${th.t('sheet.homeHint')}）` : ''}`;
+    body(c, 10.6, 800, kaitiFont());
+    const homeLines = wrapText(c, homeFull, rw - 17);
+    const noteText = (def.pattern.some((p) => p.building) ? th.t('sheet.buildingNote', { terr: th.terrLabel('terr_red') }) : '') + th.t('sheet.note');
+    body(c, 9.3, 600, kaitiFont());
+    const noteLines = wrapText(c, noteText, rw);
+    const contentH = 18 + 3 + chipsBlockH + 4 + homeLines.length * 15 + 2 + noteLines.length * 13.2;
+    const habH = Math.max(104, contentH) + 18;
+    const rowsH = 3 * 31 + 2 * 6;
+    const btnH = 46;
+    const btnY = api.layout.usableBottom - 10 - btnH;
+    const above = 50 + 204 + 6 + 23 + 8 + habH + 9 + rowsH + 10;
+    let top = btnY - above;
+    if (top < 64) top = 64;
+    const h = DESIGN_H - top;
+    openSheet(api, k, h, close);
+    drawSheetHeader(c, k, top, th.t('sheet.title'), api, close);
+
+    // 204×204 写实图版
+    const px = (DESIGN_W - 204) / 2;
+    const py = top + 50;
+    fillRRon(c, px, py, 204, 204, 4, '#f2e4c6');
+    c.save();
+    rrPathOn(c, px + 2.5, py + 2.5, 199, 199, 3);
+    c.clip();
+    const pg = c.createLinearGradient(px, py, px + 204, py + 204);
+    pg.addColorStop(0, '#f6ecd4');
+    pg.addColorStop(1, '#ecdcb9');
+    c.fillStyle = pg;
+    c.fillRect(px, py, 204, 204);
+    const art = images[th.cardArt(def)];
+    if (art) {
+      const iw = art.width || 1;
+      const ih = art.height || 1;
+      const sc = Math.max(199 / iw, 199 / ih);
+      c.drawImage(art, px + 2.5 + (199 - iw * sc) / 2, py + 2.5 + (199 - ih * sc) / 2, iw * sc, ih * sc);
+    } else {
+      classicHatch(c, px, py, 204, 204, 4, 0.08);
+      drawPattern(c, env, patternCellsOf(def), px + 32, py + 30, 140, 144, { showPaw: true, maxR: 34 });
+    }
+    c.restore();
+    strokeRRon(c, px + 0.7, py + 0.7, 202.6, 202.6, 3.4, CL.ink, 1.4);
+    strokeRRon(c, px + 3.2, py + 3.2, 197.6, 197.6, 2.2, '#fbf3df', 1.6);
+    strokeRRon(c, px + 5, py + 5, 194, 194, 1.6, 'rgba(176,106,51,.55)', 1.4);
+    body(c, 9, 800);
+    c.fillStyle = '#7a5a34';
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText(`PLATE · ${String(def.no).padStart(2, '0')}`, px + 9, py + 12);
+    classicSeal(c, px + 204 - 8 - 16, py + 204 - 8 - 16, 16, String(def.points[0]), th.scoreUnit);
+
+    // 名称签：● No.XX · 物种名
+    const nameY = py + 204 + 6;
+    const nameTxt = th.t('sheet.noName', { no: String(def.no).padStart(2, '0'), name: th.cardName(cardId) });
+    body(c, 12, 800, kaitiFont());
+    const ntw = Math.min(340, c.measureText(nameTxt).width + 36);
+    const nx = (DESIGN_W - ntw) / 2;
+    fillRRon(c, nx, nameY, ntw, 23, 3, '#f6ead0');
+    strokeRRon(c, nx + 0.5, nameY + 0.5, ntw - 1, 22, 2.6, CL.ink, 1);
+    circle(c, nx + 12, nameY + 11.5, 3.6, dotMap[homeTerr] || '#c9b596', 'rgba(122,77,40,.5)', 0.8);
+    body(c, 12, 800, kaitiFont());
+    c.fillStyle = CL.text;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText(ellipsize(c, nameTxt, ntw - 30), nx + 20, nameY + 12);
+
+    // 栖息条件虚线面板
+    const by0 = nameY + 23 + 8;
+    fillRRon(c, hx, by0, hw, habH, 6, 'rgba(236,220,185,.55)');
+    classicDashed(c, hx, by0, hw, habH, 6, CL.dash, [4, 3], 1.1);
+    const patBoxH = Math.max(86, habH - 18);
+    drawPattern(c, env, patternCellsOf(def), hx + 10, by0 + (habH - patBoxH) / 2, 104, patBoxH, { showPaw: true, maxR: 22 });
+    const rx = hx + 126;
+    let yy = by0 + 9;
+    // 需拼出 n 格相邻图案（数字砖红加粗）
+    const habTxt = th.t('sheet.habitat', { n: def.pattern.length });
+    const nStr = String(def.pattern.length);
+    const nIdx = habTxt.indexOf(nStr);
+    body(c, 13, 800, kaitiFont());
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    if (nIdx >= 0) {
+      const pre = habTxt.slice(0, nIdx);
+      const suf = habTxt.slice(nIdx + nStr.length);
+      let tx0 = rx;
+      c.fillStyle = CL.text;
+      c.fillText(pre, tx0, yy + 8);
+      tx0 += c.measureText(pre).width;
+      body(c, 15, 900, kaitiFont());
+      c.fillStyle = CL.red;
+      c.fillText(nStr, tx0, yy + 8.4);
+      tx0 += c.measureText(nStr).width;
+      body(c, 13, 800, kaitiFont());
+      c.fillStyle = CL.text;
+      c.fillText(suf, tx0, yy + 8);
+    } else {
+      c.fillStyle = CL.text;
+      c.fillText(ellipsize(c, habTxt, rw), rx, yy + 8);
+    }
+    yy += 21;
+    // 地形 chips
+    for (let ri = 0; ri < chipRows.length; ri++) {
+      let cx0 = rx;
+      for (const ch of chipRows[ri]) {
+        fillRRon(c, cx0, yy, ch.w, 18, 4, '#fbf3df');
+        strokeRRon(c, cx0 + 0.5, yy + 0.5, ch.w - 1, 17, 3.6, '#c6a677', 1);
+        drawTerrainChip(c, env, ch.terr, cx0 + 2, yy + 1.5, 15, 15);
+        body(c, 10, 900, kaitiFont());
+        c.fillStyle = CL.text;
+        c.textAlign = 'left';
+        c.textBaseline = 'middle';
+        c.fillText(ellipsize(c, ch.label, ch.w - 25), cx0 + 19, yy + 9.4);
+        cx0 += ch.w + 4;
+      }
+      yy += ri === chipRows.length - 1 ? 18 : 22;
+    }
+    yy += 4;
+    // 爪印行（爪印图标 + 红字「爪印格」）
+    for (let li = 0; li < homeLines.length; li++) {
+      let tx0 = rx;
+      if (li === 0) {
+        drawIconOn(c, 'paw', rx + 6.5, yy + 8, 12, CL.red, true);
+        tx0 = rx + 16;
+      }
+      const line = homeLines[li];
+      const parts = line.split('爪印格');
+      for (let pi = 0; pi < parts.length; pi++) {
+        const seg = parts[pi];
+        if (seg) {
+          body(c, 10.6, 800, kaitiFont());
+          c.fillStyle = CL.text;
+          c.textAlign = 'left';
+          c.textBaseline = 'middle';
+          c.fillText(seg, tx0, yy + 8);
+          tx0 += c.measureText(seg).width;
+        }
+        if (pi < parts.length - 1) {
+          body(c, 10.6, 900, kaitiFont());
+          c.fillStyle = CL.red;
+          c.fillText('爪印格', tx0, yy + 8);
+          tx0 += c.measureText('爪印格').width;
+        }
+      }
+      yy += 15;
+    }
+    yy += 2;
+    body(c, 9.3, 600, kaitiFont());
+    c.fillStyle = CL.muted;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    for (const ln of noteLines) {
+      c.fillText(ln, rx, yy + 7);
+      yy += 13.2;
+    }
+
+    // 三行虚线数据行
+    const rowsY = by0 + habH + 9;
+    for (let i = 0; i < 3; i++) {
+      const ry0 = rowsY + i * (31 + 6);
+      fillRRon(c, 16, ry0, hw, 31, 5, 'rgba(236,220,185,.5)');
+      classicDashed(c, 16, ry0, hw, 31, 5, '#b18c58', [4, 3], 1.1);
+      const label = i === 0 ? th.t('sheet.homeRow') : i === 1 ? th.t('sheet.paws') : th.t('sheet.points');
+      body(c, 11, 700, kaitiFont());
+      c.fillStyle = CL.muted;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(label, 26, ry0 + 16);
+      if (i === 0) {
+        const val = `${th.t('sheet.homeCell', { terr: th.terrLabel(homeLabelTerr), h: anchorCell.h })}`;
+        body(c, 11, 800, kaitiFont());
+        const vw0 = c.measureText(val).width;
+        c.fillStyle = CL.text;
+        c.textAlign = 'right';
+        c.fillText(val, 16 + hw - 10, ry0 + 16);
+        drawTerrainChip(c, env, homeTerr, 16 + hw - 10 - vw0 - 21, ry0 + 6.5, 18, 18);
+      } else if (i === 1) {
+        const dotsW = def.cubes * 15.4 - 2.4;
+        body(c, 10.4, 800, kaitiFont());
+        const noteW = c.measureText(pawNote).width;
+        const startX = 16 + hw - 10 - (dotsW + 6 + noteW);
+        classicPawsRow(c, startX, ry0 + 9, def.cubes, filledPaws, 13);
+        body(c, 10.4, 800, kaitiFont());
+        c.fillStyle = '#9a8573';
+        c.textAlign = 'left';
+        c.textBaseline = 'middle';
+        c.fillText(pawNote, startX + dotsW + 6, ry0 + 16);
+      } else {
+        const val = `${def.points.join(' / ')} ${th.scoreUnit}`;
+        body(c, 11.5, 800, kaitiFont());
+        c.fillStyle = CL.text;
+        c.textAlign = 'right';
+        c.textBaseline = 'middle';
+        c.fillText(val, 16 + hw - 10, ry0 + 16);
+      }
+    }
+
+    // 底部通栏按钮
+    const fromMarket = from === 'market';
+    const pendingStaged = (me.staged || []).length > 0;
+    const takeOk = fromMarket ? canTakeCardNow(v, me, cardId) : false;
+    const placeReason = fromMarket ? '' : cubeReasonText(v, me, cardId);
+    const btnEnabled = fromMarket ? takeOk : !pendingStaged && !placeReason;
+    const btnLabel = fromMarket ? th.t('game.takeCard') : pendingStaged ? th.t('game.waitConfirm') : th.t('game.tryCube');
+    classicRedBtn(c, 16, btnY, DESIGN_W - 32, btnH, 9, btnEnabled);
+    if (btnEnabled) {
+      body(c, 14.5, 800, kaitiFont());
+      c.fillStyle = '#fff2d8';
+    } else {
+      body(c, 12.5, 800);
+      c.fillStyle = CL.muted;
+    }
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(ellipsize(c, btnLabel, DESIGN_W - 56), DESIGN_W / 2, btnY + btnH / 2 + 0.5);
+    const hitId = fromMarket ? 'act:takeCard' : 'act:placeCube';
+    hit(api, hitId, 16, btnY, DESIGN_W - 32, btnH, () => {
+      if (!v.yourTurn) {
+        showToast(th.t('toast.notYourTurn'));
+        return;
+      }
+      if (fromMarket) {
+        if (!takeOk) {
+          showToast(takeReasonText(v, me, cardId));
+          return;
+        }
+        if (act({ type: 'TAKE_CARD', cardId })) overlay = null;
+      } else {
+        if (pendingStaged) {
+          showToast(th.t('game.waitConfirm'));
+          return;
+        }
+        if (placeReason) {
+          showToast(placeReason);
+          return;
+        }
+        if (act({ type: 'PLACE_CUBE', cardId })) overlay = null;
+      }
+    });
+  }
+
+  /* ---------- 经典主题（自然和弦）· 局内聊天抽屉：羊皮纸 + 砖红/羊皮纸气泡 ---------- */
+
+  function drawChatSheetClassic(api: GameSlotApi, k: Tok): void {
     const c = api.ctx;
     const th = gtheme;
     const close = (): void => {
@@ -3226,7 +4462,156 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
       overlay = null;
       host.requestRender();
     };
-    const top = openSheet(api, k, 336, close);
+    const top = openSheet(api, k, 336, close, false);
+    hit(api, 'chat:panel', 0, top, DESIGN_W, 336, noop);
+    drawSheetHeader(c, k, top, th.t('game.chat.title'), api, close);
+    // 提示行（居中灰小字）
+    body(c, 8.4, 600, kaitiFont());
+    c.fillStyle = CL.muted;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(ellipsize(c, th.t('game.chat.hint'), DESIGN_W - 36), DESIGN_W / 2, top + 51);
+
+    // 输入行（靠下，避让 Home 条）
+    const inputY = api.layout.usableBottom - 10 - 34;
+    const rowH = 34;
+    const sendTxt = th.t('game.chat.send');
+    body(c, 12, 800, kaitiFont());
+    const sendW = Math.max(56, c.measureText(sendTxt).width + 26);
+    const sendX = DESIGN_W - 14 - sendW;
+    const inputX = 14;
+    const inputW = sendX - 8 - inputX;
+    const now = Date.now();
+    const coolLeft = Math.max(0, Math.ceil((chatCooldownUntil - now) / 1000));
+    const hasDraft = chatDraft.trim().length > 0;
+    fillRRon(c, inputX, inputY, inputW, rowH, 6, 'rgba(236,220,185,.55)');
+    strokeRRon(c, inputX + 0.5, inputY + 0.5, inputW - 1, rowH - 1, 5.5, chatKbOpen ? CL.red : CL.dash, chatKbOpen ? 1.4 : 1.1);
+    body(c, 11, 700, kaitiFont());
+    c.fillStyle = hasDraft ? CL.text : CL.muted;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText(ellipsize(c, hasDraft ? chatDraft : th.t('game.chat.placeholder'), inputW - 24), inputX + 12, inputY + rowH / 2 + 0.4);
+    hit(api, 'chat:input', inputX, inputY, inputW, rowH, () => openChatInput());
+    const sendOn = hasDraft && coolLeft <= 0;
+    classicRedBtn(c, sendX, inputY, sendW, rowH, 8, sendOn);
+    body(c, 12, 800, kaitiFont());
+    c.fillStyle = sendOn ? '#fff2d8' : CL.muted;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(sendTxt, sendX + sendW / 2, inputY + rowH / 2 + 0.5);
+    hit(api, 'chat:send', sendX, inputY, sendW, rowH, () => {
+      if (!chatDraft.trim()) return;
+      sendChat();
+      host.requestRender();
+    });
+
+    // 快捷语一行（6 枚 · 羊皮纸方签）
+    const quickY = inputY - 8 - 26;
+    const qn = 6;
+    const qGap = 4;
+    const qw = (DESIGN_W - 28 - qGap * (qn - 1)) / qn;
+    const quickEnabled = coolLeft <= 0;
+    for (let i = 0; i < qn; i++) {
+      const key = `game.chat.quick${i + 1}`;
+      const qx = 14 + i * (qw + qGap);
+      const qtxt = th.t(key);
+      fillRRon(c, qx, quickY, qw, 26, 3, quickEnabled ? '#f6ead0' : 'rgba(230,214,181,.7)');
+      strokeRRon(c, qx + 0.5, quickY + 0.5, qw - 1, 25, 2.6, quickEnabled ? CL.ink : '#b79a6c', 1);
+      body(c, 8.6, 700, kaitiFont());
+      c.fillStyle = quickEnabled ? '#5c3a16' : CL.muted;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(ellipsize(c, qtxt, qw - 8), qx + qw / 2, quickY + 13.4);
+      hit(api, `chat:quick:${i + 1}`, qx, quickY, qw, 26, () => {
+        if (!sendChat(qtxt)) return;
+        host.requestRender();
+      });
+    }
+    if (coolLeft > 0) {
+      body(c, 8.2, 700, kaitiFont());
+      c.fillStyle = CL.muted;
+      c.textAlign = 'right';
+      c.textBaseline = 'middle';
+      c.fillText(th.t('game.chat.cool', { n: coolLeft }), DESIGN_W - 16, top + 51);
+    }
+
+    // 消息列表
+    const listX = 14;
+    const listW = DESIGN_W - 28;
+    const listTop = top + 64;
+    const listBottom = quickY - 6;
+    if (!chatLog.length) {
+      body(c, 11, 700, kaitiFont());
+      c.fillStyle = CL.muted;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(th.t('game.chat.empty'), DESIGN_W / 2, (listTop + listBottom) / 2);
+      return;
+    }
+    const rowH2 = 42;
+    const maxRows = Math.max(1, Math.floor((listBottom - listTop) / rowH2));
+    const shown = chatLog.slice(Math.max(0, chatLog.length - maxRows));
+    const startY = listTop + Math.max(0, (maxRows - shown.length) * rowH2);
+    for (let i = 0; i < shown.length; i++) {
+      const m = shown[i];
+      const rowTop = startY + i * rowH2;
+      const avCy = rowTop + rowH2 - 14 - 2;
+      if (m.self) {
+        // 自己：右侧砖红纸封气泡 + 右侧头像（名字不显示）
+        body(c, 10.2, 800, kaitiFont());
+        const textW = Math.min(listW - 76, c.measureText(m.text).width + 22);
+        const bx = listX + listW - 28 - 6 - textW;
+        const by = avCy - 13;
+        fillRRon(c, bx, by, textW, 26, 4, CL.redBot);
+        const bg = c.createLinearGradient(0, by, 0, by + 26);
+        bg.addColorStop(0, CL.redTop);
+        bg.addColorStop(1, CL.redBot);
+        fillRRon(c, bx, by, textW, 26, 4, bg);
+        strokeRRon(c, bx + 0.5, by + 0.5, textW - 1, 25, 3.5, CL.redEdge, 1.1);
+        body(c, 10.2, 800, kaitiFont());
+        c.fillStyle = '#fff2d8';
+        c.textAlign = 'left';
+        c.textBaseline = 'middle';
+        c.fillText(ellipsize(c, m.text, textW - 16), bx + 9, by + 13.6);
+        drawAvatarDisc(c, k, listX + listW - 14, avCy, 14, selfAvatarId ? `images/avatars/${selfAvatarId}.png` : th.paperPath('avatar'), selfName, accentSoft(k), accentDark(k));
+      } else {
+        // 他人：左圆铜版画头像 + 名字 + 羊皮纸气泡
+        drawAvatarDisc(c, k, listX + 14, avCy, 14, '', m.name, th.playerSoft(1), th.playerColor(1));
+        body(c, 8.2, 800, kaitiFont());
+        c.fillStyle = CL.muted;
+        c.textAlign = 'left';
+        c.textBaseline = 'middle';
+        c.fillText(ellipsize(c, m.name, 120), listX + 36, rowTop + 5);
+        body(c, 10.2, 800, kaitiFont());
+        const bw = Math.min(listW - 76, c.measureText(m.text).width + 22);
+        const bx = listX + 35;
+        const by = avCy - 12;
+        fillRRon(c, bx, by, bw, 26, 4, '#fbf3df');
+        strokeRRon(c, bx + 0.5, by + 0.5, bw - 1, 25, 3.5, '#c6a677', 1.1);
+        body(c, 10.2, 800, kaitiFont());
+        c.fillStyle = CL.text;
+        c.textAlign = 'left';
+        c.textBaseline = 'middle';
+        c.fillText(ellipsize(c, m.text, bw - 16), bx + 9, by + 13.6);
+      }
+    }
+  }
+
+  /* ---------- 局内聊天抽屉 ---------- */
+
+  function drawChatSheet(api: GameSlotApi, k: Tok, _vx: number, _vy: number, _vw: number, _vh: number): void {
+    if (k.CLASSIC) {
+      drawChatSheetClassic(api, k);
+      return;
+    }
+    const c = api.ctx;
+    const th = gtheme;
+    const close = (): void => {
+      closeChatInput();
+      overlay = null;
+      host.requestRender();
+    };
+    const top = openSheet(api, k, 336, close, false);
     hit(api, 'chat:panel', 0, top, DESIGN_W, 336, noop);
     drawSheetHeader(c, k, top, th.t('game.chat.title'), api, close);
     // 提示行
@@ -3713,6 +5098,10 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
     const c = api.ctx;
     const th = gtheme;
     const env = drawEnv(k);
+    if (k.CLASSIC) {
+      drawAtlasClassic(api, k);
+      return;
+    }
     const vp = host.getViewport();
     const f = api.layout.frame;
     const vx = -f.ox / f.s;
@@ -3836,6 +5225,600 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
       c.fillText(ln, CX + 4, y + 8);
       y += 11;
     }
+  }
+
+  /* ---------- 经典主题（自然和弦）· 荒野图谱整页 ---------- */
+
+  function drawAtlasClassic(api: GameSlotApi, k: Tok): void {
+    const c = api.ctx;
+    const th = gtheme;
+    const env = drawEnv(k);
+    const vp = host.getViewport();
+    const f = api.layout.frame;
+    const vx = -f.ox / f.s;
+    const vy = -f.oy / f.s;
+    const vw = vp.width / f.s;
+    const vh = vp.height / f.s;
+    // 深青书壳 + 羊皮纸整页
+    const bg = images[th.backgroundPath()];
+    if (bg) drawCoverOn(c, bg, vx, vy, vw, vh);
+    else {
+      c.fillStyle = '#1d383a';
+      c.fillRect(vx, vy, vw, vh);
+    }
+    hit(api, 'ov:scrim', vx, vy, vw, vh, noop);
+    const tb = api.layout.topbar;
+    drawBackCircle(c, k, tb.y, api, 'atlas:back', () => {
+      overlay = null;
+      host.requestRender();
+    });
+    const CX = 14;
+    const CW = DESIGN_W - 28;
+    // 标题 + 副题 + 右侧砖红「图 谱」方签
+    body(c, 19, 800, kaitiFont());
+    c.fillStyle = CL.text;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText(ellipsize(c, th.t('game.atlas.title'), 270), 52, tb.y + 15);
+    body(c, 8.5, 600, kaitiFont());
+    c.fillStyle = CL.muted;
+    c.fillText(ellipsize(c, th.t('game.atlas.sub'), 288), 52, tb.y + 31);
+    if (th.has('game.atlas.flag')) {
+      const flag = th.t('game.atlas.flag');
+      body(c, 8.6, 800, kaitiFont());
+      const fw = c.measureText(flag).width + 16;
+      const fx = DESIGN_W - 14 - fw;
+      const fy = tb.y + 7;
+      fillRRon(c, fx, fy, fw, 20, 3, CL.red);
+      strokeRRon(c, fx + 0.5, fy + 0.5, fw - 1, 19, 2.6, CL.gold, 1);
+      body(c, 8.6, 800, kaitiFont());
+      c.fillStyle = '#fff2d8';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(flag, fx + fw / 2, fy + 10.6);
+    }
+    let y = tb.y + 44;
+    const secHead = (num: string, title: string, cntKey: string): void => {
+      fillRRon(c, CX, y + 2, 16, 16, 3, CL.red);
+      strokeRRon(c, CX + 0.5, y + 2.5, 15, 15, 2.6, CL.gold, 0.9);
+      body(c, 8.5, 800, kaitiFont());
+      c.fillStyle = '#fff2d8';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(num, CX + 8, y + 10.4);
+      body(c, 10.6, 800, kaitiFont());
+      c.fillStyle = CL.text;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(title, CX + 21, y + 10.2);
+      const tw0 = c.measureText(title).width;
+      body(c, 8.2, 600, kaitiFont());
+      const cnt = th.has(cntKey) ? th.t(cntKey) : '';
+      const cntW = cnt ? c.measureText(cnt).width : 0;
+      const lx0 = CX + 21 + tw0 + 6;
+      const lx1 = CX + CW - (cnt ? cntW + 6 : 0);
+      if (lx1 > lx0 + 4) {
+        const lg = c.createLinearGradient(lx0, 0, lx1, 0);
+        lg.addColorStop(0, CL.line);
+        lg.addColorStop(1, 'rgba(177,140,88,0)');
+        c.strokeStyle = lg;
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(lx0, y + 10.5);
+        c.lineTo(lx1, y + 10.5);
+        c.stroke();
+      }
+      if (cnt) {
+        body(c, 8.2, 600, kaitiFont());
+        c.fillStyle = CL.muted;
+        c.textAlign = 'right';
+        c.fillText(cnt, CX + CW, y + 10.4);
+      }
+      y += 21;
+    };
+
+    // 1) 六种地形区：3 列 × 2 行
+    secHead('1', th.t('game.atlas.terr'), 'game.atlas.cnt1');
+    const tGap = 7;
+    const tW = (CW - tGap * 2) / 3;
+    const tH = 100;
+    for (let i = 0; i < TERR_IDS.length; i++) {
+      const terr = TERR_IDS[i];
+      const key = terr.replace('terr_', '');
+      const col = i % 3;
+      const rowI = Math.floor(i / 3);
+      const x0 = CX + col * (tW + tGap);
+      const y0 = y + rowI * (tH + tGap);
+      classicCard(c, x0, y0, tW, tH, 5, { fill0: '#fcf5e4', fill1: '#f2e4c6' });
+      drawTerrainHex(c, env, terr, x0 + tW / 2, y0 + 36, 30);
+      body(c, 10.8, 800, kaitiFont());
+      c.fillStyle = CL.text;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(ellipsize(c, th.terrLabel(terr), tW - 10), x0 + tW / 2, y0 + 78);
+      // 行：砖红小方签短名 + 规则小字
+      body(c, 8, 800, kaitiFont());
+      const shortTxt = th.terrShort(terr);
+      const sw0 = c.measureText(shortTxt).width + 8;
+      const ruleTxt = th.has(`game.atlas.rule.${key}`)
+        ? th.t(`game.atlas.rule.${key}`)
+        : th.t(`game.atlas.terr.${key}`);
+      body(c, 7.8, 600, kaitiFont());
+      const rwMax = tW - 14 - sw0 - 4;
+      const rTxt = ellipsize(c, ruleTxt, rwMax);
+      const rw0 = c.measureText(rTxt).width;
+      const totalW0 = sw0 + 4 + rw0;
+      const rx0 = x0 + (tW - totalW0) / 2;
+      fillRRon(c, rx0, y0 + 86, sw0, 11.5, 2, CL.red);
+      body(c, 7.8, 800, kaitiFont());
+      c.fillStyle = '#fff2d8';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(shortTxt, rx0 + sw0 / 2, y0 + 92.2);
+      body(c, 7.8, 600, kaitiFont());
+      c.fillStyle = CL.muted;
+      c.textAlign = 'left';
+      c.fillText(rTxt, rx0 + sw0 + 4, y0 + 92.4);
+    }
+    y += 2 * tH + tGap + 8;
+
+    // 2) 五个采集区
+    secHead('2', th.t('game.atlas.zones'), 'game.atlas.cnt2');
+    const zGap = 5;
+    const zN = ZONE_IDS.length;
+    const zW = (CW - zGap * (zN - 1)) / zN;
+    const zH = 62;
+    const ZDEMO: string[][] = [
+      ['terr_grey', 'terr_blue', 'terr_yellow'],
+      ['terr_brown', 'terr_green', 'terr_red'],
+      ['terr_grey', 'terr_green', 'terr_green'],
+      ['terr_blue', 'terr_yellow', 'terr_brown'],
+      ['terr_brown', 'terr_brown', 'terr_yellow'],
+    ];
+    for (let i = 0; i < zN; i++) {
+      const x0 = CX + i * (zW + zGap);
+      classicCard(c, x0, y, zW, zH, 4, { fill0: '#f6ead0', fill1: '#ead8b2', border: i === 0 ? CL.red : CL.ink });
+      if (i === 0) strokeRRon(c, x0 - 1.3, y - 1.3, zW + 2.6, zH + 2.6, 5.2, CL.red, 1.4);
+      const ox = x0 + (zW - 44) / 2;
+      const oy = y + 5;
+      const toks = ZDEMO[i] || [];
+      const zpos: Array<[number, number]> = [[10, 0], [0, 14], [21, 14]];
+      for (let ti = 0; ti < toks.length && ti < 3; ti++) {
+        drawTerrainChip(c, env, toks[ti], ox + zpos[ti][0], oy + zpos[ti][1], 23, 26);
+      }
+      body(c, 8.4, 800, kaitiFont());
+      c.fillStyle = CL.muted;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(th.t(`zone.${i + 1}`), x0 + zW / 2, y + 52);
+    }
+    y += zH + 8;
+
+    // 3) 物种卡图版 · 8 张：4 列 × 2 行
+    secHead('3', th.t('game.atlas.cards'), 'game.atlas.cnt3');
+    const ATLAS_CARD_IDS = ['card_05', 'card_07', 'card_09', 'card_12', 'card_16', 'card_20', 'card_26', 'card_31'];
+    const cGap = 6;
+    const aW = (CW - cGap * 3) / 4;
+    const aH = 102;
+    for (let i = 0; i < ATLAS_CARD_IDS.length; i++) {
+      const cid = ATLAS_CARD_IDS[i];
+      const def = CARD_BY_ID[cid];
+      const col = i % 4;
+      const rowI = Math.floor(i / 4);
+      const x0 = CX + col * (aW + cGap);
+      const y0 = y + rowI * (aH + cGap);
+      classicCard(c, x0, y0, aW, aH, 4, { fill0: '#fcf5e4', fill1: '#f2e4c6' });
+      if (!def) continue;
+      // 图版
+      const ax = x0 + 3;
+      const ay = y0 + 3;
+      const aw = aW - 6;
+      const ah = 48;
+      fillRRon(c, ax, ay, aw, ah, 3, '#f2e4c6');
+      const art = images[th.cardArt(def)];
+      if (art) drawRoundCover(c, art, ax, ay, aw, ah, 3, 0.5);
+      else drawHatchRect(c, ax, ay, aw, ah, 3);
+      // 右上砖红分数角标（★ + 分值）
+      const ptTxt = String(def.points[0]);
+      body(c, 9.4, 800, kaitiFont());
+      const pw0 = Math.max(21, c.measureText(ptTxt).width + 17);
+      const px0 = x0 + aW - 2 - pw0;
+      const py0 = y0 + 2;
+      fillRRon(c, px0, py0, pw0, 15, 3, CL.red);
+      strokeRRon(c, px0 + 0.5, py0 + 0.5, pw0 - 1, 14, 2.5, CL.gold, 1);
+      drawIconOn(c, 'star', px0 + 8, py0 + 7.6, 8, '#fff2d8');
+      body(c, 9.4, 800, kaitiFont());
+      c.fillStyle = '#fff2d8';
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(ptTxt, px0 + 13, py0 + 8.2);
+      // 名称
+      body(c, 9.8, 800, kaitiFont());
+      c.fillStyle = CL.text;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(ellipsize(c, th.cardName(cid), aW - 8), x0 + aW / 2, y0 + 62);
+      // 图案小六边形
+      const pat = def.pattern;
+      const n = pat.length;
+      const mw = 9.4;
+      const gapM = 1.4;
+      const rowW = n * mw + Math.max(0, n - 1) * gapM;
+      const pStartX = x0 + (aW - rowW) / 2;
+      for (let pi = 0; pi < n; pi++) {
+        const pc = pat[pi];
+        const tName = pc.building ? 'terr_red' : pc.terr;
+        drawTerrainHex(c, env, tName, pStartX + pi * (mw + gapM) + mw / 2, y0 + 79, 4.6);
+      }
+      // 爪印（标本针）数点
+      const dotsN = def.cubes;
+      const dgap = 3.2;
+      const dRowW = dotsN * 5 + Math.max(0, dotsN - 1) * dgap;
+      const dStart = x0 + (aW - dRowW) / 2;
+      for (let di = 0; di < dotsN; di++) {
+        circle(c, dStart + di * (5 + dgap) + 2.5, y0 + 92, 2.4, CL.red);
+      }
+    }
+    y += 2 * aH + cGap + 8;
+
+    // 图例
+    const legY = api.layout.usableBottom - 14;
+    const legends: Array<{ color: string; text: string; round: boolean }> = [
+      { color: CL.green, text: th.has('game.atlas.legend1') ? th.t('game.atlas.legend1') : '', round: false },
+      { color: '#e08a2e', text: th.has('game.atlas.legend2') ? th.t('game.atlas.legend2') : '', round: false },
+      { color: CL.red, text: th.has('game.atlas.legend3') ? th.t('game.atlas.legend3') : '', round: true },
+    ].filter((it) => !!it.text);
+    if (legends.length) {
+      body(c, 8.4, 600, kaitiFont());
+      const gapL = 10;
+      const ws = legends.map((it) => 10 + c.measureText(it.text).width);
+      const totalL = ws.reduce((a, b) => a + b, 0) + gapL * (legends.length - 1);
+      let lx = (DESIGN_W - totalL) / 2;
+      for (let i = 0; i < legends.length; i++) {
+        const it = legends[i];
+        if (it.round) circle(c, lx + 4, legY, 3.6, it.color);
+        else fillRRon(c, lx + 0.5, legY - 3.5, 7.5, 7.5, 2, it.color);
+        body(c, 8.4, 600, kaitiFont());
+        c.fillStyle = CL.muted;
+        c.textAlign = 'left';
+        c.textBaseline = 'middle';
+        c.fillText(it.text, lx + 10, legY + 0.4);
+        lx += ws[i] + gapL;
+      }
+    }
+    void y;
+  }
+
+  /* ---------- 经典主题（自然和弦）· 结算页 ---------- */
+
+  function drawStatGlyph(c: any, kind: string, cx: number, cy: number, s: number, color: string): void {
+    if (kind === 'animal') {
+      drawIconOn(c, 'paw', cx, cy, s * 1.2, color, true);
+      return;
+    }
+    c.save();
+    c.strokeStyle = color;
+    c.fillStyle = color;
+    c.lineWidth = Math.max(1.2, s * 0.14);
+    c.lineJoin = 'round';
+    c.lineCap = 'round';
+    c.beginPath();
+    switch (kind) {
+      case 'tree': {
+        // 松树：两层三角 + 树干
+        c.moveTo(cx, cy - s * 0.55);
+        c.lineTo(cx - s * 0.34, cy - s * 0.02);
+        c.lineTo(cx - s * 0.13, cy - s * 0.02);
+        c.lineTo(cx - s * 0.44, cy + s * 0.36);
+        c.lineTo(cx + s * 0.44, cy + s * 0.36);
+        c.lineTo(cx + s * 0.13, cy - s * 0.02);
+        c.lineTo(cx + s * 0.34, cy - s * 0.02);
+        c.closePath();
+        c.stroke();
+        c.beginPath();
+        c.moveTo(cx, cy + s * 0.36);
+        c.lineTo(cx, cy + s * 0.56);
+        c.stroke();
+        break;
+      }
+      case 'mountain': {
+        c.moveTo(cx - s * 0.56, cy + s * 0.4);
+        c.lineTo(cx - s * 0.1, cy - s * 0.4);
+        c.lineTo(cx + s * 0.1, cy - s * 0.02);
+        c.lineTo(cx + s * 0.26, cy - s * 0.28);
+        c.lineTo(cx + s * 0.56, cy + s * 0.4);
+        c.closePath();
+        c.stroke();
+        break;
+      }
+      case 'field': {
+        // 嫩芽：茎 + 两叶
+        c.moveTo(cx, cy + s * 0.5);
+        c.lineTo(cx, cy - s * 0.05);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(cx, cy + s * 0.12);
+        c.quadraticCurveTo(cx - s * 0.46, cy + s * 0.1, cx - s * 0.42, cy - s * 0.22);
+        c.quadraticCurveTo(cx - s * 0.14, cy - s * 0.2, cx, cy + s * 0.12);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(cx, cy - s * 0.08);
+        c.quadraticCurveTo(cx + s * 0.44, cy - s * 0.14, cx + s * 0.4, cy - s * 0.46);
+        c.quadraticCurveTo(cx + s * 0.12, cy - s * 0.44, cx, cy - s * 0.08);
+        c.stroke();
+        break;
+      }
+      case 'building': {
+        c.moveTo(cx - s * 0.42, cy + s * 0.42);
+        c.lineTo(cx - s * 0.42, cy - s * 0.04);
+        c.lineTo(cx, cy - s * 0.44);
+        c.lineTo(cx + s * 0.42, cy - s * 0.04);
+        c.lineTo(cx + s * 0.42, cy + s * 0.42);
+        c.closePath();
+        c.stroke();
+        c.beginPath();
+        c.moveTo(cx - s * 0.11, cy + s * 0.42);
+        c.lineTo(cx - s * 0.11, cy + s * 0.12);
+        c.lineTo(cx + s * 0.11, cy + s * 0.12);
+        c.lineTo(cx + s * 0.11, cy + s * 0.42);
+        c.stroke();
+        break;
+      }
+      case 'water': {
+        for (let r = -1; r <= 1; r += 2) {
+          const yy = cy + r * s * 0.14;
+          c.beginPath();
+          c.moveTo(cx - s * 0.5, yy);
+          c.quadraticCurveTo(cx - s * 0.25, yy - s * 0.24, cx, yy);
+          c.quadraticCurveTo(cx + s * 0.25, yy + s * 0.24, cx + s * 0.5, yy);
+          c.stroke();
+        }
+        break;
+      }
+      default:
+        break;
+    }
+    c.restore();
+  }
+
+  function renderResultClassic(api: GameSlotApi, vx: number, vy: number, vw: number, vh: number): void {
+    const c = api.ctx;
+    const th = gtheme;
+    const k = tok(api.theme);
+    const v = session.view;
+    const tb = api.layout.topbar;
+    const list: RankingEntry[] = ((session.rankings || (v && v.rankings) || []) as RankingEntry[])
+      .slice()
+      .sort((a, b) => a.rank - b.rank || (playersSeat(session.players, a.playerId) - playersSeat(session.players, b.playerId)));
+    const roundNo = v && typeof v.round === 'number' ? v.round : 0;
+    const total = v ? v.players.length : session.players.length;
+    // 深青书壳 + 羊皮纸整页
+    const bg = images[th.backgroundPath()];
+    if (bg) drawCoverOn(c, bg, vx, vy, vw, vh);
+    else {
+      c.fillStyle = '#1d383a';
+      c.fillRect(vx, vy, vw, vh);
+    }
+    const CX = 16;
+    const CW = DESIGN_W - 32;
+    let cy = tb.y + 9;
+
+    // 朱红圆章 + 星
+    const medalR = 35;
+    const medalCy = cy + medalR;
+    circle(c, DESIGN_W / 2, medalCy + 4, medalR, 'rgba(0,0,0,.32)');
+    const mg = c.createRadialGradient(DESIGN_W / 2 - medalR * 0.32, medalCy - medalR * 0.36, 2, DESIGN_W / 2, medalCy, medalR);
+    mg.addColorStop(0, '#c9543f');
+    mg.addColorStop(0.62, '#a93c2c');
+    mg.addColorStop(1, '#7d2619');
+    circle(c, DESIGN_W / 2, medalCy, medalR, mg, CL.gold, 2);
+    circle(c, DESIGN_W / 2, medalCy, medalR - 4, undefined, CL.redDeep, 3);
+    drawIconOn(c, 'star', DESIGN_W / 2, medalCy, 36, '#f7e3b8', true);
+    cy += medalR * 2 + 6;
+
+    // 标题 + 副题
+    body(c, 26, 800, kaitiFont());
+    c.fillStyle = CL.text;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(th.t('result.title'), DESIGN_W / 2, cy + 15);
+    cy += 32;
+    body(c, 9.6, 600, kaitiFont());
+    c.fillStyle = CL.muted;
+    c.fillText(ellipsize(c, th.t('result.sub', { title: th.gameTitle, n: total, round: roundNo }), CW), DESIGN_W / 2, cy + 6);
+    cy += 18;
+
+    // 排名行
+    const myEntry: RankingEntry | undefined = list.find((r) => r.playerId === session.selfId) || list[0];
+    const rowH = 52;
+    const rowGap = 6;
+    for (let i = 0; i < list.length; i++) {
+      const ex = list[i];
+      const pl = v ? v.players.find((x) => x.id === ex.playerId) : null;
+      const isSelf = ex.playerId === session.selfId;
+      const isFirst = ex.rank === 1;
+      const name = session.playerName(ex.playerId) || (pl ? pl.nickname : ex.playerId) || '';
+      const seat = pl ? pl.seat : i;
+      const avImgPath = isSelf && selfAvatarId ? `images/avatars/${selfAvatarId}.png` : '';
+      const y0 = cy + i * (rowH + rowGap);
+      classicCard(c, CX, y0, CW, rowH, 5, {
+        fill0: isFirst ? '#fdf7e8' : '#fcf5e4',
+        fill1: isFirst ? '#f4e7cb' : '#f2e4c6',
+        border: isSelf ? CL.red : CL.ink,
+      });
+      if (isSelf) strokeRRon(c, CX - 1.4, y0 - 1.4, CW + 2.8, rowH + 2.8, 6.2, CL.red, 1.4);
+      const rowCy = y0 + rowH / 2;
+      // 序号方块
+      const rkX = CX + 8;
+      const rkY = y0 + 13;
+      if (isFirst) {
+        fillRRon(c, rkX, rkY, 26, 26, 4, CL.red);
+        strokeRRon(c, rkX + 0.5, rkY + 0.5, 25, 25, 3.6, CL.gold, 1);
+        body(c, 13, 800, kaitiFont());
+        c.fillStyle = '#fff2d8';
+      } else {
+        fillRRon(c, rkX, rkY, 26, 26, 4, 'rgba(236,220,185,.6)');
+        strokeRRon(c, rkX + 0.5, rkY + 0.5, 25, 25, 3.6, '#b18c58', 1);
+        body(c, 13, 800, kaitiFont());
+        c.fillStyle = CL.text;
+      }
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(String(ex.rank), rkX + 13, rowCy + 0.4);
+      // 圆铜版画头像
+      const avX = CX + 8 + 26 + 8 + 17;
+      drawAvatarDisc(c, k, avX, rowCy, 17, avImgPath, name, th.playerSoft(seat), th.playerColor(seat));
+      // 名字 + 「我」方签 + 小字
+      const nameX = avX + 17 + 8;
+      body(c, 12.5, 800, kaitiFont());
+      const scoreTxt = String(ex.score);
+      const unitTxt = th.scoreUnit;
+      body(c, 8.6, 600, kaitiFont());
+      const unitW = unitTxt ? c.measureText(unitTxt).width : 0;
+      body(c, 22, 800, kaitiFont());
+      const scoreW = c.measureText(scoreTxt).width;
+      const rightBlockW = scoreW + (unitTxt ? unitW + 2 : 0);
+      const nameMaxW = CX + CW - 10 - rightBlockW - 8 - nameX - (isSelf ? 20 : 0);
+      body(c, 12.5, 800, kaitiFont());
+      const nm = ellipsize(c, name, Math.max(30, nameMaxW));
+      c.fillStyle = CL.text;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(nm, nameX, rowCy - 7);
+      if (isSelf) {
+        const nmW = c.measureText(nm).width;
+        const tagTxt = th.t('result.you');
+        body(c, 8, 800, kaitiFont());
+        const tgW = c.measureText(tagTxt).width + 10;
+        fillRRon(c, nameX + nmW + 4, rowCy - 14.5, tgW, 15, 2, CL.red);
+        body(c, 8, 800, kaitiFont());
+        c.fillStyle = '#fff2d8';
+        c.textAlign = 'center';
+        c.fillText(tagTxt, nameX + nmW + 4 + tgW / 2, rowCy - 6.7);
+      }
+      body(c, 8.6, 600, kaitiFont());
+      c.fillStyle = CL.muted;
+      c.textAlign = 'left';
+      const subTxt = th.has('result.handbook')
+        ? `${th.t('result.handbook')} · ${th.has('result.roundShort') ? th.t('result.roundShort', { n: roundNo }) : `${roundNo}`}`
+        : th.t('result.rankDetail', { rank: ex.rank, total });
+      c.fillText(ellipsize(c, subTxt, CX + CW - 10 - rightBlockW - 10 - nameX), nameX, rowCy + 9);
+      // 右侧分数 + 单位
+      if (unitTxt) {
+        body(c, 8.6, 700, kaitiFont());
+        c.fillStyle = CL.muted;
+        c.textAlign = 'right';
+        c.fillText(unitTxt, CX + CW - 10, rowCy + 5.4);
+      }
+      body(c, 22, 800, kaitiFont());
+      c.fillStyle = CL.text;
+      c.textAlign = 'right';
+      c.fillText(scoreTxt, CX + CW - 10 - (unitTxt ? unitW + 2 : 0), rowCy - 1);
+    }
+    cy += list.length * (rowH + rowGap) + 2;
+
+    // 我的见闻明细面板
+    if (myEntry) {
+      const meD = (myEntry.details || {}) as Record<string, number>;
+      const cellH = 54;
+      const panelH = 9 + 14 + 5 + cellH + 7 + 1 + 5 + 14 + 8;
+      classicCard(c, CX, cy, CW, panelH, 6, { fill0: '#fcf5e4', fill1: '#f2e4c6' });
+      const innerX = CX + 10;
+      const innerW = CW - 20;
+      body(c, 10.6, 800, kaitiFont());
+      c.fillStyle = CL.text;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(th.t('result.detailTitle'), innerX, cy + 16);
+      body(c, 8.4, 600, kaitiFont());
+      c.fillStyle = CL.muted;
+      c.textAlign = 'right';
+      c.fillText(th.scoreUnit, CX + CW - 10, cy + 16.4);
+      const items: Array<{ label: string; val: number; kind: string }> = [
+        { label: th.t('score.tree'), val: Number(meD.tree) || 0, kind: 'tree' },
+        { label: th.t('score.mountain'), val: Number(meD.mountain) || 0, kind: 'mountain' },
+        { label: th.t('score.field'), val: Number(meD.field) || 0, kind: 'field' },
+        { label: th.t('score.building'), val: Number(meD.building) || 0, kind: 'building' },
+        { label: th.t('score.water'), val: Number(meD.water) || 0, kind: 'water' },
+        { label: th.t('score.animal'), val: Number(meD.animal) || 0, kind: 'animal' },
+      ];
+      const gapC = 4;
+      const cellW = (innerW - gapC * 5) / 6;
+      const cellsTop = cy + 28;
+      for (let i = 0; i < items.length; i++) {
+        const x0 = innerX + i * (cellW + gapC);
+        fillRRon(c, x0, cellsTop, cellW, cellH, 4, 'rgba(236,220,185,.55)');
+        strokeRRon(c, x0 + 0.5, cellsTop + 0.5, cellW - 1, cellH - 1, 3.6, '#b18c58', 1);
+        drawStatGlyph(c, items[i].kind, x0 + cellW / 2, cellsTop + 15, 8, 'rgba(51,38,26,.78)');
+        body(c, 8, 700, kaitiFont());
+        c.fillStyle = CL.muted;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(items[i].label, x0 + cellW / 2, cellsTop + 30);
+        body(c, 14, 800, kaitiFont());
+        c.fillStyle = CL.text;
+        c.fillText(String(items[i].val), x0 + cellW / 2, cellsTop + 44);
+      }
+      // 虚线合计行
+      const divY = cellsTop + cellH + 7;
+      c.save();
+      c.setLineDash([3, 3]);
+      c.strokeStyle = CL.line;
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(innerX, divY);
+      c.lineTo(innerX + innerW, divY);
+      c.stroke();
+      c.restore();
+      const sumY = divY + 6 + 8;
+      body(c, 9.4, 600, kaitiFont());
+      c.fillStyle = CL.muted;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      const sumKeys = ['score.tree', 'score.mountain', 'score.field', 'score.building', 'score.water', 'score.animal'];
+      c.fillText(sumKeys.map((key) => th.t(key)).join(' + '), innerX, sumY);
+      body(c, 13, 800, kaitiFont());
+      c.fillStyle = CL.text;
+      c.textAlign = 'right';
+      c.fillText(`${myEntry.score} ${th.scoreUnit}`, CX + CW - 10, sumY + 0.4);
+      cy += panelH;
+    }
+
+    // 底部并排按钮：再考一局（砖红，flex:1）+ 返回大厅（羊皮纸 108）
+    const actionsY = cy + 9;
+    const btnH = 46;
+    const backW = 108;
+    const isGuest = !!onlineSession && !(onlineRoom && onlineRoom.isHost);
+    const againLabel = isGuest ? th.t('game.remote.againWait') : th.t('result.again');
+    const againX = CX;
+    const againW = CW - backW - 8;
+    classicRedBtn(c, againX, actionsY, againW, btnH, 9, !isGuest);
+    if (isGuest) {
+      body(c, 12.5, 800);
+      c.fillStyle = CL.muted;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(ellipsize(c, againLabel, againW - 16), againX + againW / 2, actionsY + btnH / 2 + 0.5);
+      hit(api, 'result:again', againX, actionsY, againW, btnH, () => showToast(th.t('game.remote.againWait')));
+    } else {
+      body(c, 14.5, 800, kaitiFont());
+      c.fillStyle = '#fff2d8';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(ellipsize(c, againLabel, againW - 16), againX + againW / 2, actionsY + btnH / 2 + 0.5);
+      hit(api, 'result:again', againX, actionsY, againW, btnH, () => playAgain());
+    }
+    const backX = CX + CW - backW;
+    classicGhostBtn(c, backX, actionsY, backW, btnH, 9, true);
+    body(c, 11.5, 800, kaitiFont());
+    c.fillStyle = CL.text;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(ellipsize(c, th.t('result.back'), backW - 12), backX + backW / 2, actionsY + btnH / 2 + 0.4);
+    hit(api, 'result:back', backX, actionsY, backW, btnH, () => {
+      if (onlineSession) leaveOnlineAndExit();
+      else host.exitToLobby();
+    });
   }
 
   /* ---------- 弹幕 ---------- */
@@ -4262,6 +6245,8 @@ export function createHabitatRenderer(host: GameMountHost): GameRendererInstance
       return true;
     },
     renderScreen(api: GameSlotApi) {
+      // 经典主题（自然和弦）整屏改用楷体/宋体；猫主题恢复默认字体
+      setBodyFont(tok(api.theme).CLASSIC ? FONT_CLASSIC : FONT);
       if (mode === 'online-room') renderOnlineRoom(api);
       else if (mode === 'game') renderGame(api);
       else renderRoom(api);

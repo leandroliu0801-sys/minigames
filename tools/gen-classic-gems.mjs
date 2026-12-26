@@ -1,6 +1,6 @@
 /**
  * classic_grid 主题 gems_core 内容包生成脚本
- * 生成 themes/classic_grid/packs/gems_core.json（复古工坊风《珍宝阁》）
+ * 生成 themes/classic_grid/packs/gems_core.json（复古工坊风《璀璨宝石》）
  * 与 themes/classic_grid/assets/gems_core/ 全套 SVG 资产。
  *
  * 风格对齐 classic_grid 既有资产：墨线描边(#33261a) + 羊皮纸(#f1e3c4) + 铜(#b06a33)
@@ -254,7 +254,7 @@ write(
     <path d="M7 4.5 L17 4.5 L14.5 9.5 L9.5 9.5 Z" fill="#fff" opacity=".4"/>
     <path d="M3 9.5 L21 9.5 M9.5 9.5 L12 20 M14.5 9.5 L12 20" stroke="${INK}" stroke-width="1.6" opacity=".7"/>
   </g>
-  <text x="252" y="168" font-family="'KaiTi', 'STKaiti', 'Kaiti SC', 'Noto Serif SC', serif" font-size="84" font-weight="700" fill="${INK}">珍宝阁</text>
+  <text x="252" y="168" font-family="'KaiTi', 'STKaiti', 'Kaiti SC', 'Noto Serif SC', serif" font-size="84" font-weight="700" fill="${INK}">璀璨宝石</text>
   <text x="256" y="226" font-family="'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif" font-size="25" fill="${INK}" opacity=".72">收集珍宝、赢得行会大师的青睐</text>
   <path d="M256 252 H650" stroke="${COPPER}" stroke-width="2.5" opacity=".55"/>
   <g fill="${BRASS}" stroke="${INK}" stroke-width="1.4">
@@ -329,7 +329,7 @@ const P = (rel) => `assets/gems_core/${rel}`;
 const pack = {
   gameId: 'gems_core',
   vocabulary: {
-    gameTitle: '珍宝阁',
+    gameTitle: '璀璨宝石',
     scoreUnit: '声望',
     tiers: ['学徒之作', '匠师精品', '传世珍品'],
     patronTitle: '行会大师',
@@ -341,7 +341,7 @@ const pack = {
       reservedArea: '预留匣',
       patron: '行会大师',
       take: '收集',
-      buy: '收入阁中',
+      buy: '收入囊中',
       reserve: '预留',
       discard: '归还',
     },
@@ -383,7 +383,7 @@ const pack = {
       'game.selectedPrefix': '已选：',
       'game.btnTake': '收集！',
       'game.btnReserve': '放进预留匣',
-      'game.btnBuy': '收入阁中！',
+      'game.btnBuy': '收入囊中！',
       'game.cannotAfford': '珍宝还差 {n} 份，再去收集一点吧',
       'game.reservedFull': '预留匣满啦（3/3）',
       'game.slotEmpty': '空',
@@ -406,7 +406,7 @@ const pack = {
       'game.sheet.insufficient': '珍宝不足（还差 {n} 份）',
       'game.sheet.reserved': '已在你预留匣',
       'game.sheet.bonusFrom': '行会折扣 {resource} +1',
-      'game.sheet.originBoard': '阁中陈列',
+      'game.sheet.originBoard': '宝石陈列',
       'game.sheet.originReserved': '来自预留匣',
       'game.sheet.originDeck': '暗匣取出',
       'game.discard.title': '珍宝拿太多啦（{have}/10），请归还 {n} 份',
@@ -422,7 +422,7 @@ const pack = {
       'game.rules.title': '玩法速览 · {title}',
       'game.rules.body':
         '1. 轮到你时四选一：收集 3 种不同珍宝；同一种拿 2 个（柜里至少 4 个）；预留 1 件珍宝并附赠 1 块鎏金锭；或收入一件买得起的珍宝。\n2. 收入珍宝会永久获得 1 份行会折扣，之后收购同类珍宝可抵扣 1 份；鎏金锭可 1:1 抵任何缺的珍宝。\n3. 手头珍宝（含鎏金锭）超过 10 份时，要归还多余的再结束回合。\n4. 行会折扣满足行会大师的要求时，会自动获得 1 位大师的青睐；同时满足多位时只能选 1 位。\n5. 任意玩家达到目标声望后触发终局倒计时，本轮所有人走完后结算：声望高者胜，同声望时珍宝更少者胜。',
-      'game.exit.title': '要离开珍宝阁吗？',
+      'game.exit.title': '要离开璀璨宝石吗？',
       'game.exit.body': '离开后本局仍会继续，由学徒帮你照看铺面哦',
       'game.exit.leave': '离开',
       'game.patron.req': '需要 {resources}',
@@ -444,7 +444,7 @@ const pack = {
     TAKE_RESOURCES: '{player} 收集了 {resources}',
     'RESERVE_CARD.board': '{player} 把「{cardName}」放进了预留匣{goldNote}',
     'RESERVE_CARD.deck': '{player} 从{tier}暗匣里预留了 1 件神秘珍宝{goldNote}',
-    BUY_CARD: '{player} 将「{cardName}」收入阁中{pointsNote}',
+    BUY_CARD: '{player} 将「{cardName}」收入囊中{pointsNote}',
     DISCARD_RESOURCES: '{player} 把 {resources} 归还了珍宝柜',
     CLAIM_PATRON: '{player} 获得了{patronName}的青睐！{pointsNote}',
     FINAL_ROUND: '终局倒计时：{player} 已收得 {score} 声望，本轮结束后结算',
@@ -496,7 +496,7 @@ write(path.join(THEME_DIR, 'packs', 'gems_core.json'), JSON.stringify(pack, null
 // 9. ART_LOG 补记
 // ---------------------------------------------------------------------------
 const artLogPath = path.join(THEME_DIR, 'ART_LOG.md');
-const artLogAddition = `\n\n## gems_core 内容包《珍宝阁》（2026-12-20）\n\n- \`assets/gems_core/\` 全套矢量 SVG 由 \`tools/gen-classic-gems.mjs\` 程序化生成，风格对齐经典电网：墨线描边 + 羊皮纸 + 铜/黄铜/蜡封红 + 楷体标题。\n- 资源 = 5 种切面宝石（白水晶/蓝琉璃/翡翠/红玛瑙/黑曜石）+ 鎏金锭（万能）；卡面 = 托架/秤盘/多层架三档陈列插画（tier × resource 共 15 张）。\n- 行会大师头像 = 复古徽章风圆形人像（10 位 + 默认）；美术迭代时替换同路径文件即可，改完跑 \`npm run theme:check\`。\n`;
+const artLogAddition = `\n\n## gems_core 内容包《璀璨宝石》（2026-12-20）\n\n- \`assets/gems_core/\` 全套矢量 SVG 由 \`tools/gen-classic-gems.mjs\` 程序化生成，风格对齐经典电网：墨线描边 + 羊皮纸 + 铜/黄铜/蜡封红 + 楷体标题。\n- 资源 = 5 种切面宝石（白水晶/蓝琉璃/翡翠/红玛瑙/黑曜石）+ 鎏金锭（万能）；卡面 = 托架/秤盘/多层架三档陈列插画（tier × resource 共 15 张）。\n- 行会大师头像 = 复古徽章风圆形人像（10 位 + 默认）；美术迭代时替换同路径文件即可，改完跑 \`npm run theme:check\`。\n`;
 fs.appendFileSync(artLogPath, artLogAddition, 'utf8');
 
 const size = (p) => {

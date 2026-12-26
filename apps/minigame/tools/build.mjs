@@ -34,7 +34,7 @@ const DIST = path.join(APP_ROOT, 'dist');
 const pkg = JSON.parse(fs.readFileSync(path.join(APP_ROOT, 'package.json'), 'utf8'));
 
 /** 当前在 SKILL 里对应的步骤标签，显示在启动页底部 */
-const BUILD_TAG = 'S11：波多黎各 island-core + 喵喵庄园/新大陆总督';
+const BUILD_TAG = 'S13：围坐房间页 + 联机托管按回合时间 + 经典主题原名';
 const APPID = 'wxab54c747c0de7990';
 
 function log(msg) {
@@ -62,8 +62,13 @@ function kb(bytes) {
 async function main() {
   log('清理 dist/ …');
   // 只清空 dist 里的内容，不删 dist 目录本身：开发者工具/云函数上传进程的工作目录若指向 dist，删掉目录会报 `ENOENT: uv_cwd`
+  // S24b：保留 project.config.json / project.private.config.json（项目身份文件），避免构建瞬间「删掉再写」触发开发者工具「项目身份已改变」导致上传失败
+  const KEEP_IN_DIST = new Set(['project.config.json', 'project.private.config.json']);
   fs.mkdirSync(DIST, { recursive: true });
-  for (const name of fs.readdirSync(DIST)) rmrf(path.join(DIST, name));
+  for (const name of fs.readdirSync(DIST)) {
+    if (KEEP_IN_DIST.has(name)) continue;
+    rmrf(path.join(DIST, name));
+  }
 
   // 0) 主题管线：theme:check 校验 + 封面资产物化 + 生成 src/generated/theme-meta.ts
   log('运行主题管线（theme:check 校验 / 封面物化 / 生成 theme-meta.ts）…');
@@ -216,8 +221,14 @@ async function main() {
   if (projectConfig.compileType !== 'game') {
     throw new Error('project.config.json 的 compileType 必须是 game');
   }
-  fs.writeFileSync(path.join(DIST, 'project.config.json'), `${JSON.stringify(projectConfig, null, 2)}\n`);
-  log('写入 dist/project.config.json（appid ' + projectConfig.appid + ' / compileType game）');
+  const distProjectCfg = path.join(DIST, 'project.config.json');
+  const projectCfgText = `${JSON.stringify(projectConfig, null, 2)}\n`;
+  let prevProjectCfg = '';
+  try {
+    prevProjectCfg = fs.readFileSync(distProjectCfg, 'utf8');
+  } catch {}
+  if (prevProjectCfg !== projectCfgText) fs.writeFileSync(distProjectCfg, projectCfgText);
+  log((prevProjectCfg === projectCfgText ? '保持' : '写入') + ' dist/project.config.json（appid ' + projectConfig.appid + ' / compileType game）');
 
   // 3) 小游戏清单
   const gameConfig = JSON.parse(fs.readFileSync(path.join(APP_ROOT, 'game.json'), 'utf8'));
